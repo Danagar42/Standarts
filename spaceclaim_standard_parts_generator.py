@@ -1354,7 +1354,41 @@ class PartPreviewRenderer(object):
         g.DrawString(text, font_dim, brush_dim, Drawing.PointF(cx, ty), sf_center)
 
     @staticmethod
-    def render(g, width, height, builder_key, row, lod, length_val):
+    def _draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_text,
+                    y1, y2, x_dim, x_ref1, x_ref2, text, text_left=True):
+        """Вертикальний креслярський розмір із виносними лініями, стрілками та текстом."""
+        y1 = float(y1)
+        y2 = float(y2)
+        x_dim = float(x_dim)
+        x_ref1 = float(x_ref1)
+        x_ref2 = float(x_ref2)
+        if y1 > y2:
+            y1, y2 = y2, y1
+            x_ref1, x_ref2 = x_ref2, x_ref1
+
+        for rx, ry in ((x_ref1, y1), (x_ref2, y2)):
+            sgn = -1.0 if x_dim < rx else 1.0
+            x_start = rx + sgn * 1.5
+            x_end = x_dim + sgn * 3.5
+            g.DrawLine(pen_dim, x_start, ry, x_end, ry)
+
+        span = y2 - y1
+        if span >= 22.0:
+            g.DrawLine(pen_dim, x_dim, y1, x_dim, y2)
+            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y1, 0.0, -1.0)
+            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y2, 0.0, 1.0)
+        else:
+            ext = 9.0
+            g.DrawLine(pen_dim, x_dim, y1 - ext, x_dim, y2 + ext)
+            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y1, 0.0, 1.0)
+            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y2, 0.0, -1.0)
+
+        cy = 0.5 * (y1 + y2)
+        tx = (x_dim - 3.5) if text_left else (x_dim + 3.5)
+        g.DrawString(text, font_dim, brush_dim, Drawing.PointF(tx, cy - 6.5), sf_text)
+
+    @staticmethod
+    def render(g, width, height, builder_key, row, lod, length_val, extra=None):
         g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
         g.PixelOffsetMode = Drawing2D.PixelOffsetMode.HighQuality
         g.TextRenderingHint = DrawingText.TextRenderingHint.ClearTypeGridFit
@@ -1423,6 +1457,11 @@ class PartPreviewRenderer(object):
                 PartPreviewRenderer._draw_bolt(g, width, height, row, lod, length_val, res_ctx)
             elif builder_key == "stud":
                 PartPreviewRenderer._draw_stud(g, width, height, row, lod, length_val, res_ctx)
+            elif builder_key == "flange":
+                face_id = u"0"
+                if isinstance(extra, dict) and extra.get("face_id") is not None:
+                    face_id = to_unicode(extra.get("face_id")).strip() or u"0"
+                PartPreviewRenderer._draw_flange(g, width, height, row, lod, face_id, res_ctx)
             else:
                 g.DrawString(
                     u"Ескіз для цього типу відсутній",
@@ -1794,6 +1833,142 @@ class PartPreviewRenderer(object):
             font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, float(h) - 25.0), sf
         )
 
+    @staticmethod
+    def _draw_flange(g, w, h, row, lod, face_id, ctx):
+        bore = PartPreviewRenderer._safe_num(row, u"bore", 50.0)
+        d_outer = PartPreviewRenderer._safe_num(row, u"D", 140.0)
+        d1_val = PartPreviewRenderer._safe_num(row, u"D1", 110.0)
+        b_val = PartPreviewRenderer._safe_num(row, u"b", 16.0)
+        h4_val = PartPreviewRenderer._safe_num(row, u"h4", 0.0)
+        dn_val = PartPreviewRenderer._safe_num(row, u"Dn", 0.0)
+        n_val = PartPreviewRenderer._safe_num(row, u"n", 4.0)
+        d_hole = PartPreviewRenderer._safe_num(row, u"d", 14.0)
+
+        pts = compute_flange_rz_profile(row, face_id, lod)
+
+        pen_main = ctx["pen_main"]
+        pen_hidden = ctx["pen_hidden"]
+        pen_dim = ctx["pen_dim"]
+        pen_axis = ctx["pen_axis"]
+        brush_hatch = ctx["brush_hatch"]
+        brush_dim = ctx["brush_dim"]
+        brush_muted = ctx["brush_muted"]
+        font_dim = ctx["font_dim"]
+        font_sub = ctx["font_sub"]
+        sf = ctx["sf_center"]
+
+        cy = float(h) * 0.47
+        r_max_px = min(float(h) * 0.255, 50.0)
+        r_bore = 0.5 * bore
+        r_rim = 0.5 * d_outer
+        r_span = max(1e-4, r_rim - r_bore)
+
+        bore_ratio = (r_bore / r_rim) if r_rim > 0.0 else 0.4
+        r_bore_px = r_max_px * max(0.14, min(0.72, bore_ratio))
+        scale_r = (r_max_px - r_bore_px) / r_span
+
+        def r_to_py(r_mm):
+            return r_bore_px + (r_mm - r_bore) * scale_r
+
+        r_d1_px = r_to_py(0.5 * d1_val)
+        max_rd = max(1.8, min(r_d1_px - r_bore_px - 1.5, r_max_px - r_d1_px - 1.5))
+        r_d_px = max(1.8, min(4.5, max_rd, 0.5 * d_hole * scale_r))
+
+        z_min_body = -h4_val if h4_val > 1e-4 else -b_val
+        total_body_mm = max(1e-3, -z_min_body)
+        if h4_val > 1e-4:
+            body_px = max(58.0, min(92.0, 52.0 + h4_val * 0.25))
+        else:
+            body_px = max(24.0, min(44.0, 22.0 + b_val * 0.45))
+        scale_z_body = body_px / total_body_mm
+
+        z_face_max = max([0.0] + [p[1] for p in pts])
+        if z_face_max > 1e-5:
+            face_px = max(5.5, min(11.0, z_face_max * scale_z_body))
+            scale_z_face = face_px / z_face_max
+        else:
+            face_px = 0.0
+            scale_z_face = scale_z_body
+
+        x_prof_left = 62.0
+        x_prof_right = float(w) - 68.0
+        x_center = 0.5 * (x_prof_left + x_prof_right)
+        total_px = body_px + face_px
+        x_body_left = x_center - 0.5 * total_px
+        x_base = x_body_left + body_px
+        x_disc_left = x_base - b_val * scale_z_body
+        x_face_max = x_base + face_px
+
+        def z_to_x(z_mm):
+            if z_mm > 0.0:
+                return x_base + z_mm * scale_z_face
+            return x_base + z_mm * scale_z_body
+
+        top_poly = PartPreviewRenderer._pts([
+            (z_to_x(z_mm), cy - r_to_py(r_mm)) for r_mm, z_mm in pts
+        ])
+        bot_poly = PartPreviewRenderer._pts([
+            (z_to_x(z_mm), cy + r_to_py(r_mm)) for r_mm, z_mm in pts
+        ])
+
+        g.FillPolygon(brush_hatch, top_poly)
+        g.DrawPolygon(pen_main, top_poly)
+        g.FillPolygon(brush_hatch, bot_poly)
+        g.DrawPolygon(pen_main, bot_poly)
+
+        x_bore_r = z_to_x(pts[0][1])
+        g.DrawLine(pen_main, x_body_left, cy - r_bore_px, x_body_left, cy + r_bore_px)
+        g.DrawLine(pen_main, x_bore_r, cy - r_bore_px, x_bore_r, cy + r_bore_px)
+
+        g.DrawLine(pen_axis, x_body_left - 8.0, cy, x_face_max + 8.0, cy)
+
+        for y_c in (cy - r_d1_px, cy + r_d1_px):
+            g.DrawLine(pen_hidden, x_disc_left, y_c - r_d_px, x_base, y_c - r_d_px)
+            g.DrawLine(pen_hidden, x_disc_left, y_c + r_d_px, x_base, y_c + r_d_px)
+            g.DrawLine(pen_axis, x_disc_left - 5.0, y_c, x_base + 5.0, y_c)
+
+        sf_left = Drawing.StringFormat()
+        sf_left.Alignment = Drawing.StringAlignment.Near
+        sf_left.LineAlignment = Drawing.StringAlignment.Near
+        sf_right = Drawing.StringFormat()
+        sf_right.Alignment = Drawing.StringAlignment.Far
+        sf_right.LineAlignment = Drawing.StringAlignment.Near
+        try:
+            PartPreviewRenderer._draw_dim_h(
+                g, pen_dim, brush_dim, font_dim, sf,
+                x_disc_left, x_base, 25.0, cy - r_max_px, cy - r_max_px,
+                u"b=" + PartPreviewRenderer._fmt(b_val), text_above=True
+            )
+            PartPreviewRenderer._draw_dim_v(
+                g, pen_dim, brush_dim, font_dim, sf_right,
+                cy - r_d1_px, cy + r_d1_px, 54.0, x_disc_left, x_disc_left,
+                u"D₁=" + PartPreviewRenderer._fmt(d1_val), text_left=True
+            )
+            PartPreviewRenderer._draw_dim_v(
+                g, pen_dim, brush_dim, font_dim, sf_left,
+                cy - r_max_px, cy + r_max_px, float(w) - 58.0, x_base, x_base,
+                u"D=" + PartPreviewRenderer._fmt(d_outer), text_left=False
+            )
+            if h4_val > 1e-4:
+                r_dn_px = r_to_py(0.5 * dn_val) if dn_val > bore else r_bore_px
+                PartPreviewRenderer._draw_dim_h(
+                    g, pen_dim, brush_dim, font_dim, sf,
+                    x_body_left, x_base, float(h) - 42.0, cy + r_dn_px, cy + r_max_px,
+                    u"h₄=" + PartPreviewRenderer._fmt(h4_val), text_above=False
+                )
+            if n_val > 0.0 and d_hole > 0.0:
+                holes_lbl = u"{0}×Ø{1}".format(int(round(n_val)), PartPreviewRenderer._fmt(d_hole))
+                g.DrawString(
+                    holes_lbl, font_sub, brush_muted,
+                    Drawing.PointF(x_center, float(h) - 21.0), sf
+                )
+        finally:
+            for sf_obj in (sf_left, sf_right):
+                try:
+                    sf_obj.Dispose()
+                except Exception:
+                    pass
+
 
 class StandardPartsForm(object):
     def __init__(self, data_manager, source_base_dir, saved_state, init_warning=None):
@@ -2154,8 +2329,16 @@ class StandardPartsForm(object):
         row = None
         if 0 <= std_idx < len(self.current_standards):
             builder_key = str(self.current_standards[std_idx].get("builder", ""))
+        extra = None
         if builder_key == "flange":
             row = self.current_flange_row
+            face_idx = self.cb_flange_face.SelectedIndex
+            face_id = (
+                self.current_flange_face_options[face_idx][0]
+                if 0 <= face_idx < len(self.current_flange_face_options)
+                else u"0"
+            )
+            extra = {"face_id": face_id}
         else:
             size_idx = self.cb_size.SelectedIndex
             if 0 <= size_idx < len(self.current_rows):
@@ -2167,7 +2350,8 @@ class StandardPartsForm(object):
             builder_key,
             row,
             self.lod,
-            float(self.num_length.Value)
+            float(self.num_length.Value),
+            extra
         )
 
     def _set_length_visibility(self, visible):
