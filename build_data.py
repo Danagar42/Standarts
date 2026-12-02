@@ -34,6 +34,11 @@ WASHER_STANDARDS = [
     ("washers/gost-9065-75.json", "gost-9065-75", "ГОСТ 9065-75 — Шайби для фланцевих з'єднань", "A"),
 ]
 
+FLANGE_STANDARDS = [
+    ("12820", "gost-12820-80", "ГОСТ 12820-80 — Фланці плоскі приварні", "flat"),
+    ("12821", "gost-12821-80", "ГОСТ 12821-80 — Фланці комірцеві (встик)", "weld_neck"),
+]
+
 
 def fmt_num(val):
     f = float(val)
@@ -174,6 +179,122 @@ def build_washers():
     return standards_meta
 
 
+def _make_pipe_label(std_code, row):
+    dims = row["dimensions"]
+    dn_str = fmt_num(row["dn"])
+    if std_code == "12820":
+        pod = fmt_num(dims["pipeOD"])
+        pipe_var = row.get("pipe")
+        if pipe_var:
+            return f"Ø{pod} мм (DN {dn_str}, труба {pipe_var})"
+        return f"Ø{pod} мм (DN {dn_str})"
+    dn_end = fmt_num(dims["Dn"])
+    return f"Dₙ {dn_end} мм (DN {dn_str})"
+
+
+def build_flanges():
+    raw = load_json("flanges/flange_catalog.json")
+    all_rows = raw["rows"]
+    headers = [
+        "size", "pipe_label", "pipe_od", "dn", "pressure", "series", "pipe",
+        "D", "D1", "b", "bore", "n", "d", "bolt", "Dm", "Dn", "h4", "faces_json",
+    ]
+    standards_meta = []
+
+    for std_code, std_id, name, flange_type in FLANGE_STANDARDS:
+        sub = [r for r in all_rows if r["standard"] == std_code]
+        groups = {}
+        for r in sub:
+            key = (r["dn"], r["pressure"], r.get("pipe") or "")
+            groups.setdefault(key, []).append(r)
+
+        merged_records = []
+        for _, grp in groups.items():
+            if len(grp) == 2:
+                a, b = grp[0], grp[1]
+                if a["dimensions"] == b["dimensions"] and a["faces"] == b["faces"]:
+                    merged_records.append((a, "1/2"))
+                else:
+                    for item in sorted(grp, key=lambda x: x.get("series") or 0):
+                        merged_records.append((item, str(item.get("series") or "")))
+            else:
+                for item in grp:
+                    s_val = item.get("series")
+                    merged_records.append((item, str(s_val) if s_val is not None else ""))
+
+        def sort_key(pair):
+            r, ser = pair
+            dims = r["dimensions"]
+            pod = float(dims["pipeOD"] if std_code == "12820" else dims["Dn"])
+            return (pod, float(r["dn"]), r.get("pipe") or "", float(r["pressure"]), ser)
+
+        csv_rows = []
+        for r, ser_lbl in sorted(merged_records, key=sort_key):
+            dims = r["dimensions"]
+            D = float(dims["D"])
+            D1 = float(dims["D1"])
+            b_val = float(dims["b"])
+            bore = float(dims["bore"])
+            n_val = int(dims["n"])
+            d_hole = float(dims["d"])
+            bolt = float(dims["bolt"])
+
+            if not (bore < D and bore < D1 < D and b_val > 0 and n_val >= 4 and d_hole > 0):
+                raise ValueError(f"Invalid base flange geometry: {r['id']}")
+
+            if std_code == "12821":
+                Dm = float(dims["Dm"])
+                Dn_end = float(dims["Dn"])
+                h4 = float(dims["h4"])
+                if not (bore < Dn_end < D and bore < Dm < D and h4 > b_val):
+                    raise ValueError(f"Invalid weld-neck flange geometry: {r['id']}")
+                pipe_od_val = Dn_end
+                dm_s, dn_s, h4_s = fmt_num(Dm), fmt_num(Dn_end), fmt_num(h4)
+            else:
+                pipe_od_val = float(dims["pipeOD"])
+                dm_s, dn_s, h4_s = "", "", ""
+
+            pipe_var = r.get("pipe") or ""
+            ser_tag = f"_R{ser_lbl}" if ser_lbl else ""
+            size_id = f"DN{fmt_num(r['dn'])}{pipe_var}_PN{fmt_num(r['pressure'])}{ser_tag}"
+            faces_str = json.dumps(r["faces"], ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            if ";" in faces_str:
+                raise ValueError(f"Unexpected semicolon in faces_json: {r['id']}")
+
+            csv_rows.append({
+                "size": size_id,
+                "pipe_label": _make_pipe_label(std_code, r),
+                "pipe_od": fmt_num(pipe_od_val),
+                "dn": fmt_num(r["dn"]),
+                "pressure": fmt_num(r["pressure"]),
+                "series": ser_lbl,
+                "pipe": pipe_var,
+                "D": fmt_num(D),
+                "D1": fmt_num(D1),
+                "b": fmt_num(b_val),
+                "bore": fmt_num(bore),
+                "n": str(n_val),
+                "d": fmt_num(d_hole),
+                "bolt": fmt_num(bolt),
+                "Dm": dm_s,
+                "Dn": dn_s,
+                "h4": h4_s,
+                "faces_json": faces_str,
+            })
+
+        csv_rel = f"flanges/{std_id}.csv"
+        write_csv(csv_rel, headers, csv_rows)
+        standards_meta.append({
+            "id": std_id,
+            "name": name,
+            "builder": "flange",
+            "flange_type": flange_type,
+            "csv_file": csv_rel,
+            "has_length": False,
+        })
+    return standards_meta
+
+
 def main():
     pitch_map = load_pitch_map()
     catalog = {
@@ -181,6 +302,7 @@ def main():
             {"category": "Болти", "standards": build_bolts()},
             {"category": "Гайки", "standards": build_nuts(pitch_map)},
             {"category": "Шайби", "standards": build_washers()},
+            {"category": "Фланці", "standards": build_flanges()},
         ]
     }
     OUT.mkdir(parents=True, exist_ok=True)

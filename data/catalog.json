@@ -94,6 +94,27 @@
           "has_length": false
         }
       ]
+    },
+    {
+      "category": "Фланці",
+      "standards": [
+        {
+          "id": "gost-12820-80",
+          "name": "ГОСТ 12820-80 — Фланці плоскі приварні",
+          "builder": "flange",
+          "flange_type": "flat",
+          "csv_file": "flanges/gost-12820-80.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-12821-80",
+          "name": "ГОСТ 12821-80 — Фланці комірцеві (встик)",
+          "builder": "flange",
+          "flange_type": "weld_neck",
+          "csv_file": "flanges/gost-12821-80.csv",
+          "has_length": false
+        }
+      ]
     }
   ]
 }
