@@ -253,15 +253,23 @@ class TestFlangeUILogic(unittest.TestCase):
 
     def test_gost_12821_empty_series_and_resolve_edge_cases(self):
         ns = load_ui_helpers()
+        rows_flat = load_csv_rows("gost-12820-80.csv")
+        pn_dn10 = ns["get_flange_pn_options"](rows_flat, "Ø14 мм (DN 10)")
+        pn_dn10_labels = [lbl for lbl, _ in pn_dn10]
+        self.assertIn("0.1 МПа (Ряд 1)", pn_dn10_labels)
+        self.assertIn("0.1 МПа (Ряд 2)", pn_dn10_labels)
+        self.assertIn("1 МПа", pn_dn10_labels)
+        self.assertNotIn("1 МПа (Ряд 1/2)", pn_dn10_labels)
+
         rows_wn = load_csv_rows("gost-12821-80.csv")
         pn_opts = ns["get_flange_pn_options"](rows_wn, "Dₙ 23 мм (DN 15)")
         self.assertEqual(len(pn_opts), 1)
         lbl, row = pn_opts[0]
-        self.assertEqual(lbl, "PN 20 МПа")
+        self.assertEqual(lbl, "20 МПа")
         self.assertEqual(row["size"], "DN15_PN20")
 
         self.assertIs(ns["resolve_flange_row"](rows_wn, "Dₙ 23 мм (DN 15)"), row)
-        self.assertIsNone(ns["resolve_flange_row"](rows_wn, "Dₙ 23 мм (DN 15)", "PN 999 МПа"))
+        self.assertIsNone(ns["resolve_flange_row"](rows_wn, "Dₙ 23 мм (DN 15)", "999 МПа"))
         self.assertIsNone(ns["resolve_flange_row"](rows_wn, "NON_EXISTENT_PIPE"))
 
     def test_ironpython_27_ast_compatibility(self):
@@ -283,7 +291,7 @@ class TestFlangeUILogic(unittest.TestCase):
             "category": "Фланці",
             "standard_id": "gost-12821-80",
             "flange_pipe_label": "Dₙ 110 мм (DN 100)",
-            "flange_pn_label": "PN 1.6 МПа (ряд 1)",
+            "flange_pn_label": "1.6 МПа (Ряд 1)",
             "flange_face": "4",
             "lod": "FULL",
         }
@@ -296,7 +304,7 @@ class TestFlangeUILogic(unittest.TestCase):
         self.assertFalse(form.cb_size.Visible)
         self.assertFalse(form.num_length.Visible)
         self.assertEqual(form.cb_flange_pipe.SelectedItem, "Dₙ 110 мм (DN 100)")
-        self.assertEqual(form.cb_flange_pn.SelectedItem, "PN 1.6 МПа (ряд 1)")
+        self.assertEqual(form.cb_flange_pn.SelectedItem, "1.6 МПа (Ряд 1)")
         self.assertEqual(form.current_flange_face_options[form.cb_flange_face.SelectedIndex][0], "4")
 
         # Params label includes 12821 neck dims (h4, Dm, Dn)
@@ -315,10 +323,10 @@ class TestFlangeUILogic(unittest.TestCase):
 
         # Saved state round-trip
         self.assertEqual(saved_states[-1]["flange_pipe_label"], "Dₙ 110 мм (DN 100)")
-        self.assertEqual(saved_states[-1]["flange_pn_label"], "PN 1.6 МПа (ряд 1)")
+        self.assertEqual(saved_states[-1]["flange_pn_label"], "1.6 МПа (Ряд 1)")
         self.assertEqual(saved_states[-1]["flange_face"], "4")
 
-        # Switch to 12820 (index 0 in Фланці), pipe Ø108, PN 0.6 ряд 2, face 0
+        # Switch to 12820 (index 0 in Фланці), pipe Ø108, default PN (0.1 МПа (Ряд 1)), face 0
         form.cb_standard.SelectedIndex = 0
         idx_108 = form.current_flange_pipes.index("Ø108 мм (DN 100, труба А)")
         form.cb_flange_pipe.SelectedIndex = idx_108
@@ -333,13 +341,16 @@ class TestFlangeUILogic(unittest.TestCase):
         self.assertEqual(opts_flat["flange_type"], "flat")
         self.assertEqual(commit_calls[1][0], f"gost-12820-80_{row_flat['size']}_isp0")
 
-        # Switch to Болти -> flange controls hidden, size & length visible
+        # Switch to Болти -> flange controls hidden, size & length visible; saved flange state preserved
         form.cb_category.SelectedIndex = 0
         self.assertFalse(form.cb_flange_pipe.Visible)
         self.assertFalse(form.cb_flange_pn.Visible)
         self.assertFalse(form.cb_flange_face.Visible)
         self.assertTrue(form.cb_size.Visible)
         self.assertTrue(form.num_length.Visible)
+        st_after_switch = form._collect_state()
+        self.assertEqual(st_after_switch["flange_pipe_label"], "Ø108 мм (DN 100, труба А)")
+        self.assertEqual(st_after_switch["flange_face"], "0")
 
 
 if __name__ == "__main__":

@@ -1185,21 +1185,29 @@ def get_flange_pipe_options(rows):
     return pipes
 
 
-def _format_flange_pn_label(row):
+def _format_flange_pn_label(row, show_series=True):
     pn_str = to_unicode(row.get(u"pressure", u"")).strip()
     ser_str = to_unicode(row.get(u"series", u"")).strip()
-    if ser_str:
-        return u"PN {0} МПа (ряд {1})".format(pn_str, ser_str)
-    return u"PN {0} МПа".format(pn_str)
+    if show_series and ser_str and ser_str != u"1/2":
+        return u"{0} МПа (Ряд {1})".format(pn_str, ser_str)
+    return u"{0} МПа".format(pn_str)
 
 
 def get_flange_pn_options(rows, pipe_label):
     """Повертає список кортежів (display_label, row_dict) для обраної труби."""
     target = to_unicode(pipe_label).strip()
-    opts = []
+    matched = []
+    pn_counts = {}
     for row in (rows or []):
         if to_unicode(row.get(u"pipe_label", u"")).strip() == target:
-            opts.append((_format_flange_pn_label(row), row))
+            matched.append(row)
+            pn_str = to_unicode(row.get(u"pressure", u"")).strip()
+            pn_counts[pn_str] = pn_counts.get(pn_str, 0) + 1
+    opts = []
+    for row in matched:
+        pn_str = to_unicode(row.get(u"pressure", u"")).strip()
+        show_series = pn_counts.get(pn_str, 0) > 1
+        opts.append((_format_flange_pn_label(row, show_series=show_series), row))
     return opts
 
 
@@ -1215,6 +1223,8 @@ def get_flange_face_options(row):
     if isinstance(faces_dict, dict):
         for fid in sorted(faces_dict.keys(), key=lambda k: int(k)):
             fid_str = to_unicode(fid).strip()
+            if fid_str == u"0":
+                continue
             opts.append((fid_str, FLANGE_FACE_LABELS.get(fid_str, fid_str)))
     return opts
 
@@ -1936,8 +1946,10 @@ class StandardPartsForm(object):
         self.cb_standard = self._add_combo_row(self.card_part, u"Стандарт:", 84)
         self.lbl_size, self.cb_size = self._add_combo_row_pair(self.card_part, u"Типорозмір:", 122)
         self.lbl_flange_pipe, self.cb_flange_pipe = self._add_combo_row_pair(self.card_part, u"Труба / DN:", 122)
-        self.lbl_flange_pn, self.cb_flange_pn = self._add_combo_row_pair(self.card_part, u"Тиск / ряд:", 160)
+        self.lbl_flange_pn, self.cb_flange_pn = self._add_combo_row_pair(self.card_part, u"Тиск PN:", 160)
         self.lbl_flange_face, self.cb_flange_face = self._add_combo_row_pair(self.card_part, u"Виконання:", 198)
+        self.tooltip.SetToolTip(self.lbl_flange_face, u"Виконання ущільнювальної поверхні (ГОСТ 12815-80)")
+        self.tooltip.SetToolTip(self.cb_flange_face, u"Виконання ущільнювальної поверхні (ГОСТ 12815-80)")
 
         self.lbl_len = WinForms.Label()
         self.lbl_len.Text = u"Довжина L (мм):"
@@ -2223,7 +2235,9 @@ class StandardPartsForm(object):
 
     def _save_current_state(self):
         if self.dm.is_loaded:
-            StateManager.save(self._collect_state())
+            st = self._collect_state()
+            self.saved_state = st
+            StateManager.save(st)
 
     def _refresh_from_data_manager(self, restore_state=False):
         prev_loading = self._is_loading
