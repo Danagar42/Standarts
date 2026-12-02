@@ -1,0 +1,120 @@
+{
+  "id": "gost-5915-70",
+  "document": "ГОСТ 5915-70",
+  "title": "Гайки шестигранні класу точності В. Конструкція та розміри",
+  "type": "hex_nut",
+  "accuracyClass": "B",
+  "unit": "mm",
+  "fields": {
+    "heightMm": {
+      "symbol": "m",
+      "description": "Номінальна висота гайки",
+      "unit": "mm"
+    }
+  },
+  "source": {
+    "section": "Пункт 2, таблиця «Висота m»",
+    "verification": "Звірено із наданим зображенням і текстовими таблицями ГОСТ 5915-70",
+    "notes": "Розміри в дужках наведено у стандарті, але їх застосування не рекомендується. Збережено висоту m та основний табличний розмір під ключ S, без помилкового ототожнення з довжиною зачеплення різьби.",
+    "acrossFlats": {
+      "section": "Таблиця, основний ряд «Размер под ключ S», видання 2003 р."
+    }
+  },
+  "nonPreferredDiametersMm": [
+    3.5,
+    14,
+    18,
+    22,
+    27
+  ],
+  "sizes": {
+    "2": {
+      "heightMm": 1.6,
+      "acrossFlatsMm": 4
+    },
+    "3": {
+      "heightMm": 2.4,
+      "acrossFlatsMm": 5.5
+    },
+    "4": {
+      "heightMm": 3.2,
+      "acrossFlatsMm": 7
+    },
+    "5": {
+      "heightMm": 4.7,
+      "acrossFlatsMm": 8
+    },
+    "6": {
+      "heightMm": 5.2,
+      "acrossFlatsMm": 10
+    },
+    "8": {
+      "heightMm": 6.8,
+      "acrossFlatsMm": 13
+    },
+    "10": {
+      "heightMm": 8.4,
+      "acrossFlatsMm": 16
+    },
+    "12": {
+      "heightMm": 10.8,
+      "acrossFlatsMm": 18
+    },
+    "14": {
+      "heightMm": 12.8,
+      "acrossFlatsMm": 21
+    },
+    "16": {
+      "heightMm": 14.8,
+      "acrossFlatsMm": 24
+    },
+    "18": {
+      "heightMm": 16.4,
+      "acrossFlatsMm": 27
+    },
+    "20": {
+      "heightMm": 18,
+      "acrossFlatsMm": 30
+    },
+    "22": {
+      "heightMm": 19.8,
+      "acrossFlatsMm": 34
+    },
+    "24": {
+      "heightMm": 21.5,
+      "acrossFlatsMm": 36
+    },
+    "27": {
+      "heightMm": 23.6,
+      "acrossFlatsMm": 41
+    },
+    "30": {
+      "heightMm": 25.6,
+      "acrossFlatsMm": 46
+    },
+    "36": {
+      "heightMm": 31,
+      "acrossFlatsMm": 55
+    },
+    "42": {
+      "heightMm": 34,
+      "acrossFlatsMm": 65
+    },
+    "48": {
+      "heightMm": 38,
+      "acrossFlatsMm": 75
+    },
+    "1.6": {
+      "heightMm": 1.3,
+      "acrossFlatsMm": 3.2
+    },
+    "2.5": {
+      "heightMm": 2,
+      "acrossFlatsMm": 5
+    },
+    "3.5": {
+      "heightMm": 2.8,
+      "acrossFlatsMm": 6
+    }
+  }
+}

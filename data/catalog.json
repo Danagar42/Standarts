@@ -1,0 +1,99 @@
+{
+  "categories": [
+    {
+      "category": "Болти",
+      "standards": [
+        {
+          "id": "gost-7798-70",
+          "name": "ГОСТ 7798-70 — Болти з шестигранною головкою (кл. В)",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-7798-70.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "gost-7805-70",
+          "name": "ГОСТ 7805-70 — Болти з шестигранною головкою (кл. А)",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-7805-70.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "gost-10602-94",
+          "name": "ГОСТ 10602-94 — Болти з шестигранною головкою (> М48)",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-10602-94.csv",
+          "has_length": true,
+          "default_length": 80
+        }
+      ]
+    },
+    {
+      "category": "Гайки",
+      "standards": [
+        {
+          "id": "gost-5915-70",
+          "name": "ГОСТ 5915-70 — Гайки шестигранні (кл. В)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-5915-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-5927-70",
+          "name": "ГОСТ 5927-70 — Гайки шестигранні (кл. А)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-5927-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-10605-94",
+          "name": "ГОСТ 10605-94 — Гайки шестигранні (> М48)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-10605-94.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-iso-4032-2014",
+          "name": "ГОСТ ISO 4032-2014 — Гайки шестигранні (тип 1)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-iso-4032-2014.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-9064-75-type-a",
+          "name": "ГОСТ 9064-75 (Тип А) — Гайки для фланцевих з'єднань",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-9064-75-type-a.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "category": "Шайби",
+      "standards": [
+        {
+          "id": "gost-11371-78-a",
+          "name": "ГОСТ 11371-78 (кл. А) — Шайби плоскі",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-11371-78-a.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-11371-78-c",
+          "name": "ГОСТ 11371-78 (кл. С) — Шайби плоскі",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-11371-78-c.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-9065-75",
+          "name": "ГОСТ 9065-75 — Шайби для фланцевих з'єднань",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-9065-75.csv",
+          "has_length": false
+        }
+      ]
+    }
+  ]
+}

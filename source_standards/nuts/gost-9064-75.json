@@ -1,0 +1,245 @@
+{
+  "id": "gost-9064-75",
+  "document": "ГОСТ 9064-75",
+  "title": "Гайки для фланцевих з’єднань за температури середовища від 0 до 650 °C. Типи та основні розміри",
+  "unit": "mm",
+  "coverage": {
+    "minimumNominalDiameterMm": 10,
+    "maximumNominalDiameterMm": 60,
+    "note": "У цій редакції цифрового каталогу внесені тільки типорозміри до М60; оригінальний стандарт містить також діаметри до М160."
+  },
+  "types": {
+    "A": {
+      "label": "Тип А — шестигранна",
+      "heightSymbol": "H",
+      "heightLabel": "Висота гайки"
+    },
+    "B": {
+      "label": "Тип Б — ковпачкова",
+      "heightSymbol": "l₁",
+      "heightLabel": "Загальна висота гайки"
+    }
+  },
+  "source": {
+    "capProfile": "ГОСТ 9064-75, креслення 2 і таблиця. Для ескізу виконання 1 використано D₁, l₀ та l.",
+    "section": "Пункт 3, таблиця розмірів, рядки «Высота для типа А H» та «Высота гайки l1 для типа Б»; редакція зі змінами № 1, 2",
+    "verification": "Звірено з табличними рядками сканованої публікації (PDF, стор. 3) та текстовим відтворенням",
+    "notes": "Тип А: висота H. Тип Б: загальна висота l₁ і глибина глухого отвору l. Глибина l задає верхню межу для введеної в анкеті довжини зачеплення. Фактичну довжину зачеплення беруть з креслення виробу. Виконання 1–3 типу Б відрізняються іншими розмірами і не розділяються при виборі тільки загальної висоти. Для М10 тип Б не передбачено.",
+    "acrossFlats": {
+      "section": "Таблиця, окремі рядки «Размер под ключ» для типів А та Б з урахуванням об’єднаних комірок"
+    }
+  },
+  "nonPreferredDiametersMm": [
+    22,
+    27,
+    52,
+    60
+  ],
+  "sizes": {
+    "10": {
+      "heightsByTypeMm": {
+        "A": 10,
+        "B": null
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 17,
+        "B": null
+      }
+    },
+    "12": {
+      "capProfile": {
+        "bodyDiameterMm": 24,
+        "headHeightMm": 10,
+        "boreDepthMm": 21
+      },
+      "heightsByTypeMm": {
+        "A": 12,
+        "B": 35
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 19,
+        "B": 13
+      }
+    },
+    "16": {
+      "capProfile": {
+        "bodyDiameterMm": 28,
+        "headHeightMm": 12,
+        "boreDepthMm": 26
+      },
+      "heightsByTypeMm": {
+        "A": 16,
+        "B": 40
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 24,
+        "B": 17
+      }
+    },
+    "20": {
+      "capProfile": {
+        "bodyDiameterMm": 32,
+        "headHeightMm": 12,
+        "boreDepthMm": 32
+      },
+      "heightsByTypeMm": {
+        "A": 20,
+        "B": 50
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 30,
+        "B": 22
+      }
+    },
+    "22": {
+      "capProfile": {
+        "bodyDiameterMm": 36,
+        "headHeightMm": 12,
+        "boreDepthMm": 36
+      },
+      "heightsByTypeMm": {
+        "A": 22,
+        "B": 55
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 32,
+        "B": 27
+      }
+    },
+    "24": {
+      "capProfile": {
+        "bodyDiameterMm": 40,
+        "headHeightMm": 16,
+        "boreDepthMm": 40
+      },
+      "heightsByTypeMm": {
+        "A": 24,
+        "B": 65
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 36,
+        "B": 27
+      }
+    },
+    "27": {
+      "capProfile": {
+        "bodyDiameterMm": 48,
+        "headHeightMm": 18,
+        "boreDepthMm": 40
+      },
+      "heightsByTypeMm": {
+        "A": 27,
+        "B": 70
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 41,
+        "B": 32
+      }
+    },
+    "30": {
+      "capProfile": {
+        "bodyDiameterMm": 48,
+        "headHeightMm": 20,
+        "boreDepthMm": 43
+      },
+      "heightsByTypeMm": {
+        "A": 30,
+        "B": 75
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 46,
+        "B": 32
+      }
+    },
+    "36": {
+      "capProfile": {
+        "bodyDiameterMm": 55,
+        "headHeightMm": 20,
+        "boreDepthMm": 49
+      },
+      "heightsByTypeMm": {
+        "A": 36,
+        "B": 80
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 55,
+        "B": 36
+      }
+    },
+    "42": {
+      "capProfile": {
+        "bodyDiameterMm": 65,
+        "headHeightMm": 25,
+        "boreDepthMm": 56
+      },
+      "heightsByTypeMm": {
+        "A": 42,
+        "B": 95
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 65,
+        "B": 41
+      }
+    },
+    "48": {
+      "capProfile": {
+        "bodyDiameterMm": 75,
+        "headHeightMm": 25,
+        "boreDepthMm": 64
+      },
+      "heightsByTypeMm": {
+        "A": 48,
+        "B": 105
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 75,
+        "B": 46
+      }
+    },
+    "52": {
+      "capProfile": {
+        "bodyDiameterMm": 85,
+        "headHeightMm": 30,
+        "boreDepthMm": 70
+      },
+      "heightsByTypeMm": {
+        "A": 52,
+        "B": 112
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 80,
+        "B": 55
+      }
+    },
+    "56": {
+      "capProfile": {
+        "bodyDiameterMm": 85,
+        "headHeightMm": 35,
+        "boreDepthMm": 76
+      },
+      "heightsByTypeMm": {
+        "A": 56,
+        "B": 130
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 85,
+        "B": 55
+      }
+    },
+    "60": {
+      "capProfile": {
+        "bodyDiameterMm": 90,
+        "headHeightMm": 35,
+        "boreDepthMm": 81
+      },
+      "heightsByTypeMm": {
+        "A": 60,
+        "B": 135
+      },
+      "acrossFlatsByTypeMm": {
+        "A": 90,
+        "B": 60
+      }
+    }
+  }
+}
