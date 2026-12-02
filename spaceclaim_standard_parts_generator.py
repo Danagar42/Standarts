@@ -57,10 +57,14 @@ DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\
 def to_unicode(val):
     if val is None:
         return u""
-    if isinstance(val, unicode):
+    try:
+        u_type = unicode
+    except NameError:
+        return str(val)
+    if isinstance(val, u_type):
         return val
     try:
-        return unicode(val)
+        return u_type(val)
     except Exception:
         try:
             return str(val).decode("utf-8", "replace")
@@ -1155,6 +1159,80 @@ class CAEHelper(object):
             raise
 
 
+FLANGE_FACE_LABELS = {
+    u"0": u"0 — Гладкий (без виступу)",
+    u"1": u"1 — З'єднувальний виступ",
+    u"2": u"2 — Виступ",
+    u"3": u"3 — Западина",
+    u"4": u"4 — Шип",
+    u"5": u"5 — Паз",
+    u"6": u"6 — Під лінзову прокладку",
+    u"7": u"7 — Під прокладку овального перерізу",
+    u"8": u"8 — Шип під фторопластову прокладку",
+    u"9": u"9 — Паз під фторопластову прокладку",
+}
+
+
+def get_flange_pipe_options(rows):
+    """Повертає впорядкований список унікальних міток труб (pipe_label) з рядків каталогу фланців."""
+    pipes = []
+    seen = set()
+    for row in (rows or []):
+        lbl = to_unicode(row.get(u"pipe_label", u"")).strip()
+        if lbl and lbl not in seen:
+            seen.add(lbl)
+            pipes.append(lbl)
+    return pipes
+
+
+def _format_flange_pn_label(row):
+    pn_str = to_unicode(row.get(u"pressure", u"")).strip()
+    ser_str = to_unicode(row.get(u"series", u"")).strip()
+    if ser_str:
+        return u"PN {0} МПа (ряд {1})".format(pn_str, ser_str)
+    return u"PN {0} МПа".format(pn_str)
+
+
+def get_flange_pn_options(rows, pipe_label):
+    """Повертає список кортежів (display_label, row_dict) для обраної труби."""
+    target = to_unicode(pipe_label).strip()
+    opts = []
+    for row in (rows or []):
+        if to_unicode(row.get(u"pipe_label", u"")).strip() == target:
+            opts.append((_format_flange_pn_label(row), row))
+    return opts
+
+
+def get_flange_face_options(row):
+    """Повертає список доступних виконань ущільнювальної поверхні: [(face_id, display_label), ...]."""
+    opts = [(u"0", FLANGE_FACE_LABELS[u"0"])]
+    if not row:
+        return opts
+    faces_raw = to_unicode(row.get(u"faces_json", u"")).strip()
+    if not faces_raw:
+        return opts
+    faces_dict = json.loads(faces_raw)
+    if isinstance(faces_dict, dict):
+        for fid in sorted(faces_dict.keys(), key=lambda k: int(k)):
+            fid_str = to_unicode(fid).strip()
+            opts.append((fid_str, FLANGE_FACE_LABELS.get(fid_str, fid_str)))
+    return opts
+
+
+def resolve_flange_row(rows, pipe_label, pn_label=None):
+    """Знаходить рядок фланця за міткою труби та опційною міткою тиску/ряду."""
+    pn_opts = get_flange_pn_options(rows, pipe_label)
+    if not pn_opts:
+        return None
+    if pn_label is None or to_unicode(pn_label).strip() == u"":
+        return pn_opts[0][1]
+    target_pn = to_unicode(pn_label).strip()
+    for lbl, row in pn_opts:
+        if lbl == target_pn:
+            return row
+    return None
+
+
 # ==============================================================================
 # 6. ВЕКТОРНЕ ПРЕВ'Ю (GDI+) ТА СУЧАСНИЙ ГРАФІЧНИЙ ІНТЕРФЕЙС (WINFORMS)
 # ==============================================================================
@@ -1714,6 +1792,10 @@ class StandardPartsForm(object):
         self.saved_state = saved_state or {}
         self.current_standards = []
         self.current_rows = []
+        self.current_flange_pipes = []
+        self.current_flange_pn_options = []
+        self.current_flange_face_options = []
+        self.current_flange_row = None
         self.lod = "FULL" if self.saved_state.get("lod") == "FULL" else "FEA"
         self._is_loading = True
 
@@ -1789,7 +1871,7 @@ class StandardPartsForm(object):
         f = self.form
         f.SuspendLayout()
         f.Text = APP_TITLE
-        f.ClientSize = Drawing.Size(764, 466)
+        f.ClientSize = Drawing.Size(764, 504)
         f.BackColor = UITheme.BG_APP
         f.FormBorderStyle = WinForms.FormBorderStyle.FixedDialog
         f.MaximizeBox = False
@@ -1849,10 +1931,13 @@ class StandardPartsForm(object):
         f.Controls.Add(accent_bar)
 
         # --- 2. Ліва колонка: Картка параметрів виробу ---
-        self.card_part = self._create_card(f, 16, 75, 456, 224, u"ПАРАМЕТРИ ВИРОБУ")
+        self.card_part = self._create_card(f, 16, 75, 456, 262, u"ПАРАМЕТРИ ВИРОБУ")
         self.cb_category = self._add_combo_row(self.card_part, u"Категорія:", 46)
         self.cb_standard = self._add_combo_row(self.card_part, u"Стандарт:", 84)
-        self.cb_size = self._add_combo_row(self.card_part, u"Типорозмір:", 122)
+        self.lbl_size, self.cb_size = self._add_combo_row_pair(self.card_part, u"Типорозмір:", 122)
+        self.lbl_flange_pipe, self.cb_flange_pipe = self._add_combo_row_pair(self.card_part, u"Труба / DN:", 122)
+        self.lbl_flange_pn, self.cb_flange_pn = self._add_combo_row_pair(self.card_part, u"Тиск / ряд:", 160)
+        self.lbl_flange_face, self.cb_flange_face = self._add_combo_row_pair(self.card_part, u"Виконання:", 198)
 
         self.lbl_len = WinForms.Label()
         self.lbl_len.Text = u"Довжина L (мм):"
@@ -1875,7 +1960,7 @@ class StandardPartsForm(object):
         self.lbl_base_path = WinForms.Label()
         self.lbl_base_path.Font = Drawing.Font("Segoe UI", 7.8)
         self.lbl_base_path.ForeColor = UITheme.TEXT_SECONDARY
-        self.lbl_base_path.Location = Drawing.Point(14, 194)
+        self.lbl_base_path.Location = Drawing.Point(14, 232)
         self.lbl_base_path.Size = Drawing.Size(428, 20)
         self.lbl_base_path.AutoEllipsis = True
         self.card_part.Controls.Add(self.lbl_base_path)
@@ -1884,9 +1969,13 @@ class StandardPartsForm(object):
         self.cb_category.SelectedIndexChanged += self._on_category_changed
         self.cb_standard.SelectedIndexChanged += self._on_standard_changed
         self.cb_size.SelectedIndexChanged += self._on_size_changed
+        self.cb_flange_pipe.SelectedIndexChanged += self._on_flange_pipe_changed
+        self.cb_flange_pn.SelectedIndexChanged += self._on_flange_pn_changed
+        self.cb_flange_face.SelectedIndexChanged += self._on_flange_face_changed
+        self._set_flange_mode(False, False)
 
         # --- 3. Ліва колонка: Картка вибору вигляду (Segmented Toggle) ---
-        card_view = self._create_card(f, 16, 311, 456, 82, u"ВИГЛЯД МОДЕЛІ")
+        card_view = self._create_card(f, 16, 349, 456, 82, u"ВИГЛЯД МОДЕЛІ")
 
         self._font_lod_normal = Drawing.Font("Segoe UI", 9.0)
         self._font_lod_bold = Drawing.Font("Segoe UI", 9.0, Drawing.FontStyle.Bold)
@@ -1921,7 +2010,7 @@ class StandardPartsForm(object):
         self._update_lod_buttons()
 
         # --- 4. Права колонка: Картка ескізу та розмірів ---
-        card_prev = self._create_card(f, 484, 75, 264, 318, u"ЕСКІЗ ТА РОЗМІРИ")
+        card_prev = self._create_card(f, 484, 75, 264, 356, u"ЕСКІЗ ТА РОЗМІРИ")
 
         self.pb_preview = WinForms.PictureBox()
         self.pb_preview.Location = Drawing.Point(12, 40)
@@ -1933,7 +2022,7 @@ class StandardPartsForm(object):
 
         self.lbl_params_info = WinForms.Label()
         self.lbl_params_info.Location = Drawing.Point(12, 246)
-        self.lbl_params_info.Size = Drawing.Size(240, 62)
+        self.lbl_params_info.Size = Drawing.Size(240, 100)
         self.lbl_params_info.Font = Drawing.Font("Segoe UI", 8.3)
         self.lbl_params_info.ForeColor = UITheme.TEXT_PRIMARY
         self.lbl_params_info.Text = u"Розміри: —"
@@ -1944,7 +2033,7 @@ class StandardPartsForm(object):
         pnl_foot = WinForms.Panel()
         pnl_foot.SuspendLayout()
         pnl_foot.BackColor = Drawing.Color.White
-        pnl_foot.Location = Drawing.Point(0, 408)
+        pnl_foot.Location = Drawing.Point(0, 446)
         pnl_foot.Size = Drawing.Size(764, 58)
         f.Controls.Add(pnl_foot)
 
@@ -1989,7 +2078,7 @@ class StandardPartsForm(object):
         f.CancelButton = btn_close
         f.ResumeLayout(False)
 
-    def _add_combo_row(self, parent, label_text, y_pos):
+    def _add_combo_row_pair(self, parent, label_text, y_pos):
         lbl = WinForms.Label()
         lbl.Text = label_text
         lbl.ForeColor = UITheme.TEXT_PRIMARY
@@ -2003,6 +2092,10 @@ class StandardPartsForm(object):
         cb.Location = Drawing.Point(130, y_pos)
         cb.Size = Drawing.Size(312, 24)
         parent.Controls.Add(cb)
+        return (lbl, cb)
+
+    def _add_combo_row(self, parent, label_text, y_pos):
+        _, cb = self._add_combo_row_pair(parent, label_text, y_pos)
         return cb
 
     def _set_status(self, text, color=None):
@@ -2045,13 +2138,16 @@ class StandardPartsForm(object):
 
     def _on_preview_paint(self, sender, args):
         std_idx = self.cb_standard.SelectedIndex
-        size_idx = self.cb_size.SelectedIndex
         builder_key = ""
         row = None
         if 0 <= std_idx < len(self.current_standards):
             builder_key = str(self.current_standards[std_idx].get("builder", ""))
-        if 0 <= size_idx < len(self.current_rows):
-            row = self.current_rows[size_idx]
+        if builder_key == "flange":
+            row = self.current_flange_row
+        else:
+            size_idx = self.cb_size.SelectedIndex
+            if 0 <= size_idx < len(self.current_rows):
+                row = self.current_rows[size_idx]
         PartPreviewRenderer.render(
             args.Graphics,
             sender.ClientSize.Width,
@@ -2066,18 +2162,63 @@ class StandardPartsForm(object):
         self.lbl_len.Visible = visible
         self.num_length.Visible = visible
 
+    def _set_flange_mode(self, is_flange, has_len=False):
+        self.lbl_size.Visible = not is_flange
+        self.cb_size.Visible = not is_flange
+        self.lbl_flange_pipe.Visible = is_flange
+        self.cb_flange_pipe.Visible = is_flange
+        self.lbl_flange_pn.Visible = is_flange
+        self.cb_flange_pn.Visible = is_flange
+        self.lbl_flange_face.Visible = is_flange
+        self.cb_flange_face.Visible = is_flange
+        self._set_length_visibility((not is_flange) and has_len)
+
     def _collect_state(self):
         std_id = u""
+        builder_key = ""
         idx_s = self.cb_standard.SelectedIndex
         if 0 <= idx_s < len(self.current_standards):
             std_id = to_unicode(self.current_standards[idx_s].get("id", u""))
+            builder_key = str(self.current_standards[idx_s].get("builder", ""))
+
+        if builder_key == "flange":
+            flange_pipe_label = (
+                to_unicode(self.cb_flange_pipe.SelectedItem)
+                if self.cb_flange_pipe.SelectedIndex >= 0
+                else u""
+            )
+            flange_pn_label = (
+                to_unicode(self.cb_flange_pn.SelectedItem)
+                if self.cb_flange_pn.SelectedIndex >= 0
+                else u""
+            )
+            face_idx = self.cb_flange_face.SelectedIndex
+            flange_face = (
+                self.current_flange_face_options[face_idx][0]
+                if 0 <= face_idx < len(self.current_flange_face_options)
+                else u""
+            )
+            size_val = (
+                to_unicode(self.current_flange_row.get(u"size", u""))
+                if self.current_flange_row
+                else u""
+            )
+        else:
+            flange_pipe_label = to_unicode(self.saved_state.get("flange_pipe_label", u""))
+            flange_pn_label = to_unicode(self.saved_state.get("flange_pn_label", u""))
+            flange_face = to_unicode(self.saved_state.get("flange_face", u""))
+            size_val = to_unicode(self.cb_size.SelectedItem) if self.cb_size.SelectedIndex >= 0 else u""
+
         return {
             "base_dir": self.source_base_dir,
             "category": to_unicode(self.cb_category.SelectedItem) if self.cb_category.SelectedIndex >= 0 else u"",
             "standard_id": std_id,
-            "size": to_unicode(self.cb_size.SelectedItem) if self.cb_size.SelectedIndex >= 0 else u"",
+            "size": size_val,
             "length": float(self.num_length.Value),
-            "lod": self.lod
+            "lod": self.lod,
+            "flange_pipe_label": flange_pipe_label,
+            "flange_pn_label": flange_pn_label,
+            "flange_face": flange_face
         }
 
     def _save_current_state(self):
@@ -2093,10 +2234,17 @@ class StandardPartsForm(object):
             self.cb_category.Items.Clear()
             self.cb_standard.Items.Clear()
             self.cb_size.Items.Clear()
+            self.cb_flange_pipe.Items.Clear()
+            self.cb_flange_pn.Items.Clear()
+            self.cb_flange_face.Items.Clear()
             self.current_standards = []
             self.current_rows = []
+            self.current_flange_pipes = []
+            self.current_flange_pn_options = []
+            self.current_flange_face_options = []
+            self.current_flange_row = None
             self.lbl_params_info.Text = u"Розміри: —"
-            self._set_length_visibility(False)
+            self._set_flange_mode(False, False)
             self.btn_build.Enabled = False
 
             if not self.dm.is_loaded:
@@ -2125,7 +2273,15 @@ class StandardPartsForm(object):
         self.current_standards = self.dm.get_standards(cat_name)
         self.cb_standard.Items.Clear()
         self.cb_size.Items.Clear()
+        self.cb_flange_pipe.Items.Clear()
+        self.cb_flange_pn.Items.Clear()
+        self.cb_flange_face.Items.Clear()
         self.current_rows = []
+        self.current_flange_pipes = []
+        self.current_flange_pn_options = []
+        self.current_flange_face_options = []
+        self.current_flange_row = None
+        self._set_flange_mode(False, False)
         self.btn_build.Enabled = False
 
         for s in self.current_standards:
@@ -2146,25 +2302,56 @@ class StandardPartsForm(object):
         if idx < 0 or idx >= len(self.current_standards):
             return
         std_meta = self.current_standards[idx]
+        builder_key = str(std_meta.get("builder", ""))
+        is_flange = (builder_key == "flange")
+        has_len = bool(std_meta.get("has_length", False))
+
         rows, err = self.dm.load_standard_rows(std_meta)
         self.current_rows = rows
 
-        has_len = bool(std_meta.get("has_length", False))
-        self._set_length_visibility(has_len)
-        if has_len:
-            target_len = self.saved_state.get("length") if restore_state else None
-            if target_len is None:
-                target_len = std_meta.get("default_length", 80.0)
-            target_len = max(5.0, min(2000.0, float(target_len)))
-            self.num_length.Value = target_len
-
+        self._set_flange_mode(is_flange, has_len=has_len)
         self.cb_size.Items.Clear()
+        self.cb_flange_pipe.Items.Clear()
+        self.cb_flange_pn.Items.Clear()
+        self.cb_flange_face.Items.Clear()
+        self.current_flange_pipes = []
+        self.current_flange_pn_options = []
+        self.current_flange_face_options = []
+        self.current_flange_row = None
+
         if err:
             self.lbl_params_info.Text = u"Розміри: —"
             self._set_status(err, UITheme.STATUS_ERR)
             self.btn_build.Enabled = False
             self.pb_preview.Invalidate()
             return
+
+        if is_flange:
+            pipes = get_flange_pipe_options(self.current_rows)
+            self.current_flange_pipes = pipes
+            for pl in pipes:
+                self.cb_flange_pipe.Items.Add(pl)
+
+            self._set_status(u"Локальний кеш активний (натисніть 'Оновити' для синхронізації з базою)")
+            if len(pipes) > 0:
+                pipe_idx = 0
+                saved_pipe = to_unicode(self.saved_state.get("flange_pipe_label", u""))
+                if restore_state and saved_pipe in pipes:
+                    pipe_idx = pipes.index(saved_pipe)
+                self.cb_flange_pipe.SelectedIndex = pipe_idx
+                self._load_flange_pns(pipes[pipe_idx], restore_state=restore_state)
+            else:
+                self.lbl_params_info.Text = u"Розміри: —"
+                self.btn_build.Enabled = False
+            self.pb_preview.Invalidate()
+            return
+
+        if has_len:
+            target_len = self.saved_state.get("length") if restore_state else None
+            if target_len is None:
+                target_len = std_meta.get("default_length", 80.0)
+            target_len = max(5.0, min(2000.0, float(target_len)))
+            self.num_length.Value = target_len
 
         sizes = [to_unicode(r["size"]) for r in self.current_rows]
         for sz in sizes:
@@ -2184,17 +2371,103 @@ class StandardPartsForm(object):
             self.btn_build.Enabled = False
         self.pb_preview.Invalidate()
 
-    def _update_params_label(self, idx):
-        if idx < 0 or idx >= len(self.current_rows):
-            self.lbl_params_info.Text = u"Розміри: —"
-            return
+    def _load_flange_pns(self, pipe_label, restore_state=False):
+        self.cb_flange_pn.Items.Clear()
+        self.cb_flange_face.Items.Clear()
+        self.current_flange_pn_options = get_flange_pn_options(self.current_rows, pipe_label)
+        self.current_flange_face_options = []
+        self.current_flange_row = None
 
+        for lbl, _ in self.current_flange_pn_options:
+            self.cb_flange_pn.Items.Add(lbl)
+
+        if len(self.current_flange_pn_options) > 0:
+            pn_idx = 0
+            saved_pn = to_unicode(self.saved_state.get("flange_pn_label", u""))
+            if restore_state and saved_pn:
+                for i, (lbl, _) in enumerate(self.current_flange_pn_options):
+                    if lbl == saved_pn:
+                        pn_idx = i
+                        break
+            self.cb_flange_pn.SelectedIndex = pn_idx
+            self._load_flange_faces(
+                self.current_flange_pn_options[pn_idx][1],
+                restore_state=restore_state
+            )
+        else:
+            self.lbl_params_info.Text = u"Розміри: —"
+            self.btn_build.Enabled = False
+
+    def _load_flange_faces(self, row, restore_state=False):
+        prev_face = None
+        prev_idx = self.cb_flange_face.SelectedIndex
+        if not restore_state and 0 <= prev_idx < len(self.current_flange_face_options):
+            prev_face = self.current_flange_face_options[prev_idx][0]
+
+        self.current_flange_row = row
+        self.cb_flange_face.Items.Clear()
+        self.current_flange_face_options = get_flange_face_options(row)
+
+        for _, disp in self.current_flange_face_options:
+            self.cb_flange_face.Items.Add(disp)
+
+        if len(self.current_flange_face_options) > 0:
+            face_ids = [fid for fid, _ in self.current_flange_face_options]
+            face_idx = 0
+            if restore_state:
+                saved_face = to_unicode(self.saved_state.get("flange_face", u""))
+                if saved_face in face_ids:
+                    face_idx = face_ids.index(saved_face)
+                elif u"1" in face_ids:
+                    face_idx = face_ids.index(u"1")
+            else:
+                if prev_face and prev_face in face_ids:
+                    face_idx = face_ids.index(prev_face)
+                elif u"1" in face_ids:
+                    face_idx = face_ids.index(u"1")
+            self.cb_flange_face.SelectedIndex = face_idx
+            self._update_params_label(-1)
+            self.btn_build.Enabled = True
+        else:
+            self.lbl_params_info.Text = u"Розміри: —"
+            self.btn_build.Enabled = False
+
+    def _update_params_label(self, idx):
         std_idx = self.cb_standard.SelectedIndex
         builder_key = ""
+        flange_type = ""
         has_len = False
         if 0 <= std_idx < len(self.current_standards):
             builder_key = str(self.current_standards[std_idx].get("builder", ""))
+            flange_type = str(self.current_standards[std_idx].get("flange_type", ""))
             has_len = bool(self.current_standards[std_idx].get("has_length", False))
+
+        if builder_key == "flange":
+            row = self.current_flange_row
+            if not row:
+                self.lbl_params_info.Text = u"Розміри: —"
+                return
+            parts = [
+                u"D = {0}".format(to_unicode(row.get(u"D", u""))),
+                u"D₁ = {0}".format(to_unicode(row.get(u"D1", u""))),
+                u"b = {0}".format(to_unicode(row.get(u"b", u""))),
+                u"Ø отв. = {0}".format(to_unicode(row.get(u"bore", u""))),
+                u"{0}×Ø{1}".format(to_unicode(row.get(u"n", u"")), to_unicode(row.get(u"d", u""))),
+                u"болт M{0}".format(to_unicode(row.get(u"bolt", u""))),
+            ]
+            if flange_type == "weld_neck" or to_unicode(row.get(u"h4", u"")).strip():
+                if to_unicode(row.get(u"h4", u"")).strip():
+                    parts.append(u"h₄ = {0}".format(to_unicode(row.get(u"h4", u""))))
+                if to_unicode(row.get(u"Dm", u"")).strip():
+                    parts.append(u"Dₘ = {0}".format(to_unicode(row.get(u"Dm", u""))))
+                if to_unicode(row.get(u"Dn", u"")).strip():
+                    parts.append(u"Dₙ = {0}".format(to_unicode(row.get(u"Dn", u""))))
+            self.lbl_params_info.Text = u"Розміри (мм):\n" + u"   •   ".join(parts)
+            return
+
+        if idx < 0 or idx >= len(self.current_rows):
+            self.lbl_params_info.Text = u"Розміри: —"
+            return
 
         label_map = {
             u"d_out": u"Ø зовн.",
@@ -2291,16 +2564,61 @@ class StandardPartsForm(object):
         self._update_params_label(self.cb_size.SelectedIndex)
         self.pb_preview.Invalidate()
 
+    def _on_flange_pipe_changed(self, sender, args):
+        if self._is_loading:
+            return
+        self._is_loading = True
+        try:
+            idx = self.cb_flange_pipe.SelectedIndex
+            if 0 <= idx < len(self.current_flange_pipes):
+                self._load_flange_pns(self.current_flange_pipes[idx], restore_state=False)
+            self.pb_preview.Invalidate()
+        finally:
+            self._is_loading = False
+
+    def _on_flange_pn_changed(self, sender, args):
+        if self._is_loading:
+            return
+        self._is_loading = True
+        try:
+            idx = self.cb_flange_pn.SelectedIndex
+            if 0 <= idx < len(self.current_flange_pn_options):
+                self._load_flange_faces(self.current_flange_pn_options[idx][1], restore_state=False)
+            self.pb_preview.Invalidate()
+        finally:
+            self._is_loading = False
+
+    def _on_flange_face_changed(self, sender, args):
+        if self._is_loading:
+            return
+        self._update_params_label(-1)
+        self.pb_preview.Invalidate()
+
     def _on_build_click(self, sender, args):
         std_idx = self.cb_standard.SelectedIndex
-        size_idx = self.cb_size.SelectedIndex
-        if std_idx < 0 or size_idx < 0:
+        if std_idx < 0 or std_idx >= len(self.current_standards):
             self._set_status(u"Оберіть стандарт і типорозмір.", UITheme.STATUS_ERR)
             return
 
         std_meta = self.current_standards[std_idx]
-        row = self.current_rows[size_idx]
         builder_key = str(std_meta.get("builder", ""))
+        face_id = u"0"
+        flange_type = u""
+
+        if builder_key == "flange":
+            row = self.current_flange_row
+            face_idx = self.cb_flange_face.SelectedIndex
+            if row is None or face_idx < 0 or face_idx >= len(self.current_flange_face_options):
+                self._set_status(u"Оберіть трубу, тиск і виконання фланця.", UITheme.STATUS_ERR)
+                return
+            face_id = self.current_flange_face_options[face_idx][0]
+            flange_type = to_unicode(std_meta.get("flange_type", u"flat"))
+        else:
+            size_idx = self.cb_size.SelectedIndex
+            if size_idx < 0 or size_idx >= len(self.current_rows):
+                self._set_status(u"Оберіть стандарт і типорозмір.", UITheme.STATUS_ERR)
+                return
+            row = self.current_rows[size_idx]
 
         if builder_key not in BUILDER_REGISTRY:
             WinForms.MessageBox.Show(
@@ -2319,10 +2637,19 @@ class StandardPartsForm(object):
             "lod": self.lod,
             "use_d_eff": False
         }
+        if builder_key == "flange":
+            options["face"] = face_id
+            options["flange_type"] = flange_type
 
         try:
             built = builder_fn(LocalFrame.world(), row, options)
-            if has_len:
+            if builder_key == "flange":
+                group_name = u"{0}_{1}_isp{2}".format(
+                    to_unicode(std_meta.get("id", u"Part")),
+                    to_unicode(row["size"]),
+                    to_unicode(face_id)
+                ).replace(u" ", u"_")
+            elif has_len:
                 group_name = u"{0}_{1}x{2}".format(
                     to_unicode(std_meta.get("id", u"Part")),
                     to_unicode(row["size"]),
