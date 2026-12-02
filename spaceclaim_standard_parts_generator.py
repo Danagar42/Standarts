@@ -813,11 +813,271 @@ def build_stud(lf, row, options):
     return [(u"Stud_{0}x{1}".format(to_unicode(row["size"]), int(round(length))), body)]
 
 
+def compute_flange_rz_profile(row, face_id, lod):
+    """
+    Чистий Python-розрахунок замкненого (r, z) профілю фланця (мм) за ГОСТ 12820-80 / 12821-80
+    та виконанням ущільнювальної поверхні за ГОСТ 12815-80 (виконання 0..9).
+    Z = 0 на базовій поверхні фланця; тіло простягається до -b (або -h4 для комірцевих),
+    елементи ущільнювальної поверхні — у +Z / -Z. Не використовує API SpaceClaim.
+    """
+    size_lbl = to_unicode(row.get(u"size", u"?"))
+    bore = req_float(row, u"bore")
+    d_outer = req_float(row, u"D")
+    b_val = req_float(row, u"b")
+    h4_val = opt_float(row, u"h4", 0.0, allow_zero=True)
+    dm_val = opt_float(row, u"Dm", 0.0, allow_zero=True)
+    dn_val = opt_float(row, u"Dn", 0.0, allow_zero=True)
+
+    if bore >= d_outer:
+        raise ValueError(u"Для фланця '{0}' bore ({1}) має бути меншим за D ({2}).".format(
+            size_lbl, bore, d_outer
+        ))
+
+    r_bore = 0.5 * bore
+    r_rim = 0.5 * d_outer
+    face_str = to_unicode(face_id).strip()
+    lod_norm = to_unicode(lod if lod is not None else u"FEA").strip().upper()
+    full_lod = (lod_norm == u"FULL")
+
+    if face_str == u"0":
+        top_pts = [(r_bore, 0.0), (r_rim, 0.0)]
+    else:
+        faces_raw = to_unicode(row.get(u"faces_json", u"")).strip()
+        if not faces_raw:
+            raise ValueError(u"У рядку '{0}' відсутні дані faces_json.".format(size_lbl))
+        faces = json.loads(faces_raw)
+        if face_str not in faces:
+            raise ValueError(u"Виконання '{0}' недоступне для типорозміру '{1}'.".format(
+                face_str, size_lbl
+            ))
+        v = faces[face_str]
+        top_pts = _flange_face_top_profile(size_lbl, face_str, v, r_bore, r_rim, full_lod)
+
+    prev_r = r_bore - 1e-5
+    for r_val, z_val in top_pts:
+        if r_val < r_bore - 1e-5 or r_val > r_rim + 1e-5:
+            raise ValueError(
+                u"Точка профілю фланця '{0}' (виконання {1}) виходить за межі [bore/2; D/2]: r={2}.".format(
+                    size_lbl, face_str, r_val
+                )
+            )
+        if r_val < prev_r - 1e-5:
+            raise ValueError(
+                u"Порушено монотонність радіуса у профілі фланця '{0}' (виконання {1}).".format(
+                    size_lbl, face_str
+                )
+            )
+        if z_val <= -b_val + 1e-5:
+            raise ValueError(
+                u"Глибина виточки профілю '{0}' (виконання {1}) перевищує товщину диска b={2}.".format(
+                    size_lbl, face_str, b_val
+                )
+            )
+        prev_r = r_val
+
+    pts = list(top_pts)
+    pts.append((r_rim, -b_val))
+    if h4_val > 0.0:
+        if dm_val <= bore or dn_val <= bore or dm_val >= d_outer or dn_val >= d_outer:
+            raise ValueError(u"Некоректні розміри коміра Dm/Dn для '{0}'.".format(size_lbl))
+        if h4_val <= b_val:
+            raise ValueError(u"Для комірцевого фланця '{0}' h4 ({1}) має бути > b ({2}).".format(
+                size_lbl, h4_val, b_val
+            ))
+        pts.append((0.5 * dm_val, -b_val))
+        pts.append((0.5 * dn_val, -h4_val))
+        pts.append((r_bore, -h4_val))
+    else:
+        pts.append((r_bore, -b_val))
+
+    return pts
+
+
+def _flange_outer_step(pts, r_outer, h_val, r_rim, full_lod, size_lbl, face_str):
+    """Додає зовнішню межу з'єднувального виступу з фаскою 45° (FULL) або сходинкою (FEA)."""
+    pts.append((r_outer, h_val))
+    if full_lod:
+        r_bev = r_outer + h_val
+        if r_bev >= r_rim - 1e-5:
+            raise ValueError(
+                u"Фаска виступу фланця '{0}' (виконання {1}) виходить за зовнішній діаметр.".format(
+                    size_lbl, face_str
+                )
+            )
+        pts.append((r_bev, 0.0))
+    else:
+        pts.append((r_outer, 0.0))
+
+
+def _flange_face_top_profile(size_lbl, face_str, v, r_bore, r_rim, full_lod):
+    """Будує верхній контур ущільнювальної поверхні (від r_bore до r_rim) для виконань 1..9."""
+    required_map = {
+        u"1": (u"D2", u"h"),
+        u"2": (u"D4", u"h1"),
+        u"3": (u"D6", u"D2", u"h", u"h2"),
+        u"4": (u"D3", u"D4", u"h1"),
+        u"5": (u"D5", u"D6", u"D2", u"h", u"h2"),
+        u"6": (u"D7", u"D2", u"h"),
+        u"7": (u"D8", u"D9", u"b2", u"r", u"h3", u"h"),
+        u"8": (u"D3", u"D4", u"h1"),
+        u"9": (u"D5", u"D6", u"D2", u"h", u"h2"),
+    }
+    if face_str not in required_map:
+        raise ValueError(u"Невідоме виконання фланця '{0}' (рядок '{1}').".format(face_str, size_lbl))
+    for k in required_map[face_str]:
+        if k not in v or v[k] is None:
+            raise ValueError(u"Для виконання '{0}' ({1}) відсутній параметр '{2}'.".format(
+                face_str, size_lbl, k
+            ))
+
+    pts = []
+    if face_str == u"1":
+        r_d2 = 0.5 * float(v[u"D2"])
+        h_val = float(v[u"h"])
+        pts.append((r_bore, h_val))
+        _flange_outer_step(pts, r_d2, h_val, r_rim, full_lod, size_lbl, face_str)
+    elif face_str == u"2":
+        r_d4 = 0.5 * float(v[u"D4"])
+        h1_val = float(v[u"h1"])
+        pts.append((r_bore, h1_val))
+        pts.append((r_d4, h1_val))
+        pts.append((r_d4, 0.0))
+    elif face_str == u"3":
+        r_d6 = 0.5 * float(v[u"D6"])
+        r_d2 = 0.5 * float(v[u"D2"])
+        h_val = float(v[u"h"])
+        h2_val = float(v[u"h2"])
+        z_bot = h_val - h2_val
+        pts.append((r_bore, z_bot))
+        pts.append((r_d6, z_bot))
+        pts.append((r_d6, h_val))
+        _flange_outer_step(pts, r_d2, h_val, r_rim, full_lod, size_lbl, face_str)
+    elif face_str in (u"4", u"8"):
+        r_d3 = 0.5 * float(v[u"D3"])
+        r_d4 = 0.5 * float(v[u"D4"])
+        h1_val = float(v[u"h1"])
+        if r_d3 >= r_d4 - 1e-5:
+            # Інверсія діаметрів у вихідному каталозі (наприклад, DN400 PN6.3 вик.4: D3 > D4) — безпечний відкат на гладке дзеркало
+            return [(r_bore, 0.0), (r_rim, 0.0)]
+        if r_d3 <= r_bore + 1e-5:
+            # Внутрішня стінка шипа зрізана розточкою bore — перехід до гладкого кільця від r_bore
+            pts.append((r_bore, h1_val))
+        else:
+            pts.append((r_bore, 0.0))
+            pts.append((r_d3, 0.0))
+            pts.append((r_d3, h1_val))
+        pts.append((r_d4, h1_val))
+        pts.append((r_d4, 0.0))
+    elif face_str in (u"5", u"9"):
+        r_d5 = 0.5 * float(v[u"D5"])
+        r_d6 = 0.5 * float(v[u"D6"])
+        r_d2 = 0.5 * float(v[u"D2"])
+        h_val = float(v[u"h"])
+        h2_val = float(v[u"h2"])
+        z_bot = h_val - h2_val
+        if r_d5 >= r_d6 - 1e-5:
+            return [(r_bore, 0.0), (r_rim, 0.0)]
+        if r_d5 <= r_bore + 1e-5:
+            # Внутрішня кромка паза зрізана розточкою bore — перехід до впадини від r_bore
+            pts.append((r_bore, z_bot))
+        else:
+            pts.append((r_bore, h_val))
+            pts.append((r_d5, h_val))
+            pts.append((r_d5, z_bot))
+        pts.append((r_d6, z_bot))
+        pts.append((r_d6, h_val))
+        _flange_outer_step(pts, r_d2, h_val, r_rim, full_lod, size_lbl, face_str)
+    elif face_str == u"6":
+        r_d7 = 0.5 * float(v[u"D7"])
+        r_d2 = 0.5 * float(v[u"D2"])
+        h_val = float(v[u"h"])
+        z_cone = h_val - (r_d7 - r_bore) * math.tan(20.5 * math.pi / 180.0)
+        pts.append((r_bore, z_cone))
+        if not full_lod:
+            pts.append((r_d7, z_cone))
+        pts.append((r_d7, h_val))
+        _flange_outer_step(pts, r_d2, h_val, r_rim, full_lod, size_lbl, face_str)
+    elif face_str == u"7":
+        r_d8 = 0.5 * float(v[u"D8"])
+        r_d9 = 0.5 * float(v[u"D9"])
+        b2_val = float(v[u"b2"])
+        r_arc = float(v[u"r"])
+        h3_val = float(v[u"h3"])
+        h_val = float(v[u"h"])
+        half = 0.5 * b2_val
+        pts.append((r_bore, h_val))
+        pts.append((r_d8 - half, h_val))
+        if full_lod:
+            depth = h3_val - r_arc
+            distance = math.hypot(half, depth)
+            if distance <= r_arc:
+                raise ValueError(u"Некоректний радіус канавки виконання 7 для '{0}'.".format(size_lbl))
+            angle = math.atan2(depth, half) - math.acos(r_arc / distance)
+            for i in range(17):
+                theta = -math.pi - angle + (math.pi + 2.0 * angle) * (float(i) / 16.0)
+                pts.append((r_d8 + r_arc * math.cos(theta), h_val - depth + r_arc * math.sin(theta)))
+        else:
+            half_bot = max(0.5, min(half - 0.1, half - h3_val * math.tan(23.0 * math.pi / 180.0)))
+            pts.append((r_d8 - half_bot, h_val - h3_val))
+            pts.append((r_d8 + half_bot, h_val - h3_val))
+        pts.append((r_d8 + half, h_val))
+        _flange_outer_step(pts, r_d9, h_val, r_rim, full_lod, size_lbl, face_str)
+
+    pts.append((r_rim, 0.0))
+    return pts
+
+
+def build_flange(lf, row, options):
+    opts = options or {}
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
+    flange_type = to_unicode(opts.get("flange_type", "")).strip().lower()
+    face_id = to_unicode(opts.get("face", "")).strip()
+    if not face_id:
+        faces_raw = to_unicode(row.get(u"faces_json", u"")).strip()
+        if faces_raw:
+            faces_keys = sorted(json.loads(faces_raw).keys(), key=lambda k: int(k))
+            face_id = u"1" if u"1" in faces_keys else (to_unicode(faces_keys[0]) if faces_keys else u"0")
+        else:
+            face_id = u"0"
+
+    if flange_type == u"weld_neck" and opt_float(row, u"h4", 0.0, allow_zero=True) <= 0.0:
+        raise ValueError(u"Для комірцевого фланця '{0}' відсутній розмір h4.".format(
+            to_unicode(row.get(u"size", u"?"))
+        ))
+
+    b_val = req_float(row, u"b")
+    d1_val = req_float(row, u"D1")
+    n_holes = req_int(row, u"n", min_val=1)
+    d_hole = req_float(row, u"d")
+
+    pts = compute_flange_rz_profile(row, face_id, lod)
+    body = GeoPrimitives.revolve_rz_profile(lf, pts)
+
+    max_z = max([p[1] for p in pts])
+    z0 = -b_val - 2.0
+    z1 = max_z + 2.0
+    r_pitch = 0.5 * d1_val
+    r_hole = 0.5 * d_hole
+
+    hole_cutters = []
+    for i in range(n_holes):
+        ang = 2.0 * math.pi * float(i) / float(n_holes)
+        cx = r_pitch * math.cos(ang)
+        cy = r_pitch * math.sin(ang)
+        hole_cutters.append(GeoPrimitives.cylinder(lf, r_hole, z0, z1, cx, cy))
+
+    if hole_cutters:
+        body.Subtract(GeoPrimitives._body_list(hole_cutters))
+
+    return [(u"Flange_{0}_F{1}".format(to_unicode(row[u"size"]), face_id), body)]
+
+
 BUILDER_REGISTRY = {
     "flat_washer": build_flat_washer,
     "hex_nut": build_hex_nut,
     "hex_bolt": build_hex_bolt,
-    "stud": build_stud
+    "stud": build_stud,
+    "flange": build_flange
 }
 
 
