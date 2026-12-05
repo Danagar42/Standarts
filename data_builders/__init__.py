@@ -9,6 +9,7 @@ from __future__ import unicode_literals
 import io
 import json
 import os
+import sys
 
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 
@@ -29,9 +30,37 @@ def to_unicode(val):
     try:
         u_type = unicode
     except NameError:
+        if isinstance(val, bytes):
+            encs = []
+            fs_enc = sys.getfilesystemencoding()
+            if fs_enc:
+                encs.append(fs_enc)
+            encs.extend(["utf-8", "cp1251"])
+            for enc in encs:
+                try:
+                    return val.decode(enc)
+                except Exception:
+                    pass
+            return val.decode("utf-8", "replace")
         return str(val)
     if isinstance(val, u_type):
         return val
+    if isinstance(val, bytes):
+        try:
+            return u_type(val)
+        except Exception:
+            pass
+        encs = []
+        fs_enc = sys.getfilesystemencoding()
+        if fs_enc:
+            encs.append(fs_enc)
+        encs.extend(["utf-8", "cp1251"])
+        for enc in encs:
+            try:
+                return val.decode(enc)
+            except Exception:
+                pass
+        return val.decode("utf-8", "replace")
     try:
         return u_type(val)
     except Exception:
@@ -54,7 +83,8 @@ def resolve_root_dir(hint_file=None):
     except Exception:
         pass
     try:
-        candidates.append(os.path.abspath(to_unicode(os.getcwd())))
+        cwd = os.getcwdu() if hasattr(os, "getcwdu") else os.getcwd()
+        candidates.append(os.path.abspath(to_unicode(cwd)))
     except Exception:
         pass
     candidates.append(DEFAULT_BASE_DIR)
@@ -103,10 +133,29 @@ def load_json(rel_path):
 
 
 def write_csv(rel_path, fieldnames, rows):
+    if not fieldnames:
+        raise ValueError(u"Empty CSV fieldnames in {0}".format(to_unicode(rel_path)))
+    rel_u = to_unicode(rel_path)
+    clean_headers = []
+    for col in fieldnames:
+        col_u = to_unicode(col)
+        if not col_u or u";" in col_u or u"\r" in col_u or u"\n" in col_u:
+            raise ValueError(u"Invalid CSV header '{0}' in {1}".format(col_u, rel_u))
+        clean_headers.append(col_u)
+
     full_path = rel_join(OUT, rel_path)
-    lines = [u";".join(fieldnames)]
-    for row in rows:
-        vals = [to_unicode(row.get(col, u"")) for col in fieldnames]
+    lines = [u";".join(clean_headers)]
+    for row_idx, row in enumerate(rows, start=1):
+        vals = []
+        for col in fieldnames:
+            val_u = to_unicode(row.get(col, u""))
+            if u";" in val_u or u"\r" in val_u or u"\n" in val_u:
+                raise ValueError(
+                    u"Invalid character (';' or newline) in CSV {0}, row {1}, column '{2}': {3!r}".format(
+                        rel_u, row_idx, to_unicode(col), val_u
+                    )
+                )
+            vals.append(val_u)
         lines.append(u";".join(vals))
     write_utf8(full_path, u"\n".join(lines) + u"\n")
 

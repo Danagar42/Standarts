@@ -15,15 +15,69 @@ import sys
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 
 
+def _to_u_path(val):
+    if val is None:
+        return u""
+    try:
+        u_type = unicode
+    except NameError:
+        if isinstance(val, bytes):
+            encs = []
+            fs_enc = sys.getfilesystemencoding()
+            if fs_enc:
+                encs.append(fs_enc)
+            encs.extend(["utf-8", "cp1251"])
+            for enc in encs:
+                try:
+                    return val.decode(enc)
+                except Exception:
+                    pass
+            return val.decode("utf-8", "replace")
+        return str(val)
+    if isinstance(val, u_type):
+        return val
+    if isinstance(val, bytes):
+        try:
+            return u_type(val)
+        except Exception:
+            pass
+        encs = []
+        fs_enc = sys.getfilesystemencoding()
+        if fs_enc:
+            encs.append(fs_enc)
+        encs.extend(["utf-8", "cp1251"])
+        for enc in encs:
+            try:
+                return val.decode(enc)
+            except Exception:
+                pass
+        return val.decode("utf-8", "replace")
+    return u_type(val)
+
+
+def _safe_print(msg):
+    txt = _to_u_path(msg)
+    try:
+        print(txt)
+    except UnicodeEncodeError:
+        enc = getattr(sys.stdout, "encoding", None) or "utf-8"
+        safe_txt = txt.encode(enc, "replace").decode(enc, "replace")
+        try:
+            sys.stdout.write(safe_txt + "\n")
+        except Exception:
+            print(txt.encode("ascii", "replace").decode("ascii"))
+
+
 def _bootstrap_root():
     candidates = []
     try:
         if "__file__" in globals() and __file__:
-            candidates.append(os.path.dirname(os.path.abspath(__file__)))
+            candidates.append(os.path.dirname(os.path.abspath(_to_u_path(__file__))))
     except Exception:
         pass
     try:
-        candidates.append(os.path.abspath(os.getcwd()))
+        cwd = os.getcwdu() if hasattr(os, "getcwdu") else os.getcwd()
+        candidates.append(os.path.abspath(_to_u_path(cwd)))
     except Exception:
         pass
     candidates.append(DEFAULT_BASE_DIR)
@@ -109,12 +163,12 @@ def cleanup_stale_csvs(catalog):
                 if full_p not in expected:
                     os.remove(full_p)
                     removed += 1
-                    print("[CLEANUP] Видалено застарілий файл: " + os.path.relpath(full_p, ROOT))
+                    _safe_print("[CLEANUP] Видалено застарілий файл: " + os.path.relpath(full_p, ROOT))
     return removed
 
 
 def main():
-    print("Source standards dir: " + SRC)
+    _safe_print("Source standards dir: " + SRC)
     pitch_map = load_pitch_map()
     categories = [
         {"group": "Кріплення", "category": "Болти", "standards": build_bolts(pitch_map) + build_flange_bolts(pitch_map) + build_eye_bolts(pitch_map)},
@@ -159,7 +213,7 @@ def main():
             lines = [ln for ln in read_utf8(csv_path).splitlines() if ln.strip()]
             if len(lines) < 2:
                 raise ValueError("CSV has no data rows: " + csv_path)
-    print("Готово! Згенеровано стандартів: {0} у папці {1}".format(total_stds, OUT))
+    _safe_print("Готово! Згенеровано стандартів: {0} у папці {1}".format(total_stds, OUT))
 
 
 if __name__ == "__main__" or "GetRootPart" in globals():
