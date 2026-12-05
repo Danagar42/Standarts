@@ -1,0 +1,120 @@
+{
+  "title": "Шайби плоскі збільшені (зовнішній діаметр ~3d)", 
+  "unit": "mm", 
+  "id": "iso-7093-1", 
+  "sizes": {
+    "36": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 110.0, 
+      "innerDiameterByClassMm": {
+        "A": 39.0
+      }, 
+      "thicknessMm": 8.0
+    }, 
+    "14": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 44.0, 
+      "innerDiameterByClassMm": {
+        "A": 15.0
+      }, 
+      "thicknessMm": 3.0
+    }, 
+    "24": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 72.0, 
+      "innerDiameterByClassMm": {
+        "A": 26.0
+      }, 
+      "thicknessMm": 5.0
+    }, 
+    "12": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 37.0, 
+      "innerDiameterByClassMm": {
+        "A": 13.0
+      }, 
+      "thicknessMm": 3.0
+    }, 
+    "5": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 15.0, 
+      "innerDiameterByClassMm": {
+        "A": 5.3
+      }, 
+      "thicknessMm": 1.2
+    }, 
+    "4": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 12.0, 
+      "innerDiameterByClassMm": {
+        "A": 4.3
+      }, 
+      "thicknessMm": 1.0
+    }, 
+    "18": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 56.0, 
+      "innerDiameterByClassMm": {
+        "A": 20.0
+      }, 
+      "thicknessMm": 4.0
+    }, 
+    "6": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 18.0, 
+      "innerDiameterByClassMm": {
+        "A": 6.4
+      }, 
+      "thicknessMm": 1.6
+    }, 
+    "10": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 30.0, 
+      "innerDiameterByClassMm": {
+        "A": 10.5
+      }, 
+      "thicknessMm": 2.5
+    }, 
+    "3": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 9.0, 
+      "innerDiameterByClassMm": {
+        "A": 3.2
+      }, 
+      "thicknessMm": 0.80000000000000004
+    }, 
+    "20": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 60.0, 
+      "innerDiameterByClassMm": {
+        "A": 22.0
+      }, 
+      "thicknessMm": 4.0
+    }, 
+    "30": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 92.0, 
+      "innerDiameterByClassMm": {
+        "A": 33.0
+      }, 
+      "thicknessMm": 6.0
+    }, 
+    "8": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 24.0, 
+      "innerDiameterByClassMm": {
+        "A": 8.4
+      }, 
+      "thicknessMm": 2.0
+    }, 
+    "16": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 50.0, 
+      "innerDiameterByClassMm": {
+        "A": 17.0
+      }, 
+      "thicknessMm": 3.0
+    }
+  }, 
+  "document": "ISO 7093-1 / DIN 9021"
+}

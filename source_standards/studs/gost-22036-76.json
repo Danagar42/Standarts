@@ -1,0 +1,93 @@
+{
+  "title": "Шпильки з угвинчуваним кінцем 1,6d (кл. В)", 
+  "unit": "mm", 
+  "id": "gost-22036-76", 
+  "sizes": {
+    "36": {
+      "b1Mm": 56.0, 
+      "defaultLengthMm": 150, 
+      "pitchMm": 4.0
+    }, 
+    "14": {
+      "b1Mm": 22.0, 
+      "defaultLengthMm": 65, 
+      "pitchMm": 2.0
+    }, 
+    "42": {
+      "b1Mm": 68.0, 
+      "defaultLengthMm": 180, 
+      "pitchMm": 4.5
+    }, 
+    "24": {
+      "b1Mm": 38.0, 
+      "defaultLengthMm": 110, 
+      "pitchMm": 3.0
+    }, 
+    "12": {
+      "b1Mm": 20.0, 
+      "defaultLengthMm": 60, 
+      "pitchMm": 1.75
+    }, 
+    "27": {
+      "b1Mm": 42.0, 
+      "defaultLengthMm": 120, 
+      "pitchMm": 3.0
+    }, 
+    "5": {
+      "b1Mm": 8.0, 
+      "defaultLengthMm": 30, 
+      "pitchMm": 0.80000000000000004
+    }, 
+    "4": {
+      "b1Mm": 6.5, 
+      "defaultLengthMm": 25, 
+      "pitchMm": 0.69999999999999996
+    }, 
+    "18": {
+      "b1Mm": 28.0, 
+      "defaultLengthMm": 80, 
+      "pitchMm": 2.5
+    }, 
+    "6": {
+      "b1Mm": 10.0, 
+      "defaultLengthMm": 35, 
+      "pitchMm": 1.0
+    }, 
+    "10": {
+      "b1Mm": 16.0, 
+      "defaultLengthMm": 50, 
+      "pitchMm": 1.5
+    }, 
+    "22": {
+      "b1Mm": 35.0, 
+      "defaultLengthMm": 100, 
+      "pitchMm": 2.5
+    }, 
+    "30": {
+      "b1Mm": 48.0, 
+      "defaultLengthMm": 130, 
+      "pitchMm": 3.5
+    }, 
+    "20": {
+      "b1Mm": 32.0, 
+      "defaultLengthMm": 90, 
+      "pitchMm": 2.5
+    }, 
+    "48": {
+      "b1Mm": 76.0, 
+      "defaultLengthMm": 200, 
+      "pitchMm": 5.0
+    }, 
+    "8": {
+      "b1Mm": 14.0, 
+      "defaultLengthMm": 45, 
+      "pitchMm": 1.25
+    }, 
+    "16": {
+      "b1Mm": 25.0, 
+      "defaultLengthMm": 75, 
+      "pitchMm": 2.0
+    }
+  }, 
+  "document": "ГОСТ 22036-76"
+}

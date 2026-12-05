@@ -1,0 +1,246 @@
+{
+  "items": [
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 0.62, 
+      "d": 10.0, 
+      "size": "Ø10"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 0.89000000000000001, 
+      "d": 12.0, 
+      "size": "Ø12"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 1.21, 
+      "d": 14.0, 
+      "size": "Ø14"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 1.58, 
+      "d": 16.0, 
+      "size": "Ø16"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 2.0, 
+      "d": 18.0, 
+      "size": "Ø18"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 2.47, 
+      "d": 20.0, 
+      "size": "Ø20"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 2.98, 
+      "d": 22.0, 
+      "size": "Ø22"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 3.55, 
+      "d": 24.0, 
+      "size": "Ø24"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 3.85, 
+      "d": 25.0, 
+      "size": "Ø25"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 4.83, 
+      "d": 28.0, 
+      "size": "Ø28"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 5.55, 
+      "d": 30.0, 
+      "size": "Ø30"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 6.31, 
+      "d": 32.0, 
+      "size": "Ø32"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 7.99, 
+      "d": 36.0, 
+      "size": "Ø36"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 9.859999999999999, 
+      "d": 40.0, 
+      "size": "Ø40"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 10.88, 
+      "d": 42.0, 
+      "size": "Ø42"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 12.48, 
+      "d": 45.0, 
+      "size": "Ø45"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 14.21, 
+      "d": 48.0, 
+      "size": "Ø48"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 15.41, 
+      "d": 50.0, 
+      "size": "Ø50"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 19.33, 
+      "d": 56.0, 
+      "size": "Ø56"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 22.2, 
+      "d": 60.0, 
+      "size": "Ø60"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 26.05, 
+      "d": 65.0, 
+      "size": "Ø65"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 30.21, 
+      "d": 70.0, 
+      "size": "Ø70"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 34.68, 
+      "d": 75.0, 
+      "size": "Ø75"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 39.46, 
+      "d": 80.0, 
+      "size": "Ø80"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 49.94, 
+      "d": 90.0, 
+      "size": "Ø90"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 61.65, 
+      "d": 100.0, 
+      "size": "Ø100"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 74.6, 
+      "d": 110.0, 
+      "size": "Ø110"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 88.78, 
+      "d": 120.0, 
+      "size": "Ø120"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 104.19, 
+      "d": 130.0, 
+      "size": "Ø130"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 120.84, 
+      "d": 140.0, 
+      "size": "Ø140"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 138.72, 
+      "d": 150.0, 
+      "size": "Ø150"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 157.83, 
+      "d": 160.0, 
+      "size": "Ø160"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 199.76, 
+      "d": 180.0, 
+      "size": "Ø180"
+    }, 
+    {
+      "R": 0.0, 
+      "shape": "round", 
+      "mass_kg_m": 246.62, 
+      "d": 200.0, 
+      "size": "Ø200"
+    }
+  ], 
+  "title": "Круг сталевий гарячекатаний", 
+  "unit": "mm", 
+  "id": "gost-2590-2006", 
+  "document": "ГОСТ 2590-2006"
+}

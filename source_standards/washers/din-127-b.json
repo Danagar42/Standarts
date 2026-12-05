@@ -1,0 +1,134 @@
+{
+  "title": "Шайби пружинні з плоскими торцями (форма В)", 
+  "unit": "mm", 
+  "id": "din-127-b", 
+  "sizes": {
+    "36": {
+      "widthMm": 10.0, 
+      "innerDiameterMm": 36.5, 
+      "outerDiameterMm": 56.5, 
+      "thicknessMm": 6.0, 
+      "gapMm": 2.1
+    }, 
+    "14": {
+      "widthMm": 4.5, 
+      "innerDiameterMm": 14.2, 
+      "outerDiameterMm": 23.2, 
+      "thicknessMm": 3.0, 
+      "gapMm": 1.05
+    }, 
+    "42": {
+      "widthMm": 12.0, 
+      "innerDiameterMm": 42.5, 
+      "outerDiameterMm": 66.5, 
+      "thicknessMm": 7.0, 
+      "gapMm": 2.45
+    }, 
+    "24": {
+      "widthMm": 7.0, 
+      "innerDiameterMm": 24.5, 
+      "outerDiameterMm": 38.5, 
+      "thicknessMm": 5.0, 
+      "gapMm": 1.75
+    }, 
+    "12": {
+      "widthMm": 4.0, 
+      "innerDiameterMm": 12.2, 
+      "outerDiameterMm": 20.2, 
+      "thicknessMm": 2.5, 
+      "gapMm": 0.88
+    }, 
+    "27": {
+      "widthMm": 7.0, 
+      "innerDiameterMm": 27.5, 
+      "outerDiameterMm": 41.5, 
+      "thicknessMm": 5.0, 
+      "gapMm": 1.75
+    }, 
+    "5": {
+      "widthMm": 1.8, 
+      "innerDiameterMm": 5.1, 
+      "outerDiameterMm": 8.699999999999999, 
+      "thicknessMm": 1.2, 
+      "gapMm": 0.41999999999999998
+    }, 
+    "4": {
+      "widthMm": 1.5, 
+      "innerDiameterMm": 4.1, 
+      "outerDiameterMm": 7.1, 
+      "thicknessMm": 0.90000000000000002, 
+      "gapMm": 0.34999999999999998
+    }, 
+    "18": {
+      "widthMm": 5.0, 
+      "innerDiameterMm": 18.2, 
+      "outerDiameterMm": 28.2, 
+      "thicknessMm": 3.5, 
+      "gapMm": 1.22
+    }, 
+    "6": {
+      "widthMm": 2.5, 
+      "innerDiameterMm": 6.1, 
+      "outerDiameterMm": 11.1, 
+      "thicknessMm": 1.6, 
+      "gapMm": 0.56000000000000005
+    }, 
+    "10": {
+      "widthMm": 3.5, 
+      "innerDiameterMm": 10.2, 
+      "outerDiameterMm": 17.2, 
+      "thicknessMm": 2.2, 
+      "gapMm": 0.77000000000000002
+    }, 
+    "22": {
+      "widthMm": 6.0, 
+      "innerDiameterMm": 22.5, 
+      "outerDiameterMm": 34.5, 
+      "thicknessMm": 4.0, 
+      "gapMm": 1.4
+    }, 
+    "3": {
+      "widthMm": 1.3, 
+      "innerDiameterMm": 3.1, 
+      "outerDiameterMm": 5.7, 
+      "thicknessMm": 0.80000000000000004, 
+      "gapMm": 0.34999999999999998
+    }, 
+    "20": {
+      "widthMm": 6.0, 
+      "innerDiameterMm": 20.2, 
+      "outerDiameterMm": 32.2, 
+      "thicknessMm": 4.0, 
+      "gapMm": 1.4
+    }, 
+    "30": {
+      "widthMm": 8.0, 
+      "innerDiameterMm": 30.5, 
+      "outerDiameterMm": 46.5, 
+      "thicknessMm": 6.0, 
+      "gapMm": 2.1
+    }, 
+    "48": {
+      "widthMm": 12.0, 
+      "innerDiameterMm": 49.0, 
+      "outerDiameterMm": 73.0, 
+      "thicknessMm": 7.0, 
+      "gapMm": 2.45
+    }, 
+    "8": {
+      "widthMm": 3.0, 
+      "innerDiameterMm": 8.1, 
+      "outerDiameterMm": 14.1, 
+      "thicknessMm": 2.0, 
+      "gapMm": 0.69999999999999996
+    }, 
+    "16": {
+      "widthMm": 5.0, 
+      "innerDiameterMm": 16.2, 
+      "outerDiameterMm": 26.2, 
+      "thicknessMm": 3.5, 
+      "gapMm": 1.22
+    }
+  }, 
+  "document": "DIN 127 B"
+}

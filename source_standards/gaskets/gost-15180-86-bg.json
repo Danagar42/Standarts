@@ -1,0 +1,178 @@
+{
+  "id": "gost-15180-86-bg",
+  "document": "ГОСТ 15180-86 (Вик. Б/В)",
+  "title": "ГОСТ 15180-86 (Вик. Б/В) — Плоскі (виступ-западина / шип-паз)",
+  "unit": "mm",
+  "items": [
+    {
+      "dn": 15,
+      "pressure": 4.0,
+      "d_in": 24.0,
+      "d_out": 39.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 20,
+      "pressure": 4.0,
+      "d_in": 31.0,
+      "d_out": 50.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 25,
+      "pressure": 4.0,
+      "d_in": 39.0,
+      "d_out": 57.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 32,
+      "pressure": 4.0,
+      "d_in": 48.0,
+      "d_out": 65.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 40,
+      "pressure": 4.0,
+      "d_in": 55.0,
+      "d_out": 75.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 50,
+      "pressure": 4.0,
+      "d_in": 68.0,
+      "d_out": 87.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 65,
+      "pressure": 4.0,
+      "d_in": 84.0,
+      "d_out": 109.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 80,
+      "pressure": 4.0,
+      "d_in": 97.0,
+      "d_out": 120.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 100,
+      "pressure": 4.0,
+      "d_in": 121.0,
+      "d_out": 149.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 125,
+      "pressure": 4.0,
+      "d_in": 147.0,
+      "d_out": 175.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 150,
+      "pressure": 4.0,
+      "d_in": 174.0,
+      "d_out": 203.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 200,
+      "pressure": 4.0,
+      "d_in": 225.0,
+      "d_out": 259.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 250,
+      "pressure": 4.0,
+      "d_in": 279.0,
+      "d_out": 312.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 300,
+      "pressure": 4.0,
+      "d_in": 330.0,
+      "d_out": 363.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 350,
+      "pressure": 4.0,
+      "d_in": 383.0,
+      "d_out": 421.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 400,
+      "pressure": 4.0,
+      "d_in": 433.0,
+      "d_out": 473.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 500,
+      "pressure": 4.0,
+      "d_in": 537.0,
+      "d_out": 583.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "title": "Гайки шестигранні високі (висота 1,5d)", 
+  "unit": "mm", 
+  "id": "din-6330", 
+  "sizes": {
+    "36": {
+      "heightMm": 54.0, 
+      "acrossFlatsMm": 55.0
+    }, 
+    "42": {
+      "heightMm": 63.0, 
+      "acrossFlatsMm": 65.0
+    }, 
+    "24": {
+      "heightMm": 36.0, 
+      "acrossFlatsMm": 36.0
+    }, 
+    "12": {
+      "heightMm": 18.0, 
+      "acrossFlatsMm": 18.0
+    }, 
+    "48": {
+      "heightMm": 72.0, 
+      "acrossFlatsMm": 75.0
+    }, 
+    "6": {
+      "heightMm": 9.0, 
+      "acrossFlatsMm": 10.0
+    }, 
+    "10": {
+      "heightMm": 15.0, 
+      "acrossFlatsMm": 16.0
+    }, 
+    "30": {
+      "heightMm": 45.0, 
+      "acrossFlatsMm": 46.0
+    }, 
+    "20": {
+      "heightMm": 30.0, 
+      "acrossFlatsMm": 30.0
+    }, 
+    "8": {
+      "heightMm": 12.0, 
+      "acrossFlatsMm": 13.0
+    }, 
+    "16": {
+      "heightMm": 24.0, 
+      "acrossFlatsMm": 24.0
+    }
+  }, 
+  "document": "DIN 6330"
+}

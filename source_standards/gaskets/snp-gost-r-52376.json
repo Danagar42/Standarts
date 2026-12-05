@@ -1,0 +1,198 @@
+{
+  "id": "snp-gost-r-52376",
+  "document": "ГОСТ Р 52376 (СНП)",
+  "title": "ГОСТ Р 52376 (СНП) — Спірально-навиті з кільцями",
+  "unit": "mm",
+  "items": [
+    {
+      "dn": 15,
+      "pressure": 4.0,
+      "d_in": 19.0,
+      "d_out": 51.0,
+      "d_mid1": 23.0,
+      "d_mid2": 33.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 20,
+      "pressure": 4.0,
+      "d_in": 25.0,
+      "d_out": 61.0,
+      "d_mid1": 29.0,
+      "d_mid2": 41.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 25,
+      "pressure": 4.0,
+      "d_in": 32.0,
+      "d_out": 71.0,
+      "d_mid1": 36.0,
+      "d_mid2": 49.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 32,
+      "pressure": 4.0,
+      "d_in": 40.0,
+      "d_out": 82.0,
+      "d_mid1": 45.0,
+      "d_mid2": 59.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 40,
+      "pressure": 4.0,
+      "d_in": 46.0,
+      "d_out": 92.0,
+      "d_mid1": 51.0,
+      "d_mid2": 67.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 50,
+      "pressure": 4.0,
+      "d_in": 58.0,
+      "d_out": 107.0,
+      "d_mid1": 64.0,
+      "d_mid2": 82.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 65,
+      "pressure": 4.0,
+      "d_in": 74.0,
+      "d_out": 127.0,
+      "d_mid1": 80.0,
+      "d_mid2": 100.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 80,
+      "pressure": 4.0,
+      "d_in": 87.0,
+      "d_out": 142.0,
+      "d_mid1": 93.0,
+      "d_mid2": 115.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 100,
+      "pressure": 1.6,
+      "d_in": 112.0,
+      "d_out": 162.0,
+      "d_mid1": 118.0,
+      "d_mid2": 142.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 100,
+      "pressure": 4.0,
+      "d_in": 112.0,
+      "d_out": 168.0,
+      "d_mid1": 118.0,
+      "d_mid2": 142.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 125,
+      "pressure": 4.0,
+      "d_in": 137.0,
+      "d_out": 194.0,
+      "d_mid1": 144.0,
+      "d_mid2": 168.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 150,
+      "pressure": 1.6,
+      "d_in": 165.0,
+      "d_out": 218.0,
+      "d_mid1": 173.0,
+      "d_mid2": 198.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 150,
+      "pressure": 4.0,
+      "d_in": 165.0,
+      "d_out": 224.0,
+      "d_mid1": 173.0,
+      "d_mid2": 198.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 200,
+      "pressure": 1.6,
+      "d_in": 216.0,
+      "d_out": 273.0,
+      "d_mid1": 224.0,
+      "d_mid2": 252.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 200,
+      "pressure": 4.0,
+      "d_in": 216.0,
+      "d_out": 290.0,
+      "d_mid1": 224.0,
+      "d_mid2": 252.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 250,
+      "pressure": 4.0,
+      "d_in": 270.0,
+      "d_out": 340.0,
+      "d_mid1": 278.0,
+      "d_mid2": 308.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 300,
+      "pressure": 4.0,
+      "d_in": 320.0,
+      "d_out": 400.0,
+      "d_mid1": 330.0,
+      "d_mid2": 362.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 400,
+      "pressure": 4.0,
+      "d_in": 422.0,
+      "d_out": 520.0,
+      "d_mid1": 434.0,
+      "d_mid2": 470.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    },
+    {
+      "dn": 500,
+      "pressure": 1.6,
+      "d_in": 524.0,
+      "d_out": 617.0,
+      "d_mid1": 536.0,
+      "d_mid2": 574.0,
+      "t_default": 4.5,
+      "r_val": 0.0
+    }
+  ]
+}

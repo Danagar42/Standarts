@@ -1,0 +1,138 @@
+{
+  "id": "lens-gost-10493",
+  "document": "ГОСТ 10493-81 (Вик. 6)",
+  "title": "ГОСТ 10493-81 (Вик. 6) — Прокладки лінзові (20°)",
+  "unit": "mm",
+  "items": [
+    {
+      "dn": 10,
+      "pressure": 16.0,
+      "d_in": 10.0,
+      "d_out": 21.0,
+      "d_mid1": 18.0,
+      "d_mid2": 0.0,
+      "t_default": 12.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 15,
+      "pressure": 16.0,
+      "d_in": 14.0,
+      "d_out": 28.0,
+      "d_mid1": 25.0,
+      "d_mid2": 0.0,
+      "t_default": 14.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 20,
+      "pressure": 16.0,
+      "d_in": 20.0,
+      "d_out": 36.0,
+      "d_mid1": 32.0,
+      "d_mid2": 0.0,
+      "t_default": 16.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 25,
+      "pressure": 16.0,
+      "d_in": 25.0,
+      "d_out": 43.0,
+      "d_mid1": 39.0,
+      "d_mid2": 0.0,
+      "t_default": 18.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 32,
+      "pressure": 16.0,
+      "d_in": 32.0,
+      "d_out": 55.0,
+      "d_mid1": 50.0,
+      "d_mid2": 0.0,
+      "t_default": 20.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 40,
+      "pressure": 16.0,
+      "d_in": 40.0,
+      "d_out": 63.0,
+      "d_mid1": 58.0,
+      "d_mid2": 0.0,
+      "t_default": 22.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 50,
+      "pressure": 16.0,
+      "d_in": 50.0,
+      "d_out": 78.0,
+      "d_mid1": 72.0,
+      "d_mid2": 0.0,
+      "t_default": 24.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 65,
+      "pressure": 16.0,
+      "d_in": 65.0,
+      "d_out": 102.0,
+      "d_mid1": 92.0,
+      "d_mid2": 0.0,
+      "t_default": 27.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 80,
+      "pressure": 16.0,
+      "d_in": 80.0,
+      "d_out": 116.0,
+      "d_mid1": 108.0,
+      "d_mid2": 0.0,
+      "t_default": 30.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 100,
+      "pressure": 16.0,
+      "d_in": 100.0,
+      "d_out": 143.0,
+      "d_mid1": 134.0,
+      "d_mid2": 0.0,
+      "t_default": 34.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 125,
+      "pressure": 16.0,
+      "d_in": 125.0,
+      "d_out": 174.0,
+      "d_mid1": 164.0,
+      "d_mid2": 0.0,
+      "t_default": 38.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 150,
+      "pressure": 16.0,
+      "d_in": 150.0,
+      "d_out": 203.0,
+      "d_mid1": 192.0,
+      "d_mid2": 0.0,
+      "t_default": 42.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 200,
+      "pressure": 16.0,
+      "d_in": 200.0,
+      "d_out": 260.0,
+      "d_mid1": 248.0,
+      "d_mid2": 0.0,
+      "t_default": 48.0,
+      "r_val": 0.0
+    }
+  ]
+}

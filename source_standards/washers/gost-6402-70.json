@@ -1,0 +1,134 @@
+{
+  "title": "Шайби пружинні нормальні (Тип Н)", 
+  "unit": "mm", 
+  "id": "gost-6402-70", 
+  "sizes": {
+    "36": {
+      "widthMm": 8.0, 
+      "innerDiameterMm": 36.5, 
+      "outerDiameterMm": 52.5, 
+      "thicknessMm": 8.0, 
+      "gapMm": 2.8
+    }, 
+    "14": {
+      "widthMm": 3.5, 
+      "innerDiameterMm": 14.2, 
+      "outerDiameterMm": 21.2, 
+      "thicknessMm": 3.5, 
+      "gapMm": 1.22
+    }, 
+    "42": {
+      "widthMm": 9.0, 
+      "innerDiameterMm": 42.5, 
+      "outerDiameterMm": 60.5, 
+      "thicknessMm": 9.0, 
+      "gapMm": 3.15
+    }, 
+    "24": {
+      "widthMm": 6.0, 
+      "innerDiameterMm": 24.5, 
+      "outerDiameterMm": 36.5, 
+      "thicknessMm": 6.0, 
+      "gapMm": 2.1
+    }, 
+    "12": {
+      "widthMm": 3.0, 
+      "innerDiameterMm": 12.2, 
+      "outerDiameterMm": 18.2, 
+      "thicknessMm": 3.0, 
+      "gapMm": 1.05
+    }, 
+    "27": {
+      "widthMm": 6.5, 
+      "innerDiameterMm": 27.5, 
+      "outerDiameterMm": 40.5, 
+      "thicknessMm": 6.5, 
+      "gapMm": 2.28
+    }, 
+    "5": {
+      "widthMm": 1.4, 
+      "innerDiameterMm": 5.1, 
+      "outerDiameterMm": 7.9, 
+      "thicknessMm": 1.2, 
+      "gapMm": 0.41999999999999998
+    }, 
+    "4": {
+      "widthMm": 1.2, 
+      "innerDiameterMm": 4.1, 
+      "outerDiameterMm": 6.5, 
+      "thicknessMm": 1.0, 
+      "gapMm": 0.34999999999999998
+    }, 
+    "18": {
+      "widthMm": 4.5, 
+      "innerDiameterMm": 18.2, 
+      "outerDiameterMm": 27.2, 
+      "thicknessMm": 4.5, 
+      "gapMm": 1.58
+    }, 
+    "6": {
+      "widthMm": 1.6, 
+      "innerDiameterMm": 6.1, 
+      "outerDiameterMm": 9.300000000000001, 
+      "thicknessMm": 1.4, 
+      "gapMm": 0.48999999999999999
+    }, 
+    "10": {
+      "widthMm": 2.5, 
+      "innerDiameterMm": 10.2, 
+      "outerDiameterMm": 15.2, 
+      "thicknessMm": 2.5, 
+      "gapMm": 0.88
+    }, 
+    "22": {
+      "widthMm": 5.5, 
+      "innerDiameterMm": 22.2, 
+      "outerDiameterMm": 33.2, 
+      "thicknessMm": 5.5, 
+      "gapMm": 1.92
+    }, 
+    "3": {
+      "widthMm": 1.0, 
+      "innerDiameterMm": 3.1, 
+      "outerDiameterMm": 5.1, 
+      "thicknessMm": 0.80000000000000004, 
+      "gapMm": 0.34999999999999998
+    }, 
+    "20": {
+      "widthMm": 5.0, 
+      "innerDiameterMm": 20.2, 
+      "outerDiameterMm": 30.2, 
+      "thicknessMm": 5.0, 
+      "gapMm": 1.75
+    }, 
+    "30": {
+      "widthMm": 7.0, 
+      "innerDiameterMm": 30.5, 
+      "outerDiameterMm": 44.5, 
+      "thicknessMm": 7.0, 
+      "gapMm": 2.45
+    }, 
+    "48": {
+      "widthMm": 10.0, 
+      "innerDiameterMm": 49.0, 
+      "outerDiameterMm": 69.0, 
+      "thicknessMm": 10.0, 
+      "gapMm": 3.5
+    }, 
+    "8": {
+      "widthMm": 2.0, 
+      "innerDiameterMm": 8.199999999999999, 
+      "outerDiameterMm": 12.2, 
+      "thicknessMm": 2.0, 
+      "gapMm": 0.69999999999999996
+    }, 
+    "16": {
+      "widthMm": 4.0, 
+      "innerDiameterMm": 16.2, 
+      "outerDiameterMm": 24.2, 
+      "thicknessMm": 4.0, 
+      "gapMm": 1.4
+    }
+  }, 
+  "document": "ГОСТ 6402-70"
+}

@@ -1,0 +1,926 @@
+{
+  "categories": [
+    {
+      "group": "Кріплення",
+      "category": "Болти",
+      "standards": [
+        {
+          "id": "gost-7798-70",
+          "name": "ГОСТ 7798-70 — Болти шестигранні (кл. В)",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-7798-70.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "gost-7805-70",
+          "name": "ГОСТ 7805-70 — Болти шестигранні (кл. А)",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-7805-70.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "gost-10602-94",
+          "name": "ГОСТ 10602-94 — Болти 6-гр. (> М48)",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-10602-94.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "gost-iso-4014-2013",
+          "name": "ГОСТ ISO 4014-2013 — Неповна різьба",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-iso-4014-2013.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "gost-iso-4017-2013",
+          "name": "ГОСТ ISO 4017-2013 — Повна різьба",
+          "builder": "hex_bolt",
+          "csv_file": "bolts/gost-iso-4017-2013.csv",
+          "has_length": true,
+          "default_length": 80
+        },
+        {
+          "id": "din-6921",
+          "name": "DIN 6921 / EN 1665 — Болти шестигранні з фланцем",
+          "builder": "flange_bolt",
+          "csv_file": "bolts/din-6921.csv",
+          "has_length": true,
+          "default_length": 50
+        },
+        {
+          "id": "gost-4751-73",
+          "name": "ГОСТ 4751-73 — Рим-болти",
+          "builder": "eye_bolt",
+          "csv_file": "bolts/gost-4751-73.csv",
+          "has_length": false
+        },
+        {
+          "id": "din-580",
+          "name": "DIN 580 — Рим-болти (євростандарт)",
+          "builder": "eye_bolt",
+          "csv_file": "bolts/din-580.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Кріплення",
+      "category": "Анкерні болти",
+      "standards": [
+        {
+          "id": "gost-24379-1-t1",
+          "name": "ГОСТ 24379.1-2012 (Тип 1.1) — Фундаментні вигнуті (з гаком)",
+          "builder": "anchor_bolt",
+          "csv_file": "bolts/gost-24379-1-t1.csv",
+          "has_length": true,
+          "default_length": 600
+        },
+        {
+          "id": "gost-24379-1-t2",
+          "name": "ГОСТ 24379.1-2012 (Тип 2.1) — Фундаментні з анкерною плитою",
+          "builder": "anchor_bolt",
+          "csv_file": "bolts/gost-24379-1-t2.csv",
+          "has_length": true,
+          "default_length": 800
+        },
+        {
+          "id": "gost-24379-1-t5",
+          "name": "ГОСТ 24379.1-2012 (Тип 5) — Фундаментні прямі",
+          "builder": "anchor_bolt",
+          "csv_file": "bolts/gost-24379-1-t5.csv",
+          "has_length": true,
+          "default_length": 500
+        }
+      ]
+    },
+    {
+      "group": "Кріплення",
+      "category": "Гвинти",
+      "standards": [
+        {
+          "id": "gost-11738-84",
+          "name": "ГОСТ 11738-84 — Гвинти з внутр. 6-гр.",
+          "builder": "socket_cap_screw",
+          "csv_file": "screws/gost-11738-84.csv",
+          "has_length": true,
+          "default_length": 40
+        },
+        {
+          "id": "iso-4762",
+          "name": "ISO 4762 / DIN 912 — Гвинти з внутр. 6-гр.",
+          "builder": "socket_cap_screw",
+          "csv_file": "screws/iso-4762.csv",
+          "has_length": true,
+          "default_length": 40
+        },
+        {
+          "id": "gost-17475-80",
+          "name": "ГОСТ 17475-80 — Гвинти з потайною головкою (90°)",
+          "builder": "countersunk_screw",
+          "csv_file": "screws/gost-17475-80.csv",
+          "has_length": true,
+          "default_length": 30
+        },
+        {
+          "id": "iso-10642",
+          "name": "ISO 10642 / DIN 7991 — Потайні з внутр. 6-гр.",
+          "builder": "countersunk_screw",
+          "csv_file": "screws/iso-10642.csv",
+          "has_length": true,
+          "default_length": 30
+        },
+        {
+          "id": "din-913",
+          "name": "DIN 913 / ISO 4026 — Установчі з пласким кінцем",
+          "builder": "set_screw",
+          "csv_file": "screws/din-913.csv",
+          "has_length": true,
+          "default_length": 16
+        },
+        {
+          "id": "din-914",
+          "name": "DIN 914 / ISO 4027 — Установчі з конічним кінцем",
+          "builder": "set_screw",
+          "csv_file": "screws/din-914.csv",
+          "has_length": true,
+          "default_length": 16
+        },
+        {
+          "id": "din-916",
+          "name": "DIN 916 / ISO 4029 — Установчі з кратерним кінцем",
+          "builder": "set_screw",
+          "csv_file": "screws/din-916.csv",
+          "has_length": true,
+          "default_length": 16
+        }
+      ]
+    },
+    {
+      "group": "Кріплення",
+      "category": "Шпильки",
+      "standards": [
+        {
+          "id": "gost-9066-75",
+          "name": "ГОСТ 9066-75 (Тип А) — Фланцеві шпильки",
+          "builder": "stud",
+          "csv_file": "studs/gost-9066-75.csv",
+          "has_length": true,
+          "default_length": 140
+        },
+        {
+          "id": "gost-22032-76",
+          "name": "ГОСТ 22032-76 — Шпильки корпусні (1d)",
+          "builder": "stud",
+          "csv_file": "studs/gost-22032-76.csv",
+          "has_length": true,
+          "default_length": 60
+        },
+        {
+          "id": "gost-22034-76",
+          "name": "ГОСТ 22034-76 — Шпильки корпусні (1,25d)",
+          "builder": "stud",
+          "csv_file": "studs/gost-22034-76.csv",
+          "has_length": true,
+          "default_length": 60
+        },
+        {
+          "id": "gost-22036-76",
+          "name": "ГОСТ 22036-76 — Шпильки корпусні (1,6d)",
+          "builder": "stud",
+          "csv_file": "studs/gost-22036-76.csv",
+          "has_length": true,
+          "default_length": 60
+        },
+        {
+          "id": "gost-22038-76",
+          "name": "ГОСТ 22038-76 — Шпильки корпусні (2d)",
+          "builder": "stud",
+          "csv_file": "studs/gost-22038-76.csv",
+          "has_length": true,
+          "default_length": 60
+        }
+      ]
+    },
+    {
+      "group": "Кріплення",
+      "category": "Гайки",
+      "standards": [
+        {
+          "id": "gost-5915-70",
+          "name": "ГОСТ 5915-70 — Гайки 6-гр. (кл. В)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-5915-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-5927-70",
+          "name": "ГОСТ 5927-70 — Гайки 6-гр. (кл. А)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-5927-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-10605-94",
+          "name": "ГОСТ 10605-94 — Гайки 6-гр. (> М48)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-10605-94.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-iso-4032-2014",
+          "name": "ГОСТ ISO 4032-2014 — Гайки 6-гр. (тип 1)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-iso-4032-2014.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-9064-75-type-a",
+          "name": "ГОСТ 9064-75 (Тип А) — Фланцеві гайки",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-9064-75-type-a.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-5916-70",
+          "name": "ГОСТ 5916-70 — Гайки низькі (кл. В)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-5916-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "iso-4035",
+          "name": "ISO 4035 / DIN 439 B — Гайки низькі",
+          "builder": "hex_nut",
+          "csv_file": "nuts/iso-4035.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-15523-70",
+          "name": "ГОСТ 15523-70 — Гайки високі (кл. В)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-15523-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "din-6330",
+          "name": "DIN 6330 — Гайки високі (1,5d)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/din-6330.csv",
+          "has_length": false
+        },
+        {
+          "id": "din-6923",
+          "name": "DIN 6923 / EN 1661 — Гайки шестигранні з фланцем",
+          "builder": "flange_nut",
+          "csv_file": "nuts/din-6923.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-11860-85",
+          "name": "ГОСТ 11860-85 / DIN 1587 — Гайки ковпачкові",
+          "builder": "cap_nut",
+          "csv_file": "nuts/gost-11860-85.csv",
+          "has_length": false
+        },
+        {
+          "id": "din-985",
+          "name": "DIN 985 / ISO 10511 — Гайки самоконтрящі зі вставкою",
+          "builder": "lock_nut",
+          "csv_file": "nuts/din-985.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Кріплення",
+      "category": "Шайби",
+      "standards": [
+        {
+          "id": "gost-11371-78-a",
+          "name": "ГОСТ 11371-78 (кл. А) — Плоскі нормальні",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-11371-78-a.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-11371-78-c",
+          "name": "ГОСТ 11371-78 (кл. С) — Плоскі нормальні",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-11371-78-c.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-9065-75",
+          "name": "ГОСТ 9065-75 — Фланцеві шайби",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-9065-75.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-6958-78",
+          "name": "ГОСТ 6958-78 — Плоскі збільшені (кл. А)",
+          "builder": "flat_washer",
+          "csv_file": "washers/gost-6958-78.csv",
+          "has_length": false
+        },
+        {
+          "id": "iso-7093-1",
+          "name": "ISO 7093-1 / DIN 9021 — Збільшені (3×d)",
+          "builder": "flat_washer",
+          "csv_file": "washers/iso-7093-1.csv",
+          "has_length": false
+        },
+        {
+          "id": "iso-7089",
+          "name": "ISO 7089 / DIN 125 A — Плоскі нормальні",
+          "builder": "flat_washer",
+          "csv_file": "washers/iso-7089.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-6402-70",
+          "name": "ГОСТ 6402-70 (Тип Н) — Пружинні (Гровера)",
+          "builder": "spring_washer",
+          "csv_file": "washers/gost-6402-70.csv",
+          "has_length": false
+        },
+        {
+          "id": "din-127-b",
+          "name": "DIN 127 B — Пружинні (Гровера)",
+          "builder": "spring_washer",
+          "csv_file": "washers/din-127-b.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Кріплення",
+      "category": "Деталі валів",
+      "standards": [
+        {
+          "id": "gost-23360-78",
+          "name": "ГОСТ 23360-78 / DIN 6885 — Шпонки призматичні",
+          "builder": "parallel_key",
+          "csv_file": "shafts/gost-23360-78.csv",
+          "has_length": true,
+          "default_length": 45
+        },
+        {
+          "id": "gost-3128-70",
+          "name": "ГОСТ 3128-70 / ISO 2338 — Штифти циліндричні",
+          "builder": "dowel_pin",
+          "csv_file": "shafts/gost-3128-70.csv",
+          "has_length": true,
+          "default_length": 36
+        },
+        {
+          "id": "gost-13942-86",
+          "name": "ГОСТ 13942-86 / DIN 471 — Кільця стопорні зовнішні (на вал)",
+          "builder": "circlip",
+          "csv_file": "shafts/gost-13942-86.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-13943-86",
+          "name": "ГОСТ 13943-86 / DIN 472 — Кільця стопорні внутрішні (в отвір)",
+          "builder": "circlip",
+          "csv_file": "shafts/gost-13943-86.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Фланці",
+      "standards": [
+        {
+          "id": "gost-12820-80",
+          "name": "ГОСТ 12820-80 — Фланці плоскі приварні",
+          "builder": "flange",
+          "flange_type": "flat",
+          "csv_file": "flanges/gost-12820-80.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-12821-80",
+          "name": "ГОСТ 12821-80 — Фланці комірцеві (встик)",
+          "builder": "flange",
+          "flange_type": "weld_neck",
+          "csv_file": "flanges/gost-12821-80.csv",
+          "has_length": false
+        },
+        {
+          "id": "en-1092-1-01",
+          "name": "EN 1092-1 (Тип 01) — Єврофланці плоскі приварні",
+          "builder": "flange",
+          "flange_type": "flat",
+          "csv_file": "flanges/en-1092-1-01.csv",
+          "has_length": false
+        },
+        {
+          "id": "en-1092-1-11",
+          "name": "EN 1092-1 (Тип 11) — Єврофланці комірцеві (встик)",
+          "builder": "flange",
+          "flange_type": "weld_neck",
+          "csv_file": "flanges/en-1092-1-11.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-28759-2-90",
+          "name": "ГОСТ 28759.2-90 — Фланці апаратів плоскі (Dв 400..2400)",
+          "builder": "flange",
+          "flange_type": "flat",
+          "csv_file": "flanges/gost-28759-2-90.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-28759-3-90",
+          "name": "ГОСТ 28759.3-90 — Фланці апаратів приварні встик (Dв 400..2400)",
+          "builder": "flange",
+          "flange_type": "weld_neck",
+          "csv_file": "flanges/gost-28759-3-90.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Прокладки",
+      "standards": [
+        {
+          "id": "gost-15180-86-a",
+          "name": "ГОСТ 15180-86 (Вик. А) — Плоскі еластичні (під вик. 1)",
+          "builder": "standalone_gasket",
+          "gasket_shape": "flat",
+          "csv_file": "gaskets/gost-15180-86-a.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-15180-86-bg",
+          "name": "ГОСТ 15180-86 (Вик. Б/В) — Плоскі (виступ-западина / шип-паз)",
+          "builder": "standalone_gasket",
+          "gasket_shape": "flat",
+          "csv_file": "gaskets/gost-15180-86-bg.csv",
+          "has_length": false
+        },
+        {
+          "id": "snp-gost-r-52376",
+          "name": "ГОСТ Р 52376 (СНП) — Спірально-навиті з кільцями",
+          "builder": "standalone_gasket",
+          "gasket_shape": "spiral",
+          "csv_file": "gaskets/snp-gost-r-52376.csv",
+          "has_length": false
+        },
+        {
+          "id": "rtj-gost-12815-7",
+          "name": "РД 26-02-80 / ГОСТ 12815 (Вик. 7) — Овальні металеві (RTJ)",
+          "builder": "standalone_gasket",
+          "gasket_shape": "oval",
+          "csv_file": "gaskets/rtj-gost-12815-7.csv",
+          "has_length": false
+        },
+        {
+          "id": "lens-gost-10493",
+          "name": "ГОСТ 10493-81 (Вик. 6) — Прокладки лінзові (20°)",
+          "builder": "standalone_gasket",
+          "gasket_shape": "lens",
+          "csv_file": "gaskets/lens-gost-10493.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Труби",
+      "standards": [
+        {
+          "id": "gost-8732-78",
+          "name": "ГОСТ 8732-78 — Труби безшовні гарячодеформ.",
+          "builder": "round_pipe",
+          "csv_file": "pipes/gost-8732-78.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-10704-91",
+          "name": "ГОСТ 10704-91 — Труби електрозварні",
+          "builder": "round_pipe",
+          "csv_file": "pipes/gost-10704-91.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "en-10220",
+          "name": "EN 10220 — Труби сталеві (євроряд)",
+          "builder": "round_pipe",
+          "csv_file": "pipes/en-10220.csv",
+          "has_length": true,
+          "default_length": 1000
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Відводи",
+      "standards": [
+        {
+          "id": "gost-17375-2001-2",
+          "name": "ГОСТ 17375-2001 (Вик. 2) — Відводи 3D",
+          "builder": "pipe_elbow",
+          "csv_file": "fittings/gost-17375-2001-2.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-17375-2001-1",
+          "name": "ГОСТ 17375-2001 (Вик. 1 / EN 10253)",
+          "builder": "pipe_elbow",
+          "csv_file": "fittings/gost-17375-2001-1.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-30753-2001-2",
+          "name": "ГОСТ 30753-2001 (Вик. 2) — Відводи 2D (R≈1DN)",
+          "builder": "pipe_elbow",
+          "csv_file": "fittings/gost-30753-2001-2.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-30753-2001-1",
+          "name": "ГОСТ 30753-2001 (Вик. 1 / EN 10253) — Відводи 2D",
+          "builder": "pipe_elbow",
+          "csv_file": "fittings/gost-30753-2001-1.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Переходи",
+      "standards": [
+        {
+          "id": "gost-17378-2001-2",
+          "name": "ГОСТ 17378-2001 (Вик. 2) — Концентричні",
+          "builder": "concentric_reducer",
+          "csv_file": "fittings/gost-17378-2001-2.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-17378-2001-2-ecc",
+          "name": "ГОСТ 17378-2001 (Вик. 2) — Ексцентричні",
+          "builder": "eccentric_reducer",
+          "csv_file": "fittings/gost-17378-2001-2-ecc.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-17378-2001-1",
+          "name": "ГОСТ 17378-2001 (Вик. 1 / EN 10253)",
+          "builder": "concentric_reducer",
+          "csv_file": "fittings/gost-17378-2001-1.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-17378-2001-1-ecc",
+          "name": "ГОСТ 17378-2001 (Вик. 1 / EN 10253) — Ексцентричні",
+          "builder": "eccentric_reducer",
+          "csv_file": "fittings/gost-17378-2001-1-ecc.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Трійники",
+      "standards": [
+        {
+          "id": "gost-17376-2001-2",
+          "name": "ГОСТ 17376-2001 (Вик. 2) — Трійники приварні",
+          "builder": "pipe_tee",
+          "csv_file": "fittings/gost-17376-2001-2.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-17376-2001-1",
+          "name": "ГОСТ 17376-2001 (Вик. 1 / EN 10253)",
+          "builder": "pipe_tee",
+          "csv_file": "fittings/gost-17376-2001-1.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Заглушки",
+      "standards": [
+        {
+          "id": "gost-17379-2001-2",
+          "name": "ГОСТ 17379-2001 (Вик. 2) — Заглушки еліптичні",
+          "builder": "elliptical_cap",
+          "csv_file": "fittings/gost-17379-2001-2.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-17379-2001-1",
+          "name": "ГОСТ 17379-2001 (Вик. 1 / EN 10253)",
+          "builder": "elliptical_cap",
+          "csv_file": "fittings/gost-17379-2001-1.csv",
+          "has_length": false
+        },
+        {
+          "id": "atk-24-200-02-90",
+          "name": "АТК 24.200.02-90 (Вик. 1) — Заглушки фланцеві",
+          "builder": "flange_blind",
+          "csv_file": "fittings/atk-24-200-02-90.csv",
+          "has_length": false
+        },
+        {
+          "id": "en-1092-1-05",
+          "name": "EN 1092-1 (Тип 05) — Єврозаглушки фланцеві глухі",
+          "builder": "flange_blind",
+          "csv_file": "fittings/en-1092-1-05.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Днища",
+      "standards": [
+        {
+          "id": "gost-6533-78",
+          "name": "ГОСТ 6533-78 — Днища еліптичні відбортовані",
+          "builder": "elliptical_head",
+          "csv_file": "vessels/gost-6533-78.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Металопрокат",
+      "category": "Швелери",
+      "standards": [
+        {
+          "id": "gost-8240-97-p",
+          "name": "ГОСТ 8240-97 (Серія П) — Паралельні полички",
+          "builder": "steel_channel",
+          "csv_file": "rolled/gost-8240-97-p.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-8240-97-u",
+          "name": "ГОСТ 8240-97 (Серія У) — Ухил полиць 8%",
+          "builder": "steel_channel",
+          "csv_file": "rolled/gost-8240-97-u.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "en-10365-upn",
+          "name": "EN 10365 (UPN) — Європейські швелери",
+          "builder": "steel_channel",
+          "csv_file": "rolled/en-10365-upn.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-8278-83",
+          "name": "ГОСТ 8278-83 — Швелери гнуті рівнополичні",
+          "builder": "steel_bent_channel",
+          "csv_file": "rolled/gost-8278-83.csv",
+          "has_length": true,
+          "default_length": 1000
+        }
+      ]
+    },
+    {
+      "group": "Металопрокат",
+      "category": "Двотаври",
+      "standards": [
+        {
+          "id": "gost-8239-89",
+          "name": "ГОСТ 8239-89 — Двотаври (ухил 9%)",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/gost-8239-89.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-26020-83-b",
+          "name": "ГОСТ 26020-83 (Серія Б) — Нормальні",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/gost-26020-83-b.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-26020-83-sh",
+          "name": "ГОСТ 26020-83 (Серія Ш) — Широкополичні",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/gost-26020-83-sh.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-26020-83-k",
+          "name": "ГОСТ 26020-83 (Серія К) — Колонні",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/gost-26020-83-k.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "en-10365-ipe",
+          "name": "EN 10365 (IPE) — Європейські двотаври",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/en-10365-ipe.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "en-10365-heb",
+          "name": "EN 10365 (HEB) — Європейські широкополичні",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/en-10365-heb.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "en-10365-hea",
+          "name": "EN 10365 (HEA) — Європейські полегшені",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/en-10365-hea.csv",
+          "has_length": true,
+          "default_length": 1000
+        }
+      ]
+    },
+    {
+      "group": "Металопрокат",
+      "category": "Кутики",
+      "standards": [
+        {
+          "id": "gost-8509-93",
+          "name": "ГОСТ 8509-93 — Кутики рівнополичні",
+          "builder": "steel_angle",
+          "csv_file": "rolled/gost-8509-93.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-8510-86",
+          "name": "ГОСТ 8510-86 — Кутики нерівнополичні",
+          "builder": "steel_angle",
+          "csv_file": "rolled/gost-8510-86.csv",
+          "has_length": true,
+          "default_length": 1000
+        }
+      ]
+    },
+    {
+      "group": "Металопрокат",
+      "category": "Профільні труби",
+      "standards": [
+        {
+          "id": "gost-8639-82",
+          "name": "ГОСТ 8639-82 — Труби квадратні",
+          "builder": "steel_rect_tube",
+          "csv_file": "rolled/gost-8639-82.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-8645-68",
+          "name": "ГОСТ 8645-68 — Труби прямокутні",
+          "builder": "steel_rect_tube",
+          "csv_file": "rolled/gost-8645-68.csv",
+          "has_length": true,
+          "default_length": 1000
+        }
+      ]
+    },
+    {
+      "group": "Металопрокат",
+      "category": "Сортовий прокат",
+      "standards": [
+        {
+          "id": "gost-2590-2006",
+          "name": "ГОСТ 2590-2006 — Круг сталевий гарячекатаний",
+          "builder": "steel_bar",
+          "csv_file": "rolled/gost-2590-2006.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-2591-2006",
+          "name": "ГОСТ 2591-2006 — Квадрат сталевий гарячекатаний",
+          "builder": "steel_bar",
+          "csv_file": "rolled/gost-2591-2006.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-2879-2006",
+          "name": "ГОСТ 2879-2006 — Шестигранник сталевий гарячекатаний",
+          "builder": "steel_bar",
+          "csv_file": "rolled/gost-2879-2006.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-103-2006",
+          "name": "ГОСТ 103-2006 — Штаба (полоса) сталева гарячекатана",
+          "builder": "steel_bar",
+          "csv_file": "rolled/gost-103-2006.csv",
+          "has_length": true,
+          "default_length": 1000
+        }
+      ]
+    },
+    {
+      "group": "Обладнання",
+      "category": "Опори апаратів",
+      "standards": [
+        {
+          "id": "atk-24-200-03-90",
+          "name": "АТК 24.200.03-90 (Тип 1) — Лапи вертикальних апаратів",
+          "builder": "vessel_lug",
+          "csv_file": "equipment/atk-24-200-03-90.csv",
+          "has_length": false
+        },
+        {
+          "id": "ost-26-2091-93",
+          "name": "ОСТ 26-2091-93 — Опори сідлові горизонтальних апаратів",
+          "builder": "saddle_support",
+          "csv_file": "equipment/ost-26-2091-93.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Обладнання",
+      "category": "Бобишки та хомути",
+      "standards": [
+        {
+          "id": "atk-26-18-5-93",
+          "name": "АТК 26-18-5-93 / ОСТ 26-2040 — Бобишки під КВПіА",
+          "builder": "instrument_boss",
+          "csv_file": "equipment/atk-26-18-5-93.csv",
+          "has_length": true,
+          "default_length": 60
+        },
+        {
+          "id": "gost-24137-80",
+          "name": "ГОСТ 24137-80 — Хомути трубні (U-подібні скоби)",
+          "builder": "pipe_clamp",
+          "csv_file": "equipment/gost-24137-80.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Обладнання",
+      "category": "Такелажні вушка",
+      "standards": [
+        {
+          "id": "gost-13716-73",
+          "name": "ГОСТ 13716-73 / АТК 24.200.01-90 — Вушка стропові приварні",
+          "builder": "lifting_lug",
+          "csv_file": "equipment/gost-13716-73.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Обладнання",
+      "category": "Підшипники кочення",
+      "standards": [
+        {
+          "id": "iso-15-60xx",
+          "name": "ГОСТ 8338-75 / ISO 15 (Серія 60xx) — Особливо легкі",
+          "builder": "rolling_bearing",
+          "csv_file": "equipment/iso-15-60xx.csv",
+          "has_length": false
+        },
+        {
+          "id": "iso-15-62xx",
+          "name": "ГОСТ 8338-75 / ISO 15 (Серія 62xx) — Легкі",
+          "builder": "rolling_bearing",
+          "csv_file": "equipment/iso-15-62xx.csv",
+          "has_length": false
+        },
+        {
+          "id": "iso-15-63xx",
+          "name": "ГОСТ 8338-75 / ISO 15 (Серія 63xx) — Середні",
+          "builder": "rolling_bearing",
+          "csv_file": "equipment/iso-15-63xx.csv",
+          "has_length": false
+        }
+      ]
+    }
+  ]
+}

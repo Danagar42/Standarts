@@ -1,0 +1,176 @@
+{
+  "title": "Шайби плоскі нормальні без фаски (форма А)", 
+  "unit": "mm", 
+  "id": "iso-7089", 
+  "sizes": {
+    "56": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 105.0, 
+      "innerDiameterByClassMm": {
+        "A": 58.0
+      }, 
+      "thicknessMm": 9.0
+    }, 
+    "16": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 30.0, 
+      "innerDiameterByClassMm": {
+        "A": 17.0
+      }, 
+      "thicknessMm": 3.0
+    }, 
+    "36": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 66.0, 
+      "innerDiameterByClassMm": {
+        "A": 37.0
+      }, 
+      "thicknessMm": 5.0
+    }, 
+    "48": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 92.0, 
+      "innerDiameterByClassMm": {
+        "A": 50.0
+      }, 
+      "thicknessMm": 8.0
+    }, 
+    "18": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 34.0, 
+      "innerDiameterByClassMm": {
+        "A": 19.0
+      }, 
+      "thicknessMm": 3.0
+    }, 
+    "10": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 20.0, 
+      "innerDiameterByClassMm": {
+        "A": 10.5
+      }, 
+      "thicknessMm": 2.0
+    }, 
+    "30": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 56.0, 
+      "innerDiameterByClassMm": {
+        "A": 31.0
+      }, 
+      "thicknessMm": 4.0
+    }, 
+    "20": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 37.0, 
+      "innerDiameterByClassMm": {
+        "A": 21.0
+      }, 
+      "thicknessMm": 3.0
+    }, 
+    "27": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 50.0, 
+      "innerDiameterByClassMm": {
+        "A": 28.0
+      }, 
+      "thicknessMm": 4.0
+    }, 
+    "42": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 78.0, 
+      "innerDiameterByClassMm": {
+        "A": 43.0
+      }, 
+      "thicknessMm": 7.0
+    }, 
+    "12": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 24.0, 
+      "innerDiameterByClassMm": {
+        "A": 13.0
+      }, 
+      "thicknessMm": 2.5
+    }, 
+    "22": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 39.0, 
+      "innerDiameterByClassMm": {
+        "A": 23.0
+      }, 
+      "thicknessMm": 3.0
+    }, 
+    "5": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 10.0, 
+      "innerDiameterByClassMm": {
+        "A": 5.3
+      }, 
+      "thicknessMm": 1.0
+    }, 
+    "4": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 9.0, 
+      "innerDiameterByClassMm": {
+        "A": 4.3
+      }, 
+      "thicknessMm": 0.80000000000000004
+    }, 
+    "6": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 12.0, 
+      "innerDiameterByClassMm": {
+        "A": 6.4
+      }, 
+      "thicknessMm": 1.6
+    }, 
+    "3": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 7.0, 
+      "innerDiameterByClassMm": {
+        "A": 3.2
+      }, 
+      "thicknessMm": 0.5
+    }, 
+    "8": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 16.0, 
+      "innerDiameterByClassMm": {
+        "A": 8.4
+      }, 
+      "thicknessMm": 1.6
+    }, 
+    "64": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 115.0, 
+      "innerDiameterByClassMm": {
+        "A": 66.0
+      }, 
+      "thicknessMm": 9.0
+    }, 
+    "14": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 28.0, 
+      "innerDiameterByClassMm": {
+        "A": 15.0
+      }, 
+      "thicknessMm": 2.5
+    }, 
+    "24": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 44.0, 
+      "innerDiameterByClassMm": {
+        "A": 25.0
+      }, 
+      "thicknessMm": 4.0
+    }, 
+    "33": {
+      "chamferMm": 0.0, 
+      "outerDiameterMm": 60.0, 
+      "innerDiameterByClassMm": {
+        "A": 34.0
+      }, 
+      "thicknessMm": 5.0
+    }
+  }, 
+  "document": "ISO 7089 / DIN 125 A"
+}

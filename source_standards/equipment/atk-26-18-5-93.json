@@ -1,0 +1,72 @@
+{
+  "id": "atk-26-18-5-93",
+  "document": "АТК 26-18-5-93 / ОСТ 26-2040",
+  "title": "Бобишки приварні під КВПіА (манометри/термометри)",
+  "unit": "mm",
+  "items": [
+    {
+      "thread_lbl": "M12×1,5",
+      "D_out": 26.0,
+      "d_thread": 10.5,
+      "d_bore": 6.0,
+      "h_thread": 18.0,
+      "def_len": 45.0
+    },
+    {
+      "thread_lbl": "M16×1,5",
+      "D_out": 30.0,
+      "d_thread": 14.5,
+      "d_bore": 8.0,
+      "h_thread": 20.0,
+      "def_len": 50.0
+    },
+    {
+      "thread_lbl": "M20×1,5",
+      "D_out": 34.0,
+      "d_thread": 18.5,
+      "d_bore": 10.0,
+      "h_thread": 24.0,
+      "def_len": 55.0
+    },
+    {
+      "thread_lbl": "G1/2",
+      "D_out": 36.0,
+      "d_thread": 19.0,
+      "d_bore": 12.0,
+      "h_thread": 24.0,
+      "def_len": 60.0
+    },
+    {
+      "thread_lbl": "M27×2",
+      "D_out": 45.0,
+      "d_thread": 25.0,
+      "d_bore": 16.0,
+      "h_thread": 28.0,
+      "def_len": 70.0
+    },
+    {
+      "thread_lbl": "G3/4",
+      "D_out": 45.0,
+      "d_thread": 24.5,
+      "d_bore": 16.0,
+      "h_thread": 28.0,
+      "def_len": 70.0
+    },
+    {
+      "thread_lbl": "M33×2",
+      "D_out": 54.0,
+      "d_thread": 31.0,
+      "d_bore": 20.0,
+      "h_thread": 32.0,
+      "def_len": 80.0
+    },
+    {
+      "thread_lbl": "G1",
+      "D_out": 56.0,
+      "d_thread": 30.5,
+      "d_bore": 22.0,
+      "h_thread": 32.0,
+      "def_len": 80.0
+    }
+  ]
+}

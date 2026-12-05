@@ -1,0 +1,128 @@
+{
+  "title": "Рим-болти з буртиком", 
+  "unit": "mm", 
+  "id": "din-580", 
+  "sizes": {
+    "36": {
+      "collarDiameterMm": 75.0, 
+      "ringOuterDiameterMm": 126.0, 
+      "ringInnerDiameterMm": 70.0, 
+      "shankLengthMm": 54.0, 
+      "totalHeightMm": 128.0, 
+      "pitchMm": 4.0
+    }, 
+    "64": {
+      "collarDiameterMm": 120.0, 
+      "ringOuterDiameterMm": 206.0, 
+      "ringInnerDiameterMm": 110.0, 
+      "shankLengthMm": 90.0, 
+      "totalHeightMm": 208.0, 
+      "pitchMm": 6.0
+    }, 
+    "14": {
+      "collarDiameterMm": 35.0, 
+      "ringOuterDiameterMm": 63.0, 
+      "ringInnerDiameterMm": 35.0, 
+      "shankLengthMm": 27.0, 
+      "totalHeightMm": 62.0, 
+      "pitchMm": 2.0
+    }, 
+    "42": {
+      "collarDiameterMm": 85.0, 
+      "ringOuterDiameterMm": 144.0, 
+      "ringInnerDiameterMm": 80.0, 
+      "shankLengthMm": 63.0, 
+      "totalHeightMm": 147.0, 
+      "pitchMm": 4.5
+    }, 
+    "24": {
+      "collarDiameterMm": 50.0, 
+      "ringOuterDiameterMm": 90.0, 
+      "ringInnerDiameterMm": 50.0, 
+      "shankLengthMm": 36.0, 
+      "totalHeightMm": 90.0, 
+      "pitchMm": 3.0
+    }, 
+    "12": {
+      "collarDiameterMm": 30.0, 
+      "ringOuterDiameterMm": 54.0, 
+      "ringInnerDiameterMm": 30.0, 
+      "shankLengthMm": 20.5, 
+      "totalHeightMm": 53.0, 
+      "pitchMm": 1.75
+    }, 
+    "27": {
+      "collarDiameterMm": 50.0, 
+      "ringOuterDiameterMm": 90.0, 
+      "ringInnerDiameterMm": 50.0, 
+      "shankLengthMm": 36.0, 
+      "totalHeightMm": 90.0, 
+      "pitchMm": 3.0
+    }, 
+    "48": {
+      "collarDiameterMm": 100.0, 
+      "ringOuterDiameterMm": 166.0, 
+      "ringInnerDiameterMm": 90.0, 
+      "shankLengthMm": 68.0, 
+      "totalHeightMm": 168.0, 
+      "pitchMm": 5.0
+    }, 
+    "22": {
+      "collarDiameterMm": 45.0, 
+      "ringOuterDiameterMm": 81.0, 
+      "ringInnerDiameterMm": 45.0, 
+      "shankLengthMm": 35.0, 
+      "totalHeightMm": 80.5, 
+      "pitchMm": 2.5
+    }, 
+    "10": {
+      "collarDiameterMm": 25.0, 
+      "ringOuterDiameterMm": 45.0, 
+      "ringInnerDiameterMm": 25.0, 
+      "shankLengthMm": 17.0, 
+      "totalHeightMm": 45.0, 
+      "pitchMm": 1.5
+    }, 
+    "30": {
+      "collarDiameterMm": 65.0, 
+      "ringOuterDiameterMm": 108.0, 
+      "ringInnerDiameterMm": 60.0, 
+      "shankLengthMm": 45.0, 
+      "totalHeightMm": 109.0, 
+      "pitchMm": 3.5
+    }, 
+    "20": {
+      "collarDiameterMm": 40.0, 
+      "ringOuterDiameterMm": 72.0, 
+      "ringInnerDiameterMm": 40.0, 
+      "shankLengthMm": 30.0, 
+      "totalHeightMm": 71.0, 
+      "pitchMm": 2.5
+    }, 
+    "8": {
+      "collarDiameterMm": 20.0, 
+      "ringOuterDiameterMm": 36.0, 
+      "ringInnerDiameterMm": 20.0, 
+      "shankLengthMm": 13.0, 
+      "totalHeightMm": 36.0, 
+      "pitchMm": 1.25
+    }, 
+    "56": {
+      "collarDiameterMm": 110.0, 
+      "ringOuterDiameterMm": 184.0, 
+      "ringInnerDiameterMm": 100.0, 
+      "shankLengthMm": 78.0, 
+      "totalHeightMm": 187.0, 
+      "pitchMm": 5.5
+    }, 
+    "16": {
+      "collarDiameterMm": 35.0, 
+      "ringOuterDiameterMm": 63.0, 
+      "ringInnerDiameterMm": 35.0, 
+      "shankLengthMm": 27.0, 
+      "totalHeightMm": 62.0, 
+      "pitchMm": 2.0
+    }
+  }, 
+  "document": "DIN 580"
+}

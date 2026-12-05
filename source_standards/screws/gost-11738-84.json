@@ -1,0 +1,120 @@
+{
+  "title": "Гвинти з циліндричною головкою і шестигранним заглибленням під ключ", 
+  "unit": "mm", 
+  "id": "gost-11738-84", 
+  "sizes": {
+    "36": {
+      "headHeightMm": 36.0, 
+      "socketFlatsMm": 27.0, 
+      "pitchMm": 4.0, 
+      "socketDepthMm": 19.0, 
+      "headDiameterMm": 54.0
+    }, 
+    "14": {
+      "headHeightMm": 14.0, 
+      "socketFlatsMm": 12.0, 
+      "pitchMm": 2.0, 
+      "socketDepthMm": 7.0, 
+      "headDiameterMm": 21.0
+    }, 
+    "24": {
+      "headHeightMm": 24.0, 
+      "socketFlatsMm": 19.0, 
+      "pitchMm": 3.0, 
+      "socketDepthMm": 12.0, 
+      "headDiameterMm": 36.0
+    }, 
+    "12": {
+      "headHeightMm": 12.0, 
+      "socketFlatsMm": 10.0, 
+      "pitchMm": 1.75, 
+      "socketDepthMm": 6.0, 
+      "headDiameterMm": 18.0
+    }, 
+    "27": {
+      "headHeightMm": 27.0, 
+      "socketFlatsMm": 19.0, 
+      "pitchMm": 3.0, 
+      "socketDepthMm": 13.5, 
+      "headDiameterMm": 40.0
+    }, 
+    "5": {
+      "headHeightMm": 5.0, 
+      "socketFlatsMm": 4.0, 
+      "pitchMm": 0.80000000000000004, 
+      "socketDepthMm": 2.5, 
+      "headDiameterMm": 8.5
+    }, 
+    "4": {
+      "headHeightMm": 4.0, 
+      "socketFlatsMm": 3.0, 
+      "pitchMm": 0.69999999999999996, 
+      "socketDepthMm": 2.0, 
+      "headDiameterMm": 7.0
+    }, 
+    "18": {
+      "headHeightMm": 18.0, 
+      "socketFlatsMm": 14.0, 
+      "pitchMm": 2.5, 
+      "socketDepthMm": 9.0, 
+      "headDiameterMm": 27.0
+    }, 
+    "6": {
+      "headHeightMm": 6.0, 
+      "socketFlatsMm": 5.0, 
+      "pitchMm": 1.0, 
+      "socketDepthMm": 3.0, 
+      "headDiameterMm": 10.0
+    }, 
+    "10": {
+      "headHeightMm": 10.0, 
+      "socketFlatsMm": 8.0, 
+      "pitchMm": 1.5, 
+      "socketDepthMm": 5.0, 
+      "headDiameterMm": 16.0
+    }, 
+    "22": {
+      "headHeightMm": 22.0, 
+      "socketFlatsMm": 17.0, 
+      "pitchMm": 2.5, 
+      "socketDepthMm": 11.0, 
+      "headDiameterMm": 33.0
+    }, 
+    "3": {
+      "headHeightMm": 3.0, 
+      "socketFlatsMm": 2.5, 
+      "pitchMm": 0.5, 
+      "socketDepthMm": 1.3, 
+      "headDiameterMm": 5.5
+    }, 
+    "20": {
+      "headHeightMm": 20.0, 
+      "socketFlatsMm": 17.0, 
+      "pitchMm": 2.5, 
+      "socketDepthMm": 10.0, 
+      "headDiameterMm": 30.0
+    }, 
+    "30": {
+      "headHeightMm": 30.0, 
+      "socketFlatsMm": 22.0, 
+      "pitchMm": 3.5, 
+      "socketDepthMm": 15.5, 
+      "headDiameterMm": 45.0
+    }, 
+    "8": {
+      "headHeightMm": 8.0, 
+      "socketFlatsMm": 6.0, 
+      "pitchMm": 1.25, 
+      "socketDepthMm": 4.0, 
+      "headDiameterMm": 13.0
+    }, 
+    "16": {
+      "headHeightMm": 16.0, 
+      "socketFlatsMm": 14.0, 
+      "pitchMm": 2.0, 
+      "socketDepthMm": 8.0, 
+      "headDiameterMm": 24.0
+    }
+  }, 
+  "document": "ГОСТ 11738-84"
+}

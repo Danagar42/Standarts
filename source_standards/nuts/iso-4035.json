@@ -1,0 +1,104 @@
+{
+  "title": "Гайки шестигранні низькі з фасками", 
+  "unit": "mm", 
+  "id": "iso-4035", 
+  "sizes": {
+    "56": {
+      "heightMm": 28.0, 
+      "acrossFlatsMm": 85.0
+    }, 
+    "16": {
+      "heightMm": 8.0, 
+      "acrossFlatsMm": 24.0
+    }, 
+    "36": {
+      "heightMm": 18.0, 
+      "acrossFlatsMm": 55.0
+    }, 
+    "45": {
+      "heightMm": 22.5, 
+      "acrossFlatsMm": 70.0
+    }, 
+    "48": {
+      "heightMm": 24.0, 
+      "acrossFlatsMm": 75.0
+    }, 
+    "18": {
+      "heightMm": 9.0, 
+      "acrossFlatsMm": 27.0
+    }, 
+    "10": {
+      "heightMm": 5.0, 
+      "acrossFlatsMm": 16.0
+    }, 
+    "30": {
+      "heightMm": 15.0, 
+      "acrossFlatsMm": 46.0
+    }, 
+    "20": {
+      "heightMm": 10.0, 
+      "acrossFlatsMm": 30.0
+    }, 
+    "27": {
+      "heightMm": 13.5, 
+      "acrossFlatsMm": 41.0
+    }, 
+    "52": {
+      "heightMm": 26.0, 
+      "acrossFlatsMm": 80.0
+    }, 
+    "42": {
+      "heightMm": 21.0, 
+      "acrossFlatsMm": 65.0
+    }, 
+    "12": {
+      "heightMm": 6.0, 
+      "acrossFlatsMm": 18.0
+    }, 
+    "22": {
+      "heightMm": 11.0, 
+      "acrossFlatsMm": 34.0
+    }, 
+    "39": {
+      "heightMm": 19.5, 
+      "acrossFlatsMm": 60.0
+    }, 
+    "5": {
+      "heightMm": 2.7, 
+      "acrossFlatsMm": 8.0
+    }, 
+    "4": {
+      "heightMm": 2.2, 
+      "acrossFlatsMm": 7.0
+    }, 
+    "6": {
+      "heightMm": 3.2, 
+      "acrossFlatsMm": 10.0
+    }, 
+    "3": {
+      "heightMm": 1.8, 
+      "acrossFlatsMm": 5.5
+    }, 
+    "8": {
+      "heightMm": 4.0, 
+      "acrossFlatsMm": 13.0
+    }, 
+    "64": {
+      "heightMm": 32.0, 
+      "acrossFlatsMm": 95.0
+    }, 
+    "14": {
+      "heightMm": 7.0, 
+      "acrossFlatsMm": 21.0
+    }, 
+    "24": {
+      "heightMm": 12.0, 
+      "acrossFlatsMm": 36.0
+    }, 
+    "33": {
+      "heightMm": 16.5, 
+      "acrossFlatsMm": 50.0
+    }
+  }, 
+  "document": "ISO 4035 / DIN 439 B"
+}
