@@ -1,0 +1,2981 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StandardParts_SC v0.19.0 — Огляд скрипта для Ansys SpaceClaim</title>
+<style>
+  :root {
+    --bg-canvas: #E9EEF5;
+    --grid-line: rgba(26, 36, 51, 0.045);
+    --bg-slide: #FFFFFF;
+    --bg-surface: #F6F8FB;
+    --bg-surface-2: #EDF2F8;
+    --border: #CFD8E3;
+    --border-strong: #9FB0C4;
+    --ink: #18222F;
+    --ink-2: #4A5A6E;
+    --ink-3: #708298;
+    --header-bg: #1A2433;
+    --header-ink: #F1F5F9;
+    --accent: #0072CE;
+    --accent-hover: #005EAE;
+    --accent-soft: #E8F3FC;
+    --accent-border: #B3D7F5;
+    --orange: #EA580C;
+    --orange-soft: #FFF1E8;
+    --axis: #D25252;
+    --ok: #16803D;
+    --ok-soft: #E9F7EE;
+    --warn: #B45F00;
+    --warn-soft: #FEF4E6;
+    --svg-fill: #DFEAF6;
+    --svg-fill-2: #EEF4FA;
+    --svg-line: #23354A;
+    --svg-thin: #64768C;
+    --svg-bg: #FAFCFF;
+    --svg-grid: #E8EFF7;
+    --shadow-slide: 0 18px 50px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.06);
+    --font-display: 'Bahnschrift', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-body: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg-canvas: #11161C;
+    --grid-line: rgba(255, 255, 255, 0.032);
+    --bg-slide: #1B222B;
+    --bg-surface: #222B36;
+    --bg-surface-2: #2A3543;
+    --border: #334050;
+    --border-strong: #4B5D73;
+    --ink: #E8EEF5;
+    --ink-2: #A6B6C9;
+    --ink-3: #7A8DA3;
+    --header-bg: #13181E;
+    --header-ink: #F1F5F9;
+    --accent: #0EA5E9;
+    --accent-hover: #38BDF8;
+    --accent-soft: #173449;
+    --accent-border: #1F4E6E;
+    --orange: #FB923C;
+    --orange-soft: #3D2415;
+    --axis: #F87171;
+    --ok: #4ADE80;
+    --ok-soft: #153322;
+    --warn: #FBBF24;
+    --warn-soft: #382A14;
+    --svg-fill: #273A4E;
+    --svg-fill-2: #1E2E3F;
+    --svg-line: #D4E1EF;
+    --svg-thin: #8CA2BA;
+    --svg-bg: #151C24;
+    --svg-grid: #1F2A36;
+    --shadow-slide: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: var(--font-body);
+    color: var(--ink);
+    background-color: var(--bg-canvas);
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 24px 24px;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* ===== TOP CHROME BAR ===== */
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 46px;
+    background: var(--header-bg);
+    color: var(--header-ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    z-index: 100;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--accent);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .brand-ver {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #93B4D8;
+    background: rgba(255,255,255,0.08);
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .nav-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-pills::-webkit-scrollbar { display: none; }
+
+  .pill-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #9FB1C5;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .pill-btn:hover {
+    color: #FFFFFF;
+    background: rgba(255,255,255,0.08);
+  }
+  .pill-btn.active {
+    background: var(--accent);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tb-btn {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: #DCE6F2;
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.14s ease, border-color 0.14s ease;
+    white-space: nowrap;
+  }
+  .tb-btn:hover {
+    background: rgba(255,255,255,0.14);
+    border-color: rgba(255,255,255,0.28);
+  }
+
+  .progress-line {
+    position: fixed;
+    top: 46px;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 101;
+  }
+
+  /* ===== STAGE & SLIDES ===== */
+  .stage {
+    position: fixed;
+    top: 48px;
+    bottom: 56px;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 66px;
+  }
+
+  .side-nav-btn {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 76px;
+    border-radius: 8px;
+    background: var(--bg-slide);
+    border: 1.5px solid var(--border-strong);
+    color: var(--ink);
+    font-size: 28px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    z-index: 95;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+    transition: all 0.15s ease;
+  }
+  .side-nav-btn.left { left: 12px; }
+  .side-nav-btn.right { right: 12px; }
+  .side-nav-btn:hover:not(:disabled) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+    transform: translateY(-50%) scale(1.04);
+  }
+  .side-nav-btn:disabled {
+    opacity: 0.28;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  .slide {
+    display: none;
+    width: 100%;
+    max-width: 1240px;
+    height: 100%;
+    max-height: 740px;
+    background: var(--bg-slide);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: var(--shadow-slide);
+    position: relative;
+    overflow: hidden;
+    flex-direction: column;
+  }
+
+  .slide.active {
+    display: flex;
+  }
+
+  .slide.anim-in {
+    animation: slideFade 0.16s ease-out;
+  }
+
+  @keyframes slideFade {
+    from { opacity: 0.25; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Technical drawing corner ticks */
+  .slide::before, .slide::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .slide::before {
+    top: 8px;
+    left: 8px;
+    border-top: 2px solid var(--border-strong);
+    border-left: 2px solid var(--border-strong);
+  }
+  .slide::after {
+    bottom: 34px;
+    right: 8px;
+    border-bottom: 2px solid var(--border-strong);
+    border-right: 2px solid var(--border-strong);
+  }
+
+  .slide-inner {
+    flex: 1;
+    padding: 28px 36px 18px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .slide-stamp {
+    height: 28px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    flex-shrink: 0;
+  }
+
+  /* ===== BOTTOM NAV BAR ===== */
+  .bottombar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    background: var(--bg-slide);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    font-size: 12px;
+    color: var(--ink-2);
+    z-index: 90;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+  }
+
+  .nav-center {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .nav-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    border: none;
+    padding: 0;
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .nav-dot:hover { background: var(--accent); }
+  .nav-dot.active {
+    width: 24px;
+    background: var(--accent);
+  }
+
+  .arrow-btn {
+    background: var(--bg-surface);
+    border: 1.5px solid var(--border-strong);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .arrow-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .arrow-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .arrow-btn.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #FFFFFF;
+  }
+  .arrow-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .slide-counter-badge {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 5px;
+    white-space: nowrap;
+  }
+
+  .kbd-hint {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  kbd {
+    background: var(--bg-slide);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 5px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-2);
+  }
+
+  /* ===== TYPOGRAPHY & COMMON LAYOUT ===== */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 3.2vw, 40px);
+    font-weight: 700;
+    line-height: 1.12;
+    margin: 0 0 12px;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.3vw, 29px);
+    font-weight: 600;
+    line-height: 1.18;
+    margin: 0 0 6px;
+    letter-spacing: -0.005em;
+  }
+
+  .lead {
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink-2);
+    margin: 0 0 18px;
+    max-width: 78ch;
+  }
+
+  .mono { font-family: var(--font-mono); }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+  }
+  .tag.accent {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .tag.orange {
+    background: var(--orange-soft);
+    border-color: rgba(234, 88, 12, 0.35);
+    color: var(--orange);
+    font-weight: 600;
+  }
+
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    margin: 0 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* ===== SLIDE 1: HERO ===== */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 28px;
+    flex: 1;
+    align-items: center;
+    min-height: 0;
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .spec-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 5px;
+    padding: 11px 14px;
+  }
+  .spec-val {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+  .spec-lbl {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 3px;
+    line-height: 1.35;
+  }
+
+  .blueprint-frame {
+    background: var(--svg-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    height: 100%;
+    max-height: 490px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+
+  .blueprint-cap {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+
+  /* ===== SLIDE 2: INTERACTIVE UI MOCKUP ===== */
+  .s2-layout {
+    display: grid;
+    grid-template-columns: 1.55fr 0.72fr;
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .sc-window {
+    border: 1px solid #8FA1B5;
+    border-radius: 7px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: #F2F5F9;
+    color: #1C2530;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.12);
+    font-size: 12px;
+    user-select: none;
+  }
+  .sc-window.mock-dark {
+    background: #1E242B;
+    color: #E5ECF4;
+    border-color: #3E4C5E;
+  }
+
+  .sc-hdr {
+    background: #1A2433;
+    color: #F1F5F9;
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sc-window.mock-dark .sc-hdr { background: #13181E; }
+  .sc-hdr-title { font-weight: 600; font-size: 12.5px; display: flex; align-items: center; gap: 7px; }
+  .sc-hdr-sub { font-size: 10.5px; color: #A4B4C8; font-weight: 400; }
+  .sc-hdr-btns { display: flex; gap: 5px; }
+  .sc-hbtn {
+    background: #28364A;
+    border: 1px solid #4E617C;
+    color: #E2EBF5;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--font-body);
+  }
+  .sc-hbtn:hover { background: #384A64; }
+  .sc-hbtn.on { background: #0072CE; border-color: #38BDF8; color: #FFF; }
+
+  .sc-tabs-bar {
+    background: #FFFFFF;
+    border-bottom: 1px solid #D8DFE8;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .sc-window.mock-dark .sc-tabs-bar {
+    background: #252D37;
+    border-color: #364150;
+  }
+
+  .sc-tab-group { display: flex; gap: 5px; flex-wrap: wrap; }
+  .sc-tab {
+    padding: 4px 9px;
+    border-radius: 5px;
+    border: 1px solid #CAD3DE;
+    background: #F5F7FA;
+    color: #2A3848;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .sc-window.mock-dark .sc-tab {
+    background: #2C3542;
+    border-color: #445266;
+    color: #CBD6E3;
+  }
+  .sc-tab.active {
+    background: #E8F3FC;
+    border-color: #0072CE;
+    color: #0072CE;
+    font-weight: 600;
+  }
+  .sc-window.mock-dark .sc-tab.active {
+    background: #1C364A;
+    border-color: #0EA5E9;
+    color: #38BDF8;
+  }
+
+  .sc-search-fake {
+    border: 1px solid #C4CEDB;
+    background: #FFFFFF;
+    color: #6B7B8E;
+    padding: 3px 9px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+  }
+  .sc-window.mock-dark .sc-search-fake {
+    background: #1B2129;
+    border-color: #3D4B5C;
+    color: #8BA0B7;
+  }
+
+  .sc-body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 10px;
+    padding: 10px;
+    min-height: 0;
+  }
+
+  .sc-col { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+
+  .sc-card {
+    background: #FFFFFF;
+    border: 1px solid #D8DFE8;
+    border-radius: 8px;
+    padding: 9px 11px;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+  }
+  .sc-window.mock-dark .sc-card {
+    background: #252D37;
+    border-color: #364150;
+  }
+
+  .sc-card-hd {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #5F6D7E;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid #E4E9F0;
+    padding-bottom: 5px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .sc-window.mock-dark .sc-card-hd {
+    color: #96A6B8;
+    border-color: #333E4C;
+  }
+
+  .sc-row {
+    display: grid;
+    grid-template-columns: 88px 1fr;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: background 0.12s;
+  }
+  .sc-row:hover { background: rgba(234, 88, 12, 0.08); }
+  .sc-lbl { font-size: 11px; color: #5F6D7E; }
+  .sc-window.mock-dark .sc-lbl { color: #9FB0C3; }
+
+  .sc-select {
+    width: 100%;
+    padding: 4px 7px;
+    border-radius: 4px;
+    border: 1px solid #C4CEDB;
+    background: #FFFFFF;
+    color: #1C2530;
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .sc-window.mock-dark .sc-select {
+    background: #1B2129;
+    border-color: #3D4B5C;
+    color: #E5ECF4;
+  }
+
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    border: 1px solid #C4CEDB;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #FFFFFF;
+  }
+  .sc-window.mock-dark .stepper {
+    background: #1B2129;
+    border-color: #3D4B5C;
+  }
+  .stepper button {
+    border: none;
+    background: #F1F5F9;
+    color: #1C2530;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .sc-window.mock-dark .stepper button {
+    background: #2C3542;
+    color: #E5ECF4;
+  }
+  .stepper button:hover { background: #E2E8F0; }
+  .sc-window.mock-dark .stepper button:hover { background: #3A4657; }
+  .stepper span {
+    min-width: 58px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .lod-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .lod-btn {
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid #CAD3DE;
+    background: #F5F7FA;
+    color: #2C3A4A;
+    font-size: 11.5px;
+    cursor: pointer;
+    font-family: var(--font-body);
+  }
+  .sc-window.mock-dark .lod-btn {
+    background: #2C3542;
+    border-color: #445266;
+    color: #CBD6E3;
+  }
+  .lod-btn.active {
+    background: #0072CE;
+    border-color: #0072CE;
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+  .sc-window.mock-dark .lod-btn.active {
+    background: #0EA5E9;
+    border-color: #0EA5E9;
+    color: #0C141D;
+  }
+
+  .sc-preview-box {
+    background: #FAFCFF;
+    border: 1px solid #CFD8E3;
+    border-radius: 5px;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 170px;
+    padding: 4px;
+  }
+  .sc-window.mock-dark .sc-preview-box {
+    background: #151C24;
+    border-color: #334050;
+  }
+
+  .sc-params-readout {
+    margin-top: 7px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.55;
+    white-space: pre-line;
+    color: #3E4F63;
+    background: #F6F8FB;
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+  .sc-window.mock-dark .sc-params-readout {
+    background: #1B2129;
+    color: #A6B8CC;
+  }
+
+  .sc-foot {
+    background: #FFFFFF;
+    border-top: 1px solid #D8DFE8;
+    padding: 7px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sc-window.mock-dark .sc-foot {
+    background: #252D37;
+    border-color: #364150;
+  }
+  .sc-status { font-size: 11px; color: #5F6D7E; }
+  .sc-window.mock-dark .sc-status { color: #96A6B8; }
+  .sc-status.ok { color: #16803D; font-weight: 600; }
+  .sc-window.mock-dark .sc-status.ok { color: #4ADE80; }
+  .sc-build-btn {
+    background: #0072CE;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 5px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sc-build-btn:hover { background: #005EAE; }
+
+  .callout-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    justify-content: space-between;
+  }
+  .callout-item {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .callout-item strong {
+    display: block;
+    font-size: 12.5px;
+    margin-bottom: 3px;
+    color: var(--ink);
+  }
+  .callout-item p {
+    margin: 0;
+    font-size: 11.8px;
+    line-height: 1.42;
+    color: var(--ink-2);
+  }
+
+  /* ===== SLIDE 3: CATALOG EXPLORER ===== */
+  .cat-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .cat-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .cat-tab {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    font-size: 12px;
+    padding: 5px 11px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: all 0.14s;
+  }
+  .cat-tab:hover { border-color: var(--accent); color: var(--ink); }
+  .cat-tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+
+  .cat-search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cat-input {
+    width: 250px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-slide);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    outline: none;
+  }
+  .cat-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+  .quick-chip {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .quick-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  .cat-grid {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    align-content: start;
+    padding-right: 4px;
+    min-height: 0;
+  }
+
+  .cat-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .cat-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 5px;
+    margin-bottom: 6px;
+  }
+  .cat-card-name {
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .cat-card-grp {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--accent);
+  }
+  .cat-list {
+    margin: 0;
+    padding-left: 14px;
+    font-size: 11.4px;
+    line-height: 1.48;
+    color: var(--ink-2);
+  }
+  .cat-list li { margin-bottom: 2px; }
+  .cat-list mark {
+    background: var(--orange-soft);
+    color: var(--orange);
+    padding: 0 2px;
+    border-radius: 2px;
+    font-weight: 600;
+  }
+
+  /* ===== SLIDE 4: NPP PACKAGE ===== */
+  .npp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    flex: 1 0 auto;
+  }
+  .npp-col {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .npp-sketch {
+    background: var(--svg-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    height: clamp(106px, 18vh, 148px);
+    display: grid;
+    place-items: center;
+    padding: 6px;
+  }
+  .npp-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    font-size: 12.8px;
+    line-height: 1.52;
+    color: var(--ink-2);
+  }
+  .npp-items li {
+    padding-left: 11px;
+    border-left: 2px solid var(--border-strong);
+  }
+  .npp-items b { color: var(--ink); font-family: var(--font-mono); font-size: 11.5px; }
+
+  /* ===== SLIDE 5: LOD COMPARISON ===== */
+  .lod-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    flex: 1 0 auto;
+  }
+  .lod-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 13px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lod-panel.fea { border-top: 3px solid var(--accent); }
+  .lod-panel.full { border-top: 3px solid var(--orange); }
+  .lod-svg-wrap {
+    background: var(--svg-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    height: clamp(136px, 22vh, 196px);
+    display: grid;
+    place-items: center;
+    padding: 6px;
+  }
+  .clean-list {
+    margin: 0;
+    padding-left: 17px;
+    font-size: 12.6px;
+    line-height: 1.48;
+    color: var(--ink-2);
+  }
+  .clean-list li { margin-bottom: 4px; }
+  .clean-list strong { color: var(--ink); }
+
+  .note-strip {
+    margin-top: 12px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 9px 14px;
+    font-size: 12.3px;
+    color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* ===== SLIDE 6: ASSEMBLIES & BOLT PRETENSION ===== */
+  .asm-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .asm-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+  }
+  .asm-diagram {
+    background: var(--svg-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .asm-right {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+  .tree-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 11px 14px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+  .tree-root { color: var(--ink); font-weight: 600; }
+  .tree-sub { padding-left: 16px; }
+  .tree-sub2 { padding-left: 34px; }
+  .swatch {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    border: 1px solid var(--border-strong);
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  /* ===== SLIDE 7: ARCHITECTURE & CACHE ===== */
+  .flow-row {
+    display: grid;
+    grid-template-columns: 1fr 28px 1fr 28px 1fr;
+    align-items: stretch;
+    gap: 6px;
+    margin: 6px 0 16px;
+  }
+  .flow-step {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 13px 15px;
+  }
+  .flow-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .flow-arrow {
+    display: grid;
+    place-items: center;
+    color: var(--border-strong);
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .arch-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    flex: 1 0 auto;
+  }
+
+  /* ===== SLIDE 8: QUICK START ===== */
+  .path-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--accent-border);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 11px 14px;
+    margin-bottom: 16px;
+  }
+  .path-code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink);
+    word-break: break-all;
+  }
+  .copy-btn {
+    background: var(--accent);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 5px;
+    padding: 6px 13px;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .copy-btn:hover { background: var(--accent-hover); }
+
+  .steps-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .step-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .step-n {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .step-card h3 {
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    margin: 0 0 5px;
+  }
+  .step-card p {
+    margin: 0;
+    font-size: 12.2px;
+    line-height: 1.46;
+    color: var(--ink-2);
+  }
+
+  .pin-banner {
+    display: grid;
+    grid-template-columns: 1.45fr 0.75fr;
+    gap: 14px;
+    align-items: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: 6px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+  }
+  .pin-banner h3 {
+    font-family: var(--font-display);
+    font-size: 14px;
+    margin: 0 0 5px;
+    color: var(--ink);
+  }
+  .pin-banner p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.46;
+    color: var(--ink-2);
+  }
+  .icons-box {
+    background: var(--bg-slide);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+  }
+  .icons-box-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+  }
+  .icons-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .icon-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--ink-2);
+  }
+  .icon-chip img {
+    display: block;
+    border-radius: 4px;
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    padding: 2px;
+  }
+
+  .keys-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 9px;
+    margin-bottom: 14px;
+  }
+  .key-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 9px 10px;
+  }
+  .key-cap {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 3px;
+  }
+  .key-desc {
+    font-size: 11.4px;
+    line-height: 1.38;
+    color: var(--ink-2);
+  }
+
+  .closing-note {
+    margin-top: auto;
+    padding: 10px 14px;
+    border-radius: 5px;
+    background: var(--bg-surface-2);
+    border: 1px dashed var(--border-strong);
+    font-size: 12.6px;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* ===== OVERVIEW MODAL ===== */
+  .overview-overlay {
+    display: none;
+    position: fixed;
+    inset: 46px 0 0 0;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    padding: 28px;
+    overflow-y: auto;
+  }
+  .overview-overlay.open { display: block; }
+  .overview-grid {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .ov-card {
+    background: var(--bg-slide);
+    border: 2px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    cursor: pointer;
+    transition: transform 0.14s, border-color 0.14s;
+  }
+  .ov-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .ov-card.current { border-color: var(--accent); background: var(--accent-soft); }
+  .ov-num { font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 700; }
+  .ov-title { font-family: var(--font-display); font-size: 14.5px; font-weight: 600; margin: 5px 0 4px; color: var(--ink); }
+  .ov-sub { font-size: 11.5px; color: var(--ink-2); line-height: 1.4; }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 980px) {
+    .stage { padding: 12px 14px; }
+    .side-nav-btn { display: none; }
+    .kbd-hint { display: none; }
+    .hero-grid, .s2-layout, .lod-grid, .asm-layout, .npp-grid, .steps-3, .arch-cards {
+      grid-template-columns: 1fr;
+    }
+    .cat-grid { grid-template-columns: repeat(2, 1fr); }
+    .keys-grid { grid-template-columns: repeat(2, 1fr); }
+    .flow-row { grid-template-columns: 1fr; }
+    .flow-arrow { transform: rotate(90deg); height: 22px; }
+    .overview-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ===== PRINT / PDF EXPORT ===== */
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+  @media print {
+    html, body {
+      overflow: visible !important;
+      height: auto !important;
+      background: #FFFFFF !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .topbar, .bottombar, .progress-line, .overview-overlay, .side-nav-btn {
+      display: none !important;
+    }
+    .stage {
+      position: static !important;
+      display: block !important;
+      padding: 0 !important;
+    }
+    .slide {
+      display: flex !important;
+      max-width: none !important;
+      max-height: none !important;
+      width: 100% !important;
+      height: 192mm !important;
+      box-shadow: none !important;
+      border: 1px solid #B8C4D4 !important;
+      margin: 0 0 8mm 0 !important;
+      break-after: page;
+      page-break-after: always;
+      animation: none !important;
+    }
+    .slide:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+    .slide-inner {
+      overflow: visible !important;
+      padding: 16px 24px 12px !important;
+    }
+    .cat-grid {
+      overflow: visible !important;
+      grid-template-columns: repeat(4, 1fr) !important;
+      gap: 6px !important;
+    }
+    .cat-list { font-size: 9px !important; line-height: 1.25 !important; }
+    .cat-card { padding: 6px 8px !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+        <polygon points="8,1.5 14,5 14,11 8,14.5 2,11 2,5" stroke="#fff" stroke-width="1.6"/>
+        <circle cx="8" cy="8" r="2.4" stroke="#fff" stroke-width="1.5"/>
+      </svg>
+    </div>
+    <span>StandardParts_SC</span>
+    <span class="brand-ver">v0.19.0</span>
+  </div>
+
+  <nav class="nav-pills" id="navPills" aria-label="Слайди презентації"></nav>
+
+  <div class="top-actions">
+    <button class="tb-btn" id="btnOverview" title="Огляд усіх слайдів (G)">⊞ Слайди</button>
+    <button class="tb-btn" id="btnTheme" title="Перемкнути світлу/темну тему">🌙 Тема</button>
+    <button class="tb-btn" id="btnPrint" title="Зберегти як PDF або роздрукувати">⎙ PDF / Друк</button>
+  </div>
+</header>
+
+<div class="progress-line" id="progressLine"></div>
+
+<main class="stage" id="stage">
+
+  <!-- ==================== SLIDE 1: OVERVIEW ==================== -->
+  <section class="slide active" data-title="Що це за скрипт" data-sub="Призначення та ключові характеристики">
+    <div class="slide-inner">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow">Огляд інструмента · Ansys SpaceClaim</div>
+          <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+            <h1 style="margin:0;">StandardParts_SC</h1>
+            <span class="tag accent" style="font-size:13px; padding:4px 10px;">v0.19.0 · розробка триває</span>
+          </div>
+          <p class="lead">
+            Внутрішній скрипт на Python (<b>IronPython 2.7 / SpaceClaim API V252</b>) для генерації
+            3D-геометрії стандартних виробів та типових інженерних вузлів безпосередньо в Ansys SpaceClaim.
+            Замість ручного креслення болтів, фланців, відводів або пошуку STEP-моделей — вибір стандарту
+            та типорозміру з локальної табличної бази й побудова чистого тіла в один клік.
+          </p>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+            <span class="tag accent">SpaceClaim API V252</span>
+            <span class="tag">ГОСТ · ОСТ · EN · ISO · DIN · Hilti</span>
+            <span class="tag">Підготовка під МСЕ (FEA)</span>
+          </div>
+
+          <div class="spec-grid">
+            <div class="spec-box">
+              <div class="spec-val">131 стандарт</div>
+              <div class="spec-lbl">4 розділи, 27 категорій + окремий генератор кругового кріплення</div>
+            </div>
+            <div class="spec-box">
+              <div class="spec-val">FEA / FULL</div>
+              <div class="spec-lbl">Спрощена геометрія під сітку МСЕ або детальна з фасками й радіусами</div>
+            </div>
+            <div class="spec-box">
+              <div class="spec-val">Готові вузли</div>
+              <div class="spec-lbl">Фланцеве з'єднання в зборі та розріз стержня під Bolt Pretension</div>
+            </div>
+            <div class="spec-box">
+              <div class="spec-val">Автокеш з Y:\</div>
+              <div class="spec-lbl">Код і база кешуються локально в %LOCALAPPDATA% та в RAM сесії</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="blueprint-frame" aria-label="Технічний ескіз фланцевого з'єднання">
+          <svg viewBox="0 0 420 340" width="100%" height="100%" style="max-height:390px;">
+            <defs>
+              <pattern id="bpGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="var(--svg-grid)" stroke-width="0.8"/>
+              </pattern>
+              <pattern id="hatch1" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--svg-thin)" stroke-width="0.9" opacity="0.45"/>
+              </pattern>
+              <pattern id="hatch2" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--svg-thin)" stroke-width="0.9" opacity="0.45"/>
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="420" height="340" fill="url(#bpGrid)"/>
+
+            <!-- Axis line -->
+            <line x1="28" y1="170" x2="392" y2="170" stroke="var(--axis)" stroke-width="1.2" stroke-dasharray="14 4 3 4"/>
+            <text x="382" y="163" fill="var(--axis)" font-family="var(--font-mono)" font-size="10">Z</text>
+
+            <!-- Left Flange (Weld Neck) top & bottom half -->
+            <path d="M 96 122 L 138 122 L 156 106 L 156 56 L 194 56 L 194 118 L 199 118 L 199 126 L 96 126 Z"
+                  fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.6"/>
+            <path d="M 96 122 L 138 122 L 156 106 L 156 56 L 194 56 L 194 118 L 199 118 L 199 126 L 96 126 Z"
+                  fill="url(#hatch1)"/>
+
+            <path d="M 96 218 L 138 218 L 156 234 L 156 284 L 194 284 L 194 222 L 199 222 L 199 214 L 96 214 Z"
+                  fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.6"/>
+            <path d="M 96 218 L 138 218 L 156 234 L 156 284 L 194 284 L 194 222 L 199 222 L 199 214 L 96 214 Z"
+                  fill="url(#hatch1)"/>
+
+            <!-- Right Counter-Flange -->
+            <path d="M 324 122 L 282 122 L 264 106 L 264 56 L 226 56 L 226 118 L 221 118 L 221 126 L 324 126 Z"
+                  fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.6"/>
+            <path d="M 324 122 L 282 122 L 264 106 L 264 56 L 226 56 L 226 118 L 221 118 L 221 126 L 324 126 Z"
+                  fill="url(#hatch2)"/>
+
+            <path d="M 324 218 L 282 218 L 264 234 L 264 284 L 226 284 L 226 222 L 221 222 L 221 214 L 324 214 Z"
+                  fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.6"/>
+            <path d="M 324 218 L 282 218 L 264 234 L 264 284 L 226 284 L 226 222 L 221 222 L 221 214 L 324 214 Z"
+                  fill="url(#hatch2)"/>
+
+            <!-- Pipe bore lines -->
+            <line x1="96" y1="126" x2="96" y2="214" stroke="var(--svg-line)" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <line x1="324" y1="126" x2="324" y2="214" stroke="var(--svg-line)" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+            <!-- Gasket -->
+            <rect x="200" y="106" width="20" height="20" fill="#64748B" stroke="var(--svg-line)" stroke-width="1.3"/>
+            <rect x="200" y="214" width="20" height="20" fill="#64748B" stroke="var(--svg-line)" stroke-width="1.3"/>
+
+            <!-- Top Stud + Nuts + Washers -->
+            <line x1="112" y1="81" x2="308" y2="81" stroke="var(--axis)" stroke-width="0.9" stroke-dasharray="8 3 2 3"/>
+            <rect x="122" y="74" width="176" height="14" rx="1" fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4"/>
+            <!-- Pretension zone between bearing faces of Nut 1 (x=150) and Nut 2 (x=270) -->
+            <rect x="150" y="74" width="120" height="14" fill="var(--orange)" opacity="0.24"/>
+            <!-- Washers -->
+            <rect x="150" y="69" width="5" height="24" fill="#E2E8F0" stroke="var(--svg-line)" stroke-width="1.2"/>
+            <rect x="265" y="69" width="5" height="24" fill="#E2E8F0" stroke="var(--svg-line)" stroke-width="1.2"/>
+            <!-- Nuts -->
+            <rect x="133" y="67" width="17" height="28" rx="1.5" fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4"/>
+            <line x1="133" y1="74" x2="150" y2="74" stroke="var(--svg-line)" stroke-width="0.9"/>
+            <line x1="133" y1="88" x2="150" y2="88" stroke="var(--svg-line)" stroke-width="0.9"/>
+            <rect x="270" y="67" width="17" height="28" rx="1.5" fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4"/>
+            <line x1="270" y1="74" x2="287" y2="74" stroke="var(--svg-line)" stroke-width="0.9"/>
+            <line x1="270" y1="88" x2="287" y2="88" stroke="var(--svg-line)" stroke-width="0.9"/>
+            <!-- Two Pretension split planes at nut bearing faces -->
+            <line x1="150" y1="64" x2="150" y2="98" stroke="var(--orange)" stroke-width="2" stroke-dasharray="3 2"/>
+            <line x1="270" y1="64" x2="270" y2="98" stroke="var(--orange)" stroke-width="2" stroke-dasharray="3 2"/>
+
+            <!-- Bottom Stud + Nuts + Washers -->
+            <line x1="112" y1="259" x2="308" y2="259" stroke="var(--axis)" stroke-width="0.9" stroke-dasharray="8 3 2 3"/>
+            <rect x="122" y="252" width="176" height="14" rx="1" fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4"/>
+            <rect x="150" y="252" width="120" height="14" fill="var(--orange)" opacity="0.24"/>
+            <rect x="150" y="247" width="5" height="24" fill="#E2E8F0" stroke="var(--svg-line)" stroke-width="1.2"/>
+            <rect x="265" y="247" width="5" height="24" fill="#E2E8F0" stroke="var(--svg-line)" stroke-width="1.2"/>
+            <rect x="133" y="245" width="17" height="28" rx="1.5" fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4"/>
+            <rect x="270" y="245" width="17" height="28" rx="1.5" fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4"/>
+            <line x1="150" y1="242" x2="150" y2="276" stroke="var(--orange)" stroke-width="2" stroke-dasharray="3 2"/>
+            <line x1="270" y1="242" x2="270" y2="276" stroke="var(--orange)" stroke-width="2" stroke-dasharray="3 2"/>
+
+            <!-- Dimension lines -->
+            <!-- D outer -->
+            <line x1="60" y1="56" x2="152" y2="56" stroke="var(--accent)" stroke-width="0.8" opacity="0.6"/>
+            <line x1="60" y1="284" x2="152" y2="284" stroke="var(--accent)" stroke-width="0.8" opacity="0.6"/>
+            <line x1="68" y1="56" x2="68" y2="284" stroke="var(--accent)" stroke-width="1.2"/>
+            <polygon points="68,56 65,64 71,64" fill="var(--accent)"/>
+            <polygon points="68,284 65,276 71,276" fill="var(--accent)"/>
+            <rect x="52" y="158" width="32" height="18" fill="var(--svg-bg)"/>
+            <text x="68" y="171" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="11" font-weight="700">ØD</text>
+
+            <!-- L stud -->
+            <line x1="122" y1="14" x2="122" y2="70" stroke="var(--accent)" stroke-width="0.8" opacity="0.6"/>
+            <line x1="298" y1="14" x2="298" y2="70" stroke="var(--accent)" stroke-width="0.8" opacity="0.6"/>
+            <line x1="122" y1="20" x2="298" y2="20" stroke="var(--accent)" stroke-width="1.2"/>
+            <polygon points="122,20 130,17 130,23" fill="var(--accent)"/>
+            <polygon points="298,20 290,17 290,23" fill="var(--accent)"/>
+            <rect x="186" y="10" width="48" height="15" fill="var(--svg-bg)"/>
+            <text x="210" y="21" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="11" font-weight="700">L авто</text>
+
+            <!-- Pretension zone bracket (from nut to nut: x=150..270) -->
+            <line x1="150" y1="45" x2="150" y2="63" stroke="var(--orange)" stroke-width="1.1"/>
+            <line x1="270" y1="45" x2="270" y2="63" stroke="var(--orange)" stroke-width="1.1"/>
+            <line x1="150" y1="48" x2="270" y2="48" stroke="var(--orange)" stroke-width="1.4"/>
+            <polygon points="150,48 157,45 157,51" fill="var(--orange)"/>
+            <polygon points="270,48 263,45 263,51" fill="var(--orange)"/>
+            <rect x="148" y="33" width="126" height="13" fill="var(--svg-bg)" opacity="0.92"/>
+            <text x="210" y="42" text-anchor="middle" fill="var(--orange)" font-family="var(--font-mono)" font-size="9.6" font-weight="700">Зона Bolt Pretension</text>
+
+            <line x1="210" y1="114" x2="210" y2="152" stroke="var(--svg-thin)" stroke-width="1" stroke-dasharray="2 2"/>
+            <text x="210" y="164" text-anchor="middle" fill="var(--svg-line)" font-family="var(--font-mono)" font-size="10">Прокладка</text>
+
+            <text x="328" y="308" text-anchor="end" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="10">Фланець 1 + Контрфланець + Кріплення</text>
+          </svg>
+          <div class="blueprint-cap">
+            <span>Схема: збірний вузол (ГОСТ 12821-80)</span>
+            <span>Одиниці: мм · Ядро: Mod.Body</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · Ansys SpaceClaim API V252</span>
+      <span>Арк. 01 / 08 · Огляд</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2: INTERACTIVE UI MOCKUP ==================== -->
+  <section class="slide" data-title="Інтерфейс v0.19.0" data-sub="Інтерактивний макет робочого вікна скрипта">
+    <div class="slide-inner">
+      <div class="eyebrow">Як це виглядає в роботі · Інтерактивний макет</div>
+      <h2>Робоче вікно скрипта (можна поклацати прямо тут)</h2>
+      <p class="lead" style="margin-bottom:12px;">
+        Наведіть курсор або змініть параметри у макеті ліворуч — на ескізі праворуч підсвітиться відповідний розмір.
+        Також можна перемкнути світлу/темну тему, рівень деталізації <b>FEA/FULL</b> і тип виробу.
+      </p>
+
+      <div class="s2-layout">
+        <!-- Mock WinForms App -->
+        <div class="sc-window" id="mockWin">
+          <div class="sc-hdr">
+            <div class="sc-hdr-title">
+              <span>StandardParts_SC v0.19.0</span>
+              <span class="sc-hdr-sub">· Генератор стандартних виробів</span>
+            </div>
+            <div class="sc-hdr-btns">
+              <button class="sc-hbtn" id="mockThemeBtn" title="Перемкнути тему всередині скрипта">🌙 Темна</button>
+              <button class="sc-hbtn on" id="mockPinBtn" title="Немодальний режим поверх SpaceClaim">📌 Поверх</button>
+              <button class="sc-hbtn" id="mockTableBtn" title="Табличний оглядач стандарту (Ctrl+T)">⊞ Таблиця</button>
+            </div>
+          </div>
+
+          <div class="sc-tabs-bar">
+            <div class="sc-tab-group" id="mockPresetTabs">
+              <button class="sc-tab active" data-preset="bolt">⚙ Кріплення · Болт</button>
+              <button class="sc-tab" data-preset="flange">◎ Фланцеве з'єднання</button>
+              <button class="sc-tab" data-preset="channel">⊏ Металопрокат</button>
+            </div>
+            <div class="sc-search-fake">🔍 Пошук… Ctrl+F</div>
+          </div>
+
+          <div class="sc-body">
+            <div class="sc-col">
+              <div class="sc-card" style="flex:1;">
+                <div class="sc-card-hd">
+                  <span>ПАРАМЕТРИ ВИРОБУ</span>
+                  <span style="color:#D97706; font-size:12px;" title="Додати в Обрані">★ Обране</span>
+                </div>
+
+                <div class="sc-row" data-hl="none">
+                  <span class="sc-lbl">Стандарт:</span>
+                  <span id="mockStdName" style="font-weight:600; font-size:11.5px;">ГОСТ 7798-70 — Болти 6-гр.</span>
+                </div>
+
+                <div class="sc-row" data-hl="size" id="mockRowSize">
+                  <span class="sc-lbl" id="mockLblSize">Типорозмір:</span>
+                  <select class="sc-select" id="mockSizeSel"></select>
+                </div>
+
+                <div class="sc-row" data-hl="length" id="mockRowLen">
+                  <span class="sc-lbl" id="mockLblLen">Довжина L:</span>
+                  <div class="stepper">
+                    <button type="button" id="mockLenDec">−</button>
+                    <span id="mockLenVal">60 мм</span>
+                    <button type="button" id="mockLenInc">+</button>
+                  </div>
+                </div>
+
+                <div class="sc-row" data-hl="extra" id="mockRowExtra">
+                  <span class="sc-lbl" id="mockLblExtra">Опція:</span>
+                  <span id="mockExtraVal" style="font-size:11.2px; opacity:0.85;">Крок P = 2,0 мм · S = 24 мм</span>
+                </div>
+              </div>
+
+              <div class="sc-card">
+                <div class="sc-card-hd"><span>ВИГЛЯД МОДЕЛІ (LOD)</span></div>
+                <div class="lod-pair">
+                  <button type="button" class="lod-btn active" id="mockLodFea">Спрощений (FEA)</button>
+                  <button type="button" class="lod-btn" id="mockLodFull">Детальний (FULL)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sc-col">
+              <div class="sc-card" style="flex:1; display:flex; flex-direction:column;">
+                <div class="sc-card-hd">
+                  <span>ЕСКІЗ ТА РОЗМІРИ</span>
+                  <span id="mockLodTag" class="mono" style="font-size:10px; color:#0072CE;">FEA</span>
+                </div>
+                <div class="sc-preview-box" id="mockSvgHost"></div>
+                <div class="sc-params-readout" id="mockReadout"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sc-foot">
+            <span class="sc-status" id="mockStatus">Готово до побудови · Локальний кеш активний</span>
+            <button type="button" class="sc-build-btn" id="mockBuildBtn">Побудувати</button>
+          </div>
+        </div>
+
+        <!-- Side Factual Callouts -->
+        <div class="callout-stack">
+          <div class="callout-item">
+            <strong>📌 Немодальне вікно поверх SpaceClaim</strong>
+            <p>Вікно не блокує 3D-сцену: можна обертати модель, вимірювати, переміщувати деталі й одразу будувати наступні без повторного запуску скрипта.</p>
+          </div>
+          <div class="callout-item">
+            <strong>🔍 Ctrl+F, ★ Обрані та Нещодавні</strong>
+            <p>Швидкий пошук по всіх 131 стандартах і типорозмірах. Порожнє поле одразу показує до 15 збережених Обраних (разом із довжиною/виконанням) та 8 останніх побудованих деталей.</p>
+          </div>
+          <div class="callout-item">
+            <strong>⊞ Табличний оглядач (Ctrl+T)</strong>
+            <p>Показує повну таблицю вибраного стандарту з живим фільтром (<span class="mono">108</span>, <span class="mono">&gt;100</span>, <span class="mono">&lt;=12</span>) і сортуванням колонок.</p>
+          </div>
+          <div class="callout-item">
+            <strong>◐ Світла/темна тема + класичний UI</strong>
+            <p>Світла й темна CAD-тема, масштабування під High-DPI (125%/150%), розтягування вікна і кнопка миттєвого повернення до класичного вигляду v0.18.0.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · Modern CAD UI (WinForms + GDI+)</span>
+      <span>Арк. 02 / 08 · Інтерфейс</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: LIVE CATALOG EXPLORER ==================== -->
+  <section class="slide" data-title="Каталог (131 стандарт)" data-sub="Живий перегляд та пошук по всій базі">
+    <div class="slide-inner">
+      <div class="eyebrow">Вміст бази · Реальні дані з catalog.json</div>
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap;">
+        <h2>Усі 131 стандарт у 4 розділах (27 категорій)</h2>
+        <span class="mono" id="catCountBadge" style="font-size:12px; color:var(--accent); font-weight:600;">Показано: 131 стандарт</span>
+      </div>
+
+      <div class="cat-toolbar">
+        <div class="cat-tabs" id="catGroupTabs"></div>
+        <div class="cat-search-wrap">
+          <button type="button" class="quick-chip" data-q="ОСТ">ОСТ / АЕС</button>
+          <button type="button" class="quick-chip" data-q="Hilti">Hilti</button>
+          <button type="button" class="quick-chip" data-q="EN ">EN / ISO</button>
+          <input type="text" class="cat-input" id="catSearch" placeholder="Фільтр: напр. 9066, флан, швелер…">
+        </div>
+      </div>
+
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+    <div class="slide-stamp">
+      <span>Джерело: data/catalog.json · + віртуальна категорія «З'єднання кріпленням»</span>
+      <span>Арк. 03 / 08 · Каталог</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: NPP PACKAGE ==================== -->
+  <section class="slide" data-title="Пакет для АЕС" data-sub="27 спеціалізованих стандартів енергообладнання (v0.18.0)">
+    <div class="slide-inner">
+      <div class="eyebrow">Окреме розширення бази · Реліз v0.18.0</div>
+      <h2>Пакет стандартів для обладнання АЕС (+27 стандартів)</h2>
+      <p class="lead" style="margin-bottom:14px;">
+        Окрім загальномашинобудівних ГОСТ/EN/DIN, у базу додано позиції, які регулярно трапляються в розрахунках
+        трубопроводів, посудин і кріплення обладнання електростанцій.
+      </p>
+
+      <div class="npp-grid">
+        <!-- Col 1 -->
+        <div class="npp-col">
+          <div class="card-title">
+            <span>1. Енергетичне кріплення та анкери</span>
+            <span class="tag accent">Кріплення</span>
+          </div>
+          <div class="npp-sketch">
+            <svg viewBox="0 0 260 96" width="100%" height="100%">
+              <!-- Stud with undercut & axial hole -->
+              <text x="8" y="13" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="9">ГОСТ 9066 Тип Г/Д</text>
+              <line x1="6" y1="36" x2="122" y2="36" stroke="var(--axis)" stroke-width="0.9" stroke-dasharray="6 2 2 2"/>
+              <path d="M 14 26 L 38 26 L 44 29 L 84 29 L 90 26 L 114 26 L 114 46 L 90 46 L 84 43 L 44 43 L 38 46 L 14 46 Z"
+                    fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <line x1="14" y1="33" x2="114" y2="33" stroke="var(--svg-thin)" stroke-width="0.8" stroke-dasharray="3 2"/>
+              <line x1="14" y1="39" x2="114" y2="39" stroke="var(--svg-thin)" stroke-width="0.8" stroke-dasharray="3 2"/>
+              <text x="64" y="59" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="8.5">проточка + отвір</text>
+
+              <!-- Chemical anchor with mortar body -->
+              <line x1="132" y1="10" x2="132" y2="86" stroke="var(--border)" stroke-width="1"/>
+              <text x="142" y="13" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="9">Hilti HIT-RE 500</text>
+              <!-- Mortar sleeve -->
+              <rect x="176" y="42" width="38" height="44" fill="var(--orange-soft)" stroke="var(--orange)" stroke-width="1.2"/>
+              <!-- Rod -->
+              <rect x="186" y="20" width="18" height="62" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <rect x="180" y="27" width="30" height="10" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <text x="234" y="64" text-anchor="middle" fill="var(--orange)" font-family="var(--font-mono)" font-size="8.5">окреме</text>
+              <text x="234" y="74" text-anchor="middle" fill="var(--orange)" font-family="var(--font-mono)" font-size="8.5">тіло клею</text>
+            </svg>
+          </div>
+          <ul class="npp-items">
+            <li><b>ГОСТ 9066-75</b> — Типи Б (з осьовим отвором), В (з проточкою &gt;300 °C), Г/Д (проточка + отвір).</li>
+            <li><b>ГОСТ 20700-75</b>, <b>ОСТ 26-2040-96</b> / <b>2041-96</b> — шпильки й гайки енергообладнання високого тиску (PN 10–100).</li>
+            <li><b>Hilti HST3</b>, <b>HDA</b>, <b>HIT-RE 500 + HAS-U</b> — сейсмостійкі анкери (для хімічного формується окреме тіло клейового розчину для налаштування контактів у МСЕ).</li>
+          </ul>
+        </div>
+
+        <!-- Col 2 -->
+        <div class="npp-col">
+          <div class="card-title">
+            <span>2. Труби та фітинги високого тиску</span>
+            <span class="tag accent">Трубопроводи</span>
+          </div>
+          <div class="npp-sketch">
+            <svg viewBox="0 0 260 96" width="100%" height="100%">
+              <!-- Lens gasket flange -->
+              <text x="8" y="13" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="9">ГОСТ 9399 + лінза 10493</text>
+              <line x1="8" y1="54" x2="128" y2="54" stroke="var(--axis)" stroke-width="0.9" stroke-dasharray="6 2 2 2"/>
+              <path d="M 18 36 L 44 36 L 52 24 L 66 24 L 66 44 L 60 40 L 18 40 Z" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <path d="M 18 72 L 44 72 L 52 84 L 66 84 L 66 64 L 60 68 L 18 68 Z" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <path d="M 118 36 L 92 36 L 84 24 L 70 24 L 70 44 L 76 40 L 118 40 Z" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <path d="M 118 72 L 92 72 L 84 84 L 70 84 L 70 64 L 76 68 L 118 68 Z" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <!-- Lens gasket -->
+              <ellipse cx="68" cy="40" rx="5" ry="4" fill="var(--orange)" opacity="0.85"/>
+              <ellipse cx="68" cy="68" rx="5" ry="4" fill="var(--orange)" opacity="0.85"/>
+
+              <line x1="136" y1="10" x2="136" y2="86" stroke="var(--border)" stroke-width="1"/>
+              <!-- Ribbed flat cap -->
+              <text x="198" y="13" text-anchor="middle" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="8.8">ОСТ 34-10-759 (ребра)</text>
+              <rect x="158" y="64" width="84" height="12" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <polygon points="172,64 172,34 180,34 186,64" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <polygon points="228,64 228,34 220,34 214,64" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <rect x="196" y="34" width="8" height="30" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <ul class="npp-items">
+            <li><b>ГОСТ 9941-81 / 9940-81</b> — нержавіючі труби <span class="mono">08Х18Н10Т</span> (холодно- та гарячодеформовані).</li>
+            <li><b>ГОСТ 9399-81 / 22790-89</b> + <b>ГОСТ 10493-81</b> — фланці високого тиску (PN 20–100 МПа) під лінзові прокладки 20°.</li>
+            <li><b>ОСТ 24.125.*</b> та <b>ОСТ 34-10-*</b> — атомні трійники, приварні штуцери відгалужень, плоскі заглушки (у т.ч. з ребрами жорсткості).</li>
+          </ul>
+        </div>
+
+        <!-- Col 3 -->
+        <div class="npp-col">
+          <div class="card-title">
+            <span>3. Опори, закладні та посудини</span>
+            <span class="tag accent">Обладнання</span>
+          </div>
+          <div class="npp-sketch">
+            <svg viewBox="0 0 260 96" width="100%" height="100%">
+              <!-- Anchor base plate with gussets -->
+              <text x="8" y="13" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="9">Закладна плита + косинки</text>
+              <rect x="20" y="64" width="96" height="10" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <rect x="58" y="24" width="20" height="40" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <polygon points="58,40 34,64 58,64" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.1"/>
+              <polygon points="78,40 102,64 78,64" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.1"/>
+              <line x1="30" y1="74" x2="30" y2="88" stroke="var(--accent)" stroke-width="2"/>
+              <line x1="106" y1="74" x2="106" y2="88" stroke="var(--accent)" stroke-width="2"/>
+
+              <line x1="132" y1="10" x2="132" y2="86" stroke="var(--border)" stroke-width="1"/>
+              <!-- Cylindrical skirt support -->
+              <text x="142" y="13" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="9">Спідниця ОСТ 26-291-94</text>
+              <path d="M 164 26 Q 196 14 228 26 L 228 76 L 164 76 Z" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <rect x="154" y="76" width="84" height="7" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.3"/>
+              <circle cx="196" cy="54" r="10" fill="var(--svg-bg)" stroke="var(--svg-line)" stroke-width="1.2"/>
+              <text x="196" y="57" text-anchor="middle" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="7.5">лаз</text>
+            </svg>
+          </div>
+          <ul class="npp-items">
+            <li><b>Закладні та анкерні плити</b> — параметричні (4/6/8 отворів, косинки жорсткості, закладні анкери).</li>
+            <li><b>ОСТ 26-2092-93</b> та <b>ОСТ 26-291-94</b> — стійкові трубчасті опори та циліндричні спідниці (з анкерними стільцями й лазом).</li>
+            <li><b>ОСТ 26-2001..2013</b>, <b>2003-83</b> — штуцери посудин у зборі й люки-лази; <b>ГОСТ 19425-74</b> — двотаври-монорельси 18М–45М.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · Модулі builders_npp.py та preview_npp.py</span>
+      <span>Арк. 04 / 08 · Пакет АЕС</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: LOD FEA vs FULL ==================== -->
+  <section class="slide" data-title="Рівні деталізації (LOD)" data-sub="Спрощений (FEA) та Детальний (FULL) режими">
+    <div class="slide-inner">
+      <div class="eyebrow">Геометрія під різні задачі</div>
+      <h2>Два рівні деталізації моделі: FEA та FULL</h2>
+      <p class="lead" style="margin-bottom:14px;">
+        Перемикається однією кнопкою перед побудовою. Уся геометрія створюється безпосередньо в пам'яті ядра SpaceClaim (<span class="mono">Mod.Body</span>) без проміжних ескізів у дереві.
+      </p>
+
+      <div class="lod-grid">
+        <div class="lod-panel fea">
+          <div class="card-title">
+            <span>Спрощений режим (FEA)</span>
+            <span class="tag accent">За замовчуванням · Під сітку МСЕ</span>
+          </div>
+          <div class="lod-svg-wrap">
+            <svg viewBox="0 0 360 170" width="100%" height="100%">
+              <line x1="16" y1="85" x2="344" y2="85" stroke="var(--axis)" stroke-width="1" stroke-dasharray="10 3 2 3"/>
+              <!-- Clean FEA Hex Bolt -->
+              <rect x="46" y="40" width="44" height="90" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.8"/>
+              <line x1="46" y1="62" x2="90" y2="62" stroke="var(--svg-line)" stroke-width="1"/>
+              <line x1="46" y1="108" x2="90" y2="108" stroke="var(--svg-line)" stroke-width="1"/>
+              <!-- Clean shank (no fillet, no end chamfer) -->
+              <rect x="90" y="65" width="214" height="40" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.8"/>
+              <!-- Clean hex mesh hints -->
+              <g stroke="var(--accent)" stroke-width="0.8" opacity="0.5">
+                <line x1="120" y1="65" x2="120" y2="105"/>
+                <line x1="150" y1="65" x2="150" y2="105"/>
+                <line x1="180" y1="65" x2="180" y2="105"/>
+                <line x1="210" y1="65" x2="210" y2="105"/>
+                <line x1="240" y1="65" x2="240" y2="105"/>
+                <line x1="270" y1="65" x2="270" y2="105"/>
+                <line x1="90" y1="78" x2="304" y2="78"/>
+                <line x1="90" y1="92" x2="304" y2="92"/>
+              </g>
+              <!-- Sharp corner callout -->
+              <circle cx="90" cy="65" r="9" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="3 2"/>
+              <line x1="97" y1="58" x2="125" y2="30" stroke="var(--accent)" stroke-width="1"/>
+              <text x="129" y="33" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">90° без дрібних фасок</text>
+
+              <circle cx="304" cy="65" r="9" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-dasharray="3 2"/>
+              <line x1="304" y1="56" x2="304" y2="30" stroke="var(--accent)" stroke-width="1"/>
+              <text x="304" y="24" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="10">Рівний торець</text>
+
+              <text x="180" y="154" text-anchor="middle" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="10.5">Мінімум граней → регулярна гексаедральна сітка</text>
+            </svg>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Без дрібних фасок, скруглень і лунок</strong> — немає «вузьких» граней, які дроблять сітку в Ansys Meshing.</li>
+            <li><strong>Точні базові габарити та посадкові площини</strong> — зовнішні діаметри, кроки, опорні торці відповідають стандарту.</li>
+            <li><strong>Швидка побудова великих масивів</strong> (десятки шпильок у фланцях без перевантаження геометрії).</li>
+          </ul>
+        </div>
+
+        <div class="lod-panel full">
+          <div class="card-title">
+            <span>Детальний режим (FULL)</span>
+            <span class="tag orange">Візуалізація · Збиральність</span>
+          </div>
+          <div class="lod-svg-wrap">
+            <svg viewBox="0 0 360 170" width="100%" height="100%">
+              <line x1="16" y1="85" x2="344" y2="85" stroke="var(--axis)" stroke-width="1" stroke-dasharray="10 3 2 3"/>
+              <!-- Detailed FULL Hex Bolt -->
+              <!-- Head with 30 deg chamfer + washer face -->
+              <path d="M 52 40 L 86 40 L 86 44 L 90 44 L 90 126 L 86 126 L 86 130 L 52 130 L 46 122 L 46 48 Z"
+                    fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.8"/>
+              <line x1="46" y1="62" x2="86" y2="62" stroke="var(--svg-line)" stroke-width="1"/>
+              <line x1="46" y1="108" x2="86" y2="108" stroke="var(--svg-line)" stroke-width="1"/>
+              <!-- Under-head fillet + shank + chamfered tip -->
+              <path d="M 90 58 Q 90 65 98 65 L 296 65 L 304 73 L 304 97 L 296 105 L 98 105 Q 90 105 90 112 Z"
+                    fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.8"/>
+              <!-- Thread zone dashed indicator -->
+              <line x1="196" y1="69" x2="298" y2="69" stroke="var(--svg-thin)" stroke-width="0.9" stroke-dasharray="4 3"/>
+              <line x1="196" y1="101" x2="298" y2="101" stroke="var(--svg-thin)" stroke-width="0.9" stroke-dasharray="4 3"/>
+
+              <!-- Callouts -->
+              <circle cx="49" cy="44" r="9" fill="none" stroke="var(--orange)" stroke-width="1.4" stroke-dasharray="3 2"/>
+              <line x1="56" y1="38" x2="80" y2="22" stroke="var(--orange)" stroke-width="1"/>
+              <text x="84" y="25" fill="var(--orange)" font-family="var(--font-mono)" font-size="10">Фаска головки 30°</text>
+
+              <circle cx="94" cy="63" r="9" fill="none" stroke="var(--orange)" stroke-width="1.4" stroke-dasharray="3 2"/>
+              <line x1="102" y1="58" x2="155" y2="42" stroke="var(--orange)" stroke-width="1"/>
+              <text x="159" y="45" fill="var(--orange)" font-family="var(--font-mono)" font-size="10">Підголовок + радіус R</text>
+
+              <circle cx="300" cy="69" r="9" fill="none" stroke="var(--orange)" stroke-width="1.4" stroke-dasharray="3 2"/>
+              <line x1="300" y1="60" x2="300" y2="30" stroke="var(--orange)" stroke-width="1"/>
+              <text x="300" y="24" text-anchor="middle" fill="var(--orange)" font-family="var(--font-mono)" font-size="10">Фаска торця 45°</text>
+
+              <text x="180" y="154" text-anchor="middle" fill="var(--svg-thin)" font-family="var(--font-mono)" font-size="10.5">Реалістичні переходи, фаски, канавки та проточки</text>
+            </svg>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Фаски, скруглення та підголовки</strong> на кріпленні, радіуси полиць на швелерах і двотаврах.</li>
+            <li><strong>Ущільнювальні профілі</strong> фланців (виступ/впадина, шип/паз, канавка RTJ вик. 7, конус під лінзу).</li>
+            <li><strong>Зручно для перевірки збиральності</strong>, зазорів під ключ та ілюстрацій у технічних звітах.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="note-strip">
+        <span><b>Організація в дереві SpaceClaim:</b> кожен виріб додається як окремий іменований <span class="mono">Component</span> (напр. <span class="mono">Болт_ГОСТ_7798_M16x60</span>).</span>
+        <span><b>Кодування кольором:</b> кріплення — білий, прокладки — темно-сірий, основні тіла — стандартний колір SpaceClaim.</span>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · CAEHelper + GeoPrimitives</span>
+      <span>Арк. 05 / 08 · Деталізація (LOD)</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: ASSEMBLIES & BOLT PRETENSION ==================== -->
+  <section class="slide" data-title="Вузли та Bolt Pretension" data-sub="Фланцеві з'єднання, кругове кріплення та розріз стержня">
+    <div class="slide-inner">
+      <div class="eyebrow">Автоматизація збірок · Підготовка до Ansys Mechanical</div>
+      <h2>Складені вузли та авторозріз під Bolt Pretension</h2>
+
+      <div class="asm-tabs">
+        <button type="button" class="cat-tab active" id="asmTabFlange">1. Повне фланцеве з'єднання</button>
+        <button type="button" class="cat-tab" id="asmTabKit">2. Автономне кругове кріплення (без фланців)</button>
+      </div>
+
+      <div class="asm-layout">
+        <div class="asm-diagram">
+          <div id="asmSvgHost" style="flex:1; display:grid; place-items:center;"></div>
+          <div class="blueprint-cap" id="asmCaption"></div>
+        </div>
+
+        <div class="asm-right">
+          <div class="card" id="asmDescCard"></div>
+
+          <div class="card" style="border-left:3px solid var(--orange);">
+            <div class="card-title" style="color:var(--orange);">
+              <span>Зона затягу під Bolt Pretension</span>
+              <span class="tag orange">Ansys Mechanical</span>
+            </div>
+            <p style="margin:0; font-size:12.4px; line-height:1.48; color:var(--ink-2);">
+              Скрипт автоматично розрізає циліндричну поверхню стержня <b>по опорних площинах закріплень</b>
+              (<span class="mono">compute_pretension_splits</span>): для шпильки — <b>від гайки до гайки</b>,
+              для болта — <b>від головки болта до гайки</b>. В Ansys Mechanical одразу обирається готова циліндрична грань під <b>Bolt Pretension</b>.
+            </p>
+          </div>
+
+          <div class="tree-box" id="asmTreeBox"></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · Модуль assembly.py (flange_joint + fastener_circle)</span>
+      <span>Арк. 06 / 08 · Вузли та МСЕ</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: UNDER THE HOOD ==================== -->
+  <section class="slide" data-title="Як працює (Кеш і дані)" data-sub="Синхронізація з мережевої папки, локальний кеш та структура">
+    <div class="slide-inner">
+      <div class="eyebrow">Технічні деталі · Робота в корпоративній мережі</div>
+      <h2>Як скрипт запускається, кешується та оновлюється</h2>
+      <p class="lead" style="margin-bottom:12px;">
+        Скрипт лежить на спільній мережевій папці <span class="mono">Y:\</span>, але не гальмує при кожному відкритті —
+        код і таблиці автоматично синхронізуються локально й тримаються в пам'яті сесії SpaceClaim.
+      </p>
+
+      <div class="flow-row">
+        <div class="flow-step">
+          <div class="flow-num">01 · МЕРЕЖЕВА БАЗА (Y:\)</div>
+          <div style="font-weight:600; font-size:13.5px; margin-bottom:5px;">Єдине джерело релізу</div>
+          <div style="font-size:12px; color:var(--ink-2); line-height:1.45;">
+            Лаунчер <span class="mono">spaceclaim_standard_parts_generator.py</span>, пакет <span class="mono">sp_lib/</span> (17 модулів) та таблиці <span class="mono">data/</span> (JSON + CSV).
+          </div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="flow-num">02 · ЛОКАЛЬНИЙ КЕШ ПК</div>
+          <div style="font-weight:600; font-size:13.5px; margin-bottom:5px;"><span class="mono">%LOCALAPPDATA%\StandardParts_SC</span></div>
+          <div style="font-size:12px; color:var(--ink-2); line-height:1.45;">
+            При першому запуску або зміні версії лаунчер копіює код і таблиці на локальний диск. Також тут лежить особистий <span class="mono">last_state.json</span>.
+          </div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="flow-num">03 · RAM-КЕШ СЕСІЇ</div>
+          <div style="font-weight:600; font-size:13.5px; margin-bottom:5px;">Миттєве повторне відкриття</div>
+          <div style="font-size:12px; color:var(--ink-2); line-height:1.45;">
+            Завантажений каталог (<span class="mono">_SESSION_DM</span>) зберігається в RAM SpaceClaim. Повторний виклик вікна відкривається практично миттєво.
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-cards">
+        <div class="card">
+          <div class="card-title"><span>Особисті налаштування кожного користувача</span></div>
+          <ul class="clean-list" style="font-size:12.4px;">
+            <li>Останній обраний розділ, стандарт і типорозмір.</li>
+            <li>Особистий список <b>★ Обране</b> (до 15 позицій з параметрами) і <b>Нещодавні</b> (до 8).</li>
+            <li>Вибрана тема (<span class="mono">light/dark</span>), режим інтерфейсу (<span class="mono">modern/classic</span>) та немодальність.</li>
+            <li>Не впливає на файли інших колег у спільній папці <span class="mono">Y:\</span>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Надійність і розширюваність бази</span></div>
+          <ul class="clean-list" style="font-size:12.4px;">
+            <li><b>Таблична база CSV + JSON:</b> розміри стандартів відокремлені від коду, тому новий типорозмір або ГОСТ додається без переписування ядра.</li>
+            <li><b>Автоматичні тести (<span class="mono">tests/</span>):</b> перед деплоєм перевіряються інваріанти даних, 3D-будівельники, 2D-ескізи, пошук і сумісність AST з <b>IronPython 2.7</b>.</li>
+            <li><b>Локальний режим:</b> за бажанням базу можна тримати локально на своєму диску й перемкнути шлях кнопкою у вікні.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="note-strip" style="margin-top:12px;">
+        <span><b>Модульна структура <span class="mono">sp_lib/</span> (17 файлів):</b></span>
+        <span class="tag">core · data</span>
+        <span class="tag">builders · extra · npp</span>
+        <span class="tag">assembly (вузли)</span>
+        <span class="tag">preview (2D GDI+)</span>
+        <span class="tag">ui · search · table · widgets</span>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · IronPython 2.7 · Без зовнішніх бібліотек</span>
+      <span>Арк. 07 / 08 · Архітектура</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 8: QUICK START ==================== -->
+  <section class="slide" data-title="Як запустити" data-sub="Шлях до скрипта, 3 кроки запуску та шпаргалка">
+    <div class="slide-inner">
+      <div class="eyebrow">Якщо захочете спробувати</div>
+      <h2>Запуск у Ansys SpaceClaim за 3 кроки</h2>
+
+      <div class="path-bar" style="margin-bottom:12px;">
+        <div>
+          <div style="font-size:11px; color:var(--ink-3); font-family:var(--font-mono); margin-bottom:2px;">ШЛЯХ ДО ФАЙЛУ ЛАУНЧЕРА НА МЕРЕЖЕВОМУ ДИСКУ:</div>
+          <div class="path-code" id="scriptPath">Y:\Exchange\Демиденко\База\Скрипти\Стандартні вироби\spaceclaim_standard_parts_generator.py</div>
+        </div>
+        <button type="button" class="copy-btn" id="btnCopyPath">Копіювати шлях</button>
+      </div>
+
+      <div class="steps-3">
+        <div class="step-card">
+          <div class="step-n">1</div>
+          <h3>Відкрити Script Editor</h3>
+          <p>У Ansys SpaceClaim (<b>API V252</b>) перейдіть у <b>File → New → Script</b> (або відкрийте панель <b>Script</b> праворуч).</p>
+        </div>
+        <div class="step-card">
+          <div class="step-n">2</div>
+          <h3>Відкрити файл і запустити</h3>
+          <p>Відкрийте <span class="mono">spaceclaim_standard_parts_generator.py</span> за шляхом вище та натисніть <b>Run Script</b> (<kbd>F5</kbd>). База автоматично скопіюється в локальний кеш.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-n">3</div>
+          <h3>Обрати виріб і побудувати</h3>
+          <p>Виберіть стандарт через вкладки або <kbd>Ctrl+F</kbd>, перевірте ескіз і натисніть <b>Побудувати</b>. Деталь з'явиться в дереві як компонент у <span class="mono">(0, 0, 0)</span>.</p>
+        </div>
+      </div>
+
+      <div class="pin-banner">
+        <div>
+          <h3>Як закріпити скрипт як кнопку на панелі SpaceClaim (запуск в 1 клік)</h3>
+          <p>
+            У відкритому <b>Script Editor</b> натисніть <b>Publish Script → Publish as Tool</b> — задайте назву кнопки (напр. <span class="mono">StandardParts</span>),
+            оберіть вкладку на стрічці (<b>Design / Prepare / Tools</b>) та вкажіть іконку з папки <span class="mono">...\icon\</span>.
+            Щоб кнопка завжди була зверху, натисніть по ній ПКМ → <b>Add to Quick Access Toolbar</b>.
+          </p>
+        </div>
+        <div class="icons-box">
+          <div class="icons-box-title">ГОТОВІ ІКОНКИ В ПАПЦІ icon\</div>
+          <div class="icons-row"><div class="icon-chip" title="connections-icon-256.png"><img src="data:image/png;base64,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" alt="256 px" width="30" height="30"><span>256 px</span></div><div class="icon-chip" title="connections-icon-vA-flange-bolt-circle-64.png"><img src="data:image/png;base64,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" alt="Фланець" width="30" height="30"><span>Фланець</span></div><div class="icon-chip" title="connections-icon-vB-nut-washer-top-64.png"><img src="data:image/png;base64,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" alt="Гайка" width="30" height="30"><span>Гайка</span></div><div class="icon-chip" title="connections-icon-vC-bolt-nut-diagonal-64.png"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAABJ0AAASdAHeZh94AAAGZ0lEQVRYw8WXe0xTVxzHzy0gCuj+UBejcTGLicmWLDPqXLJ/tln1H+Zzzrmx6LY4FRVR6Ov2vlsKpba+eEgp0Aoyn1N0c4wpumgyERUqFhAfyXRuTiU6WghwH7+dW0RQpyBo/OOkp7eP7+f8Ht9zDuI4Dr3K0ecXWFZ9ZRHPsQQeGnXe/eylA/QWJ8k0ZKIs6vMXCtG3OMsQqVi8cvfCsWdLFswymFWIFxeJPlZOEzpjBqr4cfZIuDzlPNTNhNOlCxcZSQGxGILnOaLr++yLA+hZFRY32VHFoRlxcOndsx01C6HdP0eEwAypqnTBYgNpQSaSRDRNocFAPCXsNJGqz0TlZTOHQRk60rpnIogX4zvFC/FSh3+ODAGteKZ0/qe5ed6RTufGqG6IQQGw3ANxBq+cs6Nyz8yhUILKg+44CLqjxLYDE0Cs+0TprJsrSRdmQUfNonsXr/zZXO2//LWAf8swal0MEKBbnOMYQkfisPu0I+An9HNLbhyECmPE1sJYJegeorQeeFOW/VoInfustdZ/Bqov3T5Z6CsdR1OUWgvEICKAxXG169hM9AuvHXWbRVW3HDHQ5o0Vg54YJVQQowSLXlNacxHcP/z+Pf/F8+1V9f8c9niLRxiNBjRQ8R4AlkEkm0ZUsB9OuGVGZ+tSo6FBH9V5Z/NQpa0IixeMUNrcBDSXTGquram+V3nueih/Z9lyM2lSiy+q6z+62pLnmbBv9LdFuwEIDICOc1O1fxgRBHRDxUZ9lNSoi4TbW+OU9gJCaS6edLfWf/7fEzU37ubvrggmMdmQQmcm2Ww2xNB0pJpGAYubSBsy0xZ13i+IhynAKyFMXDo6Kkyfd92IOgL6aLnBMExq3IDg5vaJ9y/Unb930n/z7jZvWXDZOiusMjiUTPdBJYXKXItrR111pM6QgUq8CZF5zjUjDdi8MISmL4hH2g9DaEjWhiHeW3TdhNobkhE0CuND56pOyb/5/woJm7wtS1ZQQDu8ii17j/TlKlqmHDvA6sxbrddTaGfJYg1cfXtf6++z67Ps68cbzNY+IXpFoAfCxGWgo/zUeddsE25hcai51nLYttmz9qu1FnC4f5BShe1SQiID9u37ZUNarpyw1g4ud95ysWFykVg7F5T6eGitmhnoD0SvN91FxCGTiSRyPd443Od3q5vunPQUqdWuR66ckqUrDBthDemSXJ5D8vIUG6zUO+R09xH5VN5cEH+dDJ318+WO2nhRCcRDqEpbn5WxYZwKwXPdNfFMK+4ixH2NHA7H0DM1jUsLfKWvq+I8z0eqVU+nZ620bNsDCSsphXIUyUJ2GRzZ+LHSno/koGeY3F45VZEC80CFkDFE2xntlezM5DdIWgj7TD/2ggcQNI2EBzBqn6v0+LMIi8CjZFPaCktumbTe6pV3M9NksRApocLhSkj1jPxh0FE5BToDC2TAqQid1tbiVIwz0wLRL4DeEKpgj8mwYcdkaCpKsNkRw9tX7uWmgeyLlIIFcXKwIBawY4JqWi35sRKceEdpPqmt3GLbMOo5UvAkRPc8XB8cjfSsHe1kPydumKN8tzKGYJeMlcJO6YlRxaEFR6LTg8TqTW/BluycFJLisc9QUexTdsx+W6YqbmJtRDH3RewdmtiPnRICKUOk69Zo5eHKPcOVDg9S/NunK878A9IaJk/R0/YkW1oa3qyYiG7HHBCAajZm1oKy+e9GN1KxDU26CGgwRHc2pEaCChEsHC5jcenyjo8UR95+WJZsk5PMTtnuPihvMGcksQyNWKafNfC/KemKAmFk09EWPnFMExXjb9JpwhAXU6Llvy0Irvo+ALO9AJasYhXe5QPr1l3ykhVmkbQXwab8XatoHqfjsW37OSLAPoCgCBOTjjbziWMxxIVLOBJNOgIaqRHHBJ7TL0txgTNvn5TMZkkJq1k5I2ev6N51HFw7DhsYWxoGYAYK8AiExhiGWD3mMhXdiEFqXHzSSCPNI2eOb+lynQMSjU45u7hczP3+GGwqPLiOE/A5kqYGnoInIWiNCadjK47EFn71aHUucEwEqW7R9pxv3XtOQFZxBWwuOpikijMMPdgi5J60bdzbFGtF6ujV5+Ejuyu35JttvkMGVrCo3hHBDbYNnwbR5W49e3/YrHCe1T3FalXFac2zTs0v/K7X46KcRt1Z+zqyv5QL5+MuOqjL6Su/Hb/s8R/cywunOlPK7gAAAABJRU5ErkJggg==" alt="Болт" width="30" height="30"><span>Болт</span></div></div>
+        </div>
+      </div>
+
+      <div style="font-family:var(--font-mono); font-size:11px; color:var(--ink-3); margin-bottom:7px; text-transform:uppercase; letter-spacing:0.06em;">
+        Корисна шпаргалка у вікні скрипта:
+      </div>
+      <div class="keys-grid">
+        <div class="key-box">
+          <div class="key-cap">Ctrl + F</div>
+          <div class="key-desc">Швидкий пошук по всіх 131 стандартах + Обрані та Нещодавні</div>
+        </div>
+        <div class="key-box">
+          <div class="key-cap">Ctrl + T / ⊞</div>
+          <div class="key-desc">Повна таблиця стандарту з фільтром (&gt;100, &lt;=12)</div>
+        </div>
+        <div class="key-box">
+          <div class="key-cap">★ Зірочка</div>
+          <div class="key-desc">Зберігає позицію разом із довжиною/виконанням в Обрані</div>
+        </div>
+        <div class="key-box">
+          <div class="key-cap">📌 Поверх</div>
+          <div class="key-desc">Немодальний режим: можна крутити модель, не закриваючи вікно</div>
+        </div>
+        <div class="key-box">
+          <div class="key-cap">Класичний UI</div>
+          <div class="key-desc">Миттєве перемикання на класичний інтерфейс v0.18.0</div>
+        </div>
+      </div>
+
+      <div class="closing-note">
+        <span>Якщо не вистачає потрібного стандарту, типорозміру або помітите неточність у розмірах — напишіть, базу легко доповнити.</span>
+        <span class="mono" style="color:var(--ink-3);">Версія документа: v0.19.0</span>
+      </div>
+    </div>
+    <div class="slide-stamp">
+      <span>StandardParts_SC v0.19.0 · Y:\Exchange\Демиденко\База\Скрипти\Стандартні вироби</span>
+      <span>Арк. 08 / 08 · Швидкий старт</span>
+    </div>
+  </section>
+
+</main>
+
+<button type="button" class="side-nav-btn left" id="btnSidePrev" aria-label="Попередній слайд" title="Попередній слайд (←)">‹</button>
+<button type="button" class="side-nav-btn right" id="btnSideNext" aria-label="Наступний слайд" title="Наступний слайд (→)">›</button>
+
+<footer class="bottombar">
+  <div class="kbd-hint">
+    Клавіші: <kbd>←</kbd> <kbd>→</kbd> або <kbd>Space</kbd> · Сітка: <kbd>G</kbd> · Слайди: <kbd>1</kbd>–<kbd>8</kbd>
+  </div>
+  <div class="nav-center">
+    <button type="button" class="arrow-btn" id="btnPrev">← Назад</button>
+    <span id="slideCounter" class="slide-counter-badge">Слайд 1 з 8</span>
+    <div class="nav-dots" id="navDots" aria-label="Індикатор слайдів"></div>
+    <button type="button" class="arrow-btn primary" id="btnNext">Далі →</button>
+  </div>
+  <div class="kbd-hint" id="nextSlideHint" style="text-align:right; min-width:190px;"></div>
+</footer>
+
+<div class="overview-overlay" id="overviewOverlay" aria-hidden="true">
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  /* ===== EMBEDDED REAL CATALOG DATA (131 STANDARDS) ===== */
+  const CATALOG = [{"g":"Кріплення","c":"Болти","s":["ГОСТ 7798-70 — Болти шестигранні (кл. В)","ГОСТ 7805-70 — Болти шестигранні (кл. А)","ГОСТ 10602-94 — Болти 6-гр. (> М48)","ГОСТ ISO 4014-2013 — Неповна різьба","ГОСТ ISO 4017-2013 — Повна різьба","DIN 6921 / EN 1665 — Болти шестигранні з фланцем","ГОСТ 4751-73 — Рим-болти","DIN 580 — Рим-болти (євростандарт)"]},{"g":"Кріплення","c":"Анкерні болти","s":["ГОСТ 24379.1-2012 (Тип 1.1) — Фундаментні вигнуті (з гаком)","ГОСТ 24379.1-2012 (Тип 2.1) — Фундаментні з анкерною плитою","ГОСТ 24379.1-2012 (Тип 5) — Фундаментні прямі","Hilti HST3 (ETA C1/C2) — Анкери розпірні сейсмостійкі","Hilti HDA — Анкери підрізні для динамічних і сейсмічних навантажень","Hilti HIT-RE 500 + HAS-U — Анкери хімічні сейсмостійкі"]},{"g":"Кріплення","c":"Гвинти","s":["ГОСТ 11738-84 — Гвинти з внутр. 6-гр.","ISO 4762 / DIN 912 — Гвинти з внутр. 6-гр.","ГОСТ 17475-80 — Гвинти з потайною головкою (90°)","ISO 10642 / DIN 7991 — Потайні з внутр. 6-гр.","DIN 913 / ISO 4026 — Установчі з пласким кінцем","DIN 914 / ISO 4027 — Установчі з конічним кінцем","DIN 916 / ISO 4029 — Установчі з кратерним кінцем"]},{"g":"Кріплення","c":"Шпильки","s":["ГОСТ 9066-75 (Тип А) — Фланцеві шпильки","ГОСТ 22032-76 — Шпильки корпусні (1d)","ГОСТ 22034-76 — Шпильки корпусні (1,25d)","ГОСТ 22036-76 — Шпильки корпусні (1,6d)","ГОСТ 22038-76 — Шпильки корпусні (2d)","ГОСТ 9066-75 (Тип Б) — Шпильки з осьовим отвором","ГОСТ 9066-75 (Тип В) — Шпильки з проточкою тіла (>300 °C)","ГОСТ 9066-75 (Типи Г/Д) — Шпильки з проточкою і отвором","ГОСТ 20700-75 — Шпильки енергообладнання (t > 300 °C)","ОСТ 26-2040-96 — Шпильки високого тиску (PN 10–100)"]},{"g":"Кріплення","c":"Гайки","s":["ГОСТ 5915-70 — Гайки 6-гр. (кл. В)","ГОСТ 5927-70 — Гайки 6-гр. (кл. А)","ГОСТ 10605-94 — Гайки 6-гр. (> М48)","ГОСТ ISO 4032-2014 — Гайки 6-гр. (тип 1)","ГОСТ 9064-75 (Тип А) — Фланцеві гайки","ГОСТ 5916-70 — Гайки низькі (кл. В)","ISO 4035 / DIN 439 B — Гайки низькі","ГОСТ 15523-70 — Гайки високі (кл. В)","DIN 6330 — Гайки високі (1,5d)","ГОСТ 20700-75 — Гайки енергетичні (t > 300 °C)","ОСТ 26-2041-96 (Тип 1) — Гайки високого тиску","DIN 6923 / EN 1661 — Гайки шестигранні з фланцем","ГОСТ 11860-85 / DIN 1587 — Гайки ковпачкові","ОСТ 26-2041-96 (Тип 2) — Гайки ковпачкові високого тиску","DIN 985 / ISO 10511 — Гайки самоконтрящі зі вставкою"]},{"g":"Кріплення","c":"Шайби","s":["ГОСТ 11371-78 (кл. А) — Плоскі нормальні","ГОСТ 11371-78 (кл. С) — Плоскі нормальні","ГОСТ 9065-75 — Фланцеві шайби","ГОСТ 6958-78 — Плоскі збільшені (кл. А)","ISO 7093-1 / DIN 9021 — Збільшені (3×d)","ISO 7089 / DIN 125 A — Плоскі нормальні","ГОСТ 6402-70 (Тип Н) — Пружинні (Гровера)","DIN 127 B — Пружинні (Гровера)"]},{"g":"Кріплення","c":"Деталі валів","s":["ГОСТ 23360-78 / DIN 6885 — Шпонки призматичні","ГОСТ 3128-70 / ISO 2338 — Штифти циліндричні","ГОСТ 13942-86 / DIN 471 — Кільця стопорні зовнішні (на вал)","ГОСТ 13943-86 / DIN 472 — Кільця стопорні внутрішні (в отвір)"]},{"g":"Трубопроводи та фланці","c":"Фланці","s":["ГОСТ 12820-80 — Фланці плоскі приварні","ГОСТ 12821-80 — Фланці комірцеві (встик)","EN 1092-1 (Тип 01) — Єврофланці плоскі приварні","EN 1092-1 (Тип 11) — Єврофланці комірцеві (встик)","ГОСТ 28759.2-90 — Фланці апаратів плоскі (Dв 400..2400)","ГОСТ 28759.3-90 — Фланці апаратів приварні встик (Dв 400..2400)","ГОСТ 9399-81 — Фланці приварні під лінзові прокладки (PN 20–100 МПа)","ГОСТ 22790-89 — Фланці високого тиску (PN 20–64 МПа)"]},{"g":"Трубопроводи та фланці","c":"Прокладки","s":["ГОСТ 15180-86 (Вик. А) — Плоскі еластичні (під вик. 1)","ГОСТ 15180-86 (Вик. Б) — Плоскі (виступ-западина, вик. 2/3)","ГОСТ 15180-86 (Вик. В) — Плоскі (шип-паз, вик. 4/5)","ГОСТ Р 52376 (СНП) — Спірально-навиті з кільцями","ОСТ 26.260.461-99 / ГОСТ 12815 (Вик. 7) — Овальні металеві (RTJ)","ГОСТ 10493-81 (Тип Ж, PN 20–100) — Прокладки лінзові (20°)"]},{"g":"Трубопроводи та фланці","c":"Труби","s":["ГОСТ 8732-78 — Труби безшовні гарячодеформ.","ГОСТ 10704-91 — Труби електрозварні","EN 10220 — Труби сталеві (євроряд)","ГОСТ 9941-81 — Труби нержавіючі холоднодеформ. (08Х18Н10Т)","ГОСТ 9940-81 — Труби нержавіючі гарячодеформ. (08Х18Н10Т)"]},{"g":"Трубопроводи та фланці","c":"Відводи","s":["ГОСТ 17375-2001 (Вик. 2) — Відводи 3D","ГОСТ 17375-2001 (Вик. 1 / EN 10253)","ГОСТ 30753-2001 (Вик. 2) — Відводи 2D (R≈1DN)","ГОСТ 30753-2001 (Вик. 1 / EN 10253) — Відводи 2D"]},{"g":"Трубопроводи та фланці","c":"Переходи","s":["ГОСТ 17378-2001 (Вик. 2) — Концентричні","ГОСТ 17378-2001 (Вик. 2) — Ексцентричні","ГОСТ 17378-2001 (Вик. 1 / EN 10253)","ГОСТ 17378-2001 (Вик. 1 / EN 10253) — Ексцентричні"]},{"g":"Трубопроводи та фланці","c":"Трійники","s":["ГОСТ 17376-2001 (Вик. 2) — Трійники приварні","ГОСТ 17376-2001 (Вик. 1 / EN 10253)","ОСТ 24.125.16-89 — Трійники точені/штамповані АЕС (08Х18Н10Т)","ОСТ 34-10-762-97 — Трійники штампозварні ТЕС/АЕС"]},{"g":"Трубопроводи та фланці","c":"Заглушки","s":["ГОСТ 17379-2001 (Вик. 2) — Заглушки еліптичні","ГОСТ 17379-2001 (Вик. 1 / EN 10253)","АТК 24.200.02-90 (Вик. 1) — Заглушки фланцеві","EN 1092-1 (Тип 05) — Єврозаглушки фланцеві глухі","ОСТ 34-10-758-97 — Заглушки плоскі приварні ТЕС/АЕС","ОСТ 34-10-759-97 — Заглушки плоскі приварні з ребрами ТЕС/АЕС"]},{"g":"Трубопроводи та фланці","c":"Штуцери","s":["ОСТ 24.125.11-89 — Штуцери приварні АЕС (08Х18Н10Т)","ОСТ 34-10-761-97 — Штуцери приварні ТЕС/АЕС"]},{"g":"Трубопроводи та фланці","c":"Днища","s":["ГОСТ 6533-78 — Днища еліптичні відбортовані"]},{"g":"Металопрокат","c":"Швелери","s":["ГОСТ 8240-97 (Серія П) — Паралельні полички","ГОСТ 8240-97 (Серія У) — Ухил полиць 8%","EN 10365 (UPN) — Європейські швелери","ГОСТ 8278-83 — Швелери гнуті рівнополичні"]},{"g":"Металопрокат","c":"Двотаври","s":["ГОСТ 8239-89 — Двотаври (ухил 9%)","ГОСТ 26020-83 (Серія Б) — Нормальні","ГОСТ 26020-83 (Серія Ш) — Широкополичні","ГОСТ 26020-83 (Серія К) — Колонні","EN 10365 (IPE) — Європейські двотаври","EN 10365 (HEB) — Європейські широкополичні","EN 10365 (HEA) — Європейські полегшені","ГОСТ 19425-74 — Двотаври для підвісних шляхів (монорельси 18М–45М)"]},{"g":"Металопрокат","c":"Кутики","s":["ГОСТ 8509-93 — Кутики рівнополичні","ГОСТ 8510-86 — Кутики нерівнополичні"]},{"g":"Металопрокат","c":"Профільні труби","s":["ГОСТ 8639-82 — Труби квадратні","ГОСТ 8645-68 — Труби прямокутні"]},{"g":"Металопрокат","c":"Сортовий прокат","s":["ГОСТ 2590-2006 — Круг сталевий гарячекатаний","ГОСТ 2591-2006 — Квадрат сталевий гарячекатаний","ГОСТ 2879-2006 — Шестигранник сталевий гарячекатаний","ГОСТ 103-2006 — Штаба (полоса) сталева гарячекатана"]},{"g":"Обладнання","c":"Опори апаратів","s":["АТК 24.200.03-90 (Тип 1) — Лапи вертикальних апаратів","ОСТ 26-2091-93 — Опори сідлові горизонтальних апаратів","ОСТ 26-2092-93 — Опори стійкові трубчасті вертикальних апаратів","ОСТ 26-291-94 — Опори циліндричні (спідниці) вертикальних апаратів"]},{"g":"Обладнання","c":"Опорні плити","s":["Серія 1.400-15 / АЕС — Плити анкерні та закладні опорні"]},{"g":"Обладнання","c":"Штуцери та люки","s":["ОСТ 26-2001..2013 — Штуцери посудин у зборі (з фланцем і заглушкою)","ОСТ 26-2003-83 — Люки-лази круглі для посудин та апаратів"]},{"g":"Обладнання","c":"Бобишки та хомути","s":["ОСТ 26.260.460-99 — Бобишки приварні під КВПіА","ГОСТ 24137-80 — Хомути трубні (U-подібні скоби)"]},{"g":"Обладнання","c":"Такелажні вушка","s":["ГОСТ 13716-73 (Тип 3) — Вушка стропові приварні"]},{"g":"Обладнання","c":"Підшипники кочення","s":["ГОСТ 8338-75 / ISO 15 (Серія 60xx) — Особливо легкі","ГОСТ 8338-75 / ISO 15 (Серія 62xx) — Легкі","ГОСТ 8338-75 / ISO 15 (Серія 63xx) — Середні"]}];
+
+  /* ===== SLIDE DECK NAVIGATION ===== */
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const navPills = document.getElementById("navPills");
+  const navDots = document.getElementById("navDots");
+  const progressLine = document.getElementById("progressLine");
+  const slideCounter = document.getElementById("slideCounter");
+  const nextSlideHint = document.getElementById("nextSlideHint");
+  const btnPrev = document.getElementById("btnPrev");
+  const btnNext = document.getElementById("btnNext");
+  const btnSidePrev = document.getElementById("btnSidePrev");
+  const btnSideNext = document.getElementById("btnSideNext");
+  const overviewOverlay = document.getElementById("overviewOverlay");
+  const overviewGrid = document.getElementById("overviewGrid");
+  const btnOverview = document.getElementById("btnOverview");
+  const btnTheme = document.getElementById("btnTheme");
+  const btnPrint = document.getElementById("btnPrint");
+
+  let curSlide = 0;
+
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+  function buildChrome() {
+    navPills.innerHTML = "";
+    navDots.innerHTML = "";
+    overviewGrid.innerHTML = "";
+    slides.forEach((s, i) => {
+      const title = s.getAttribute("data-title") || ("Слайд " + (i + 1));
+      const sub = s.getAttribute("data-sub") || "";
+      const p = document.createElement("button");
+      p.className = "pill-btn";
+      p.textContent = pad2(i + 1);
+      p.title = pad2(i + 1) + " · " + title;
+      p.addEventListener("click", () => goTo(i, true));
+      navPills.appendChild(p);
+
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "nav-dot";
+      dot.title = (i + 1) + ". " + title;
+      dot.addEventListener("click", () => goTo(i, true));
+      navDots.appendChild(dot);
+
+      const card = document.createElement("div");
+      card.className = "ov-card";
+      card.innerHTML = '<div class="ov-num">АРК. ' + pad2(i + 1) + '</div>' +
+        '<div class="ov-title">' + title + '</div>' +
+        '<div class="ov-sub">' + sub + '</div>';
+      card.addEventListener("click", () => {
+        goTo(i, true);
+        toggleOverview(false);
+      });
+      overviewGrid.appendChild(card);
+    });
+  }
+
+  function goTo(idx, animate) {
+    const clamped = Math.max(0, Math.min(slides.length - 1, idx));
+    curSlide = clamped;
+    slides.forEach((s, i) => {
+      const isAct = (i === curSlide);
+      s.classList.toggle("active", isAct);
+      s.classList.toggle("anim-in", isAct && Boolean(animate));
+    });
+    Array.from(navPills.children).forEach((b, i) => b.classList.toggle("active", i === curSlide));
+    Array.from(navDots.children).forEach((d, i) => d.classList.toggle("active", i === curSlide));
+    Array.from(overviewGrid.children).forEach((c, i) => c.classList.toggle("current", i === curSlide));
+    slideCounter.textContent = "Слайд " + (curSlide + 1) + " з " + slides.length;
+    progressLine.style.width = ((curSlide + 1) / slides.length * 100) + "%";
+    const atFirst = (curSlide === 0);
+    const atLast = (curSlide === slides.length - 1);
+    btnPrev.disabled = atFirst;
+    btnNext.disabled = atLast;
+    btnSidePrev.disabled = atFirst;
+    btnSideNext.disabled = atLast;
+    if (nextSlideHint) {
+      if (!atLast) {
+        const nextTitle = slides[curSlide + 1].getAttribute("data-title") || "";
+        nextSlideHint.textContent = "Далі: " + nextTitle + " →";
+      } else {
+        nextSlideHint.textContent = "Останній слайд";
+      }
+    }
+    try {
+      const targetHash = "#" + (curSlide + 1);
+      if (window.location.hash !== targetHash) {
+        history.replaceState(null, "", targetHash);
+      }
+    } catch (_) {}
+  }
+
+  function toggleOverview(force) {
+    const open = (typeof force === "boolean") ? force : !overviewOverlay.classList.contains("open");
+    overviewOverlay.classList.toggle("open", open);
+    overviewOverlay.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+
+  btnPrev.addEventListener("click", () => goTo(curSlide - 1, true));
+  btnNext.addEventListener("click", () => goTo(curSlide + 1, true));
+  btnSidePrev.addEventListener("click", () => goTo(curSlide - 1, true));
+  btnSideNext.addEventListener("click", () => goTo(curSlide + 1, true));
+  btnOverview.addEventListener("click", () => toggleOverview());
+  overviewOverlay.addEventListener("click", (e) => {
+    if (e.target === overviewOverlay) toggleOverview(false);
+  });
+
+  btnTheme.addEventListener("click", () => {
+    const html = document.documentElement;
+    const isDark = html.getAttribute("data-theme") === "dark";
+    html.setAttribute("data-theme", isDark ? "light" : "dark");
+    btnTheme.textContent = isDark ? "🌙 Тема" : "☀ Тема";
+  });
+
+  btnPrint.addEventListener("click", () => window.print());
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      if (e.key === "Escape") e.target.blur();
+      return;
+    }
+    if (e.key === "Escape" && overviewOverlay.classList.contains("open")) {
+      toggleOverview(false);
+      return;
+    }
+    if (e.key === "g" || e.key === "G" || e.key === "п" || e.key === "П") {
+      toggleOverview();
+      return;
+    }
+    if (overviewOverlay.classList.contains("open")) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") {
+      e.preventDefault();
+      goTo(curSlide + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      goTo(curSlide - 1);
+    } else if (e.key === "Home") {
+      goTo(0);
+    } else if (e.key === "End") {
+      goTo(slides.length - 1);
+    } else if (/^[1-8]$/.test(e.key)) {
+      goTo(parseInt(e.key, 10) - 1);
+    }
+  });
+
+  buildChrome();
+  const hashNum = parseInt((window.location.hash || "").replace(/^#/, ""), 10);
+  goTo((hashNum >= 1 && hashNum <= slides.length) ? (hashNum - 1) : 0);
+  window.addEventListener("hashchange", () => {
+    const n = parseInt((window.location.hash || "").replace(/^#/, ""), 10);
+    if (n >= 1 && n <= slides.length && (n - 1) !== curSlide) goTo(n - 1);
+  });
+
+  /* ===== SLIDE 2: INTERACTIVE UI MOCKUP ===== */
+  const MOCK_PRESETS = {
+    bolt: {
+      std: "ГОСТ 7798-70 — Болти шестигранні (кл. В)",
+      lblSize: "Типорозмір:",
+      lblLen: "Довжина L:",
+      lblExtra: "Параметри:",
+      sizes: [
+        { label: "M12", d: 12, s: 18, k: 7.5, p: 1.75 },
+        { label: "M16", d: 16, s: 24, k: 10, p: 2.0 },
+        { label: "M20", d: 20, s: 30, k: 12.5, p: 2.5 },
+        { label: "M24", d: 24, s: 36, k: 15, p: 3.0 },
+      ],
+      defaultSizeIdx: 1,
+      len: 60, lenMin: 25, lenMax: 200, lenStep: 10,
+      builtName: (sz, len, lod) => "Болт_ГОСТ_7798_" + sz.label + "x" + len + "_" + lod
+    },
+    flange: {
+      std: "ГОСТ 12821-80 — Фланцеве з'єднання (комірц.)",
+      lblSize: "DN / PN:",
+      lblLen: "Патрубок L:",
+      lblExtra: "Комплект:",
+      sizes: [
+        { label: "DN 50 · PN 1,6 (Ø57)", D: 160, D1: 125, b: 16, n: 4, m: "M16", gT: 2 },
+        { label: "DN 100 · PN 1,6 (Ø108)", D: 215, D1: 180, b: 20, n: 8, m: "M16", gT: 2 },
+        { label: "DN 150 · PN 2,5 (Ø159)", D: 300, D1: 250, b: 26, n: 8, m: "M24", gT: 3 },
+      ],
+      defaultSizeIdx: 1,
+      len: 100, lenMin: 40, lenMax: 300, lenStep: 20,
+      builtName: (sz, len, lod) => "Фланцеве_зєднання_" + sz.label.split(" ")[1] + "_" + lod
+    },
+    channel: {
+      std: "ГОСТ 8240-97 (Серія П) — Швелери",
+      lblSize: "Профіль:",
+      lblLen: "Довжина L:",
+      lblExtra: "Стінка / полка:",
+      sizes: [
+        { label: "10П (100×46)", h: 100, b: 46, s: 4.5, t: 7.6 },
+        { label: "16П (160×64)", h: 160, b: 64, s: 5.0, t: 8.4 },
+        { label: "20П (200×76)", h: 200, b: 76, s: 5.2, t: 9.0 },
+      ],
+      defaultSizeIdx: 1,
+      len: 1000, lenMin: 200, lenMax: 6000, lenStep: 100,
+      builtName: (sz, len, lod) => "Швелер_ГОСТ_8240_" + sz.label.split(" ")[0] + "_L" + len + "_" + lod
+    }
+  };
+
+  let mockState = {
+    preset: "bolt",
+    sizeIdx: 1,
+    len: 60,
+    lod: "FEA",
+    dark: false,
+    hl: "none"
+  };
+
+  const mockWin = document.getElementById("mockWin");
+  const mockThemeBtn = document.getElementById("mockThemeBtn");
+  const mockPinBtn = document.getElementById("mockPinBtn");
+  const mockTableBtn = document.getElementById("mockTableBtn");
+  const mockPresetTabs = document.getElementById("mockPresetTabs");
+  const mockStdName = document.getElementById("mockStdName");
+  const mockLblSize = document.getElementById("mockLblSize");
+  const mockSizeSel = document.getElementById("mockSizeSel");
+  const mockLblLen = document.getElementById("mockLblLen");
+  const mockLenVal = document.getElementById("mockLenVal");
+  const mockLblExtra = document.getElementById("mockLblExtra");
+  const mockExtraVal = document.getElementById("mockExtraVal");
+  const mockLodFea = document.getElementById("mockLodFea");
+  const mockLodFull = document.getElementById("mockLodFull");
+  const mockLodTag = document.getElementById("mockLodTag");
+  const mockSvgHost = document.getElementById("mockSvgHost");
+  const mockReadout = document.getElementById("mockReadout");
+  const mockStatus = document.getElementById("mockStatus");
+  const mockBuildBtn = document.getElementById("mockBuildBtn");
+
+  function renderMockSvg() {
+    const p = MOCK_PRESETS[mockState.preset];
+    const sz = p.sizes[mockState.sizeIdx];
+    const isFull = mockState.lod === "FULL";
+    const cLine = mockState.dark ? "#D4E1EF" : "#23354A";
+    const cFill = mockState.dark ? "#273A4E" : "#DFEAF6";
+    const cFill2 = mockState.dark ? "#1E2E3F" : "#EEF4FA";
+    const cAxis = mockState.dark ? "#F87171" : "#D25252";
+    const cDim = mockState.dark ? "#38BDF8" : "#0066B8";
+    const cHi = "#EA580C";
+
+    const colSize = (mockState.hl === "size") ? cHi : cDim;
+    const colLen = (mockState.hl === "length") ? cHi : cDim;
+    const wSize = (mockState.hl === "size") ? 2.1 : 1.1;
+    const wLen = (mockState.hl === "length") ? 2.1 : 1.1;
+
+    let svg = "";
+    if (mockState.preset === "bolt") {
+      const headPath = isFull
+        ? "M 54 44 L 84 44 L 84 48 L 88 48 L 88 122 L 84 122 L 84 126 L 54 126 L 48 118 L 48 52 Z"
+        : "M 48 44 L 88 44 L 88 126 L 48 126 Z";
+      const shankPath = isFull
+        ? "M 88 62 Q 88 68 95 68 L 222 68 L 230 75 L 230 95 L 222 102 L 95 102 Q 88 102 88 108 Z"
+        : "M 88 68 L 230 68 L 230 102 L 88 102 Z";
+
+      svg = '<svg viewBox="0 0 280 165" width="100%" height="165">' +
+        '<line x1="20" y1="85" x2="262" y2="85" stroke="' + cAxis + '" stroke-width="0.9" stroke-dasharray="9 3 2 3"/>' +
+        '<path d="' + headPath + '" fill="' + cFill + '" stroke="' + cLine + '" stroke-width="1.6"/>' +
+        '<line x1="48" y1="64" x2="86" y2="64" stroke="' + cLine + '" stroke-width="0.9"/>' +
+        '<line x1="48" y1="106" x2="86" y2="106" stroke="' + cLine + '" stroke-width="0.9"/>' +
+        '<path d="' + shankPath + '" fill="' + cFill2 + '" stroke="' + cLine + '" stroke-width="1.6"/>' +
+        // Length dim
+        '<line x1="88" y1="22" x2="88" y2="42" stroke="' + colLen + '" stroke-width="0.8"/>' +
+        '<line x1="230" y1="22" x2="230" y2="66" stroke="' + colLen + '" stroke-width="0.8"/>' +
+        '<line x1="88" y1="27" x2="230" y2="27" stroke="' + colLen + '" stroke-width="' + wLen + '"/>' +
+        '<text x="159" y="21" text-anchor="middle" fill="' + colLen + '" font-family="Consolas,monospace" font-size="11" font-weight="700">L = ' + mockState.len + '</text>' +
+        // Size d dim
+        '<line x1="234" y1="68" x2="262" y2="68" stroke="' + colSize + '" stroke-width="0.8"/>' +
+        '<line x1="234" y1="102" x2="262" y2="102" stroke="' + colSize + '" stroke-width="0.8"/>' +
+        '<line x1="254" y1="68" x2="254" y2="102" stroke="' + colSize + '" stroke-width="' + wSize + '"/>' +
+        '<text x="256" y="61" text-anchor="middle" fill="' + colSize + '" font-family="Consolas,monospace" font-size="10.5" font-weight="700">' + sz.label + '</text>' +
+        // S dim
+        '<line x1="22" y1="44" x2="46" y2="44" stroke="' + colSize + '" stroke-width="0.8"/>' +
+        '<line x1="22" y1="126" x2="46" y2="126" stroke="' + colSize + '" stroke-width="0.8"/>' +
+        '<line x1="28" y1="44" x2="28" y2="126" stroke="' + colSize + '" stroke-width="' + wSize + '"/>' +
+        '<text x="28" y="143" text-anchor="middle" fill="' + colSize + '" font-family="Consolas,monospace" font-size="10">S=' + sz.s + '</text>' +
+        '</svg>';
+    } else if (mockState.preset === "flange") {
+      const ch = isFull ? 4 : 0;
+      svg = '<svg viewBox="0 0 280 165" width="100%" height="165">' +
+        '<line x1="16" y1="84" x2="264" y2="84" stroke="' + cAxis + '" stroke-width="0.9" stroke-dasharray="9 3 2 3"/>' +
+        // Left flange + stub
+        '<path d="M 38 62 L 88 62 L 100 50 L 100 28 L 128 28 L 128 60 L 132 60 L 132 66 L 38 66 Z" fill="' + cFill + '" stroke="' + cLine + '" stroke-width="1.4"/>' +
+        '<path d="M 38 106 L 88 106 L 100 118 L 100 140 L 128 140 L 128 108 L 132 108 L 132 102 L 38 102 Z" fill="' + cFill + '" stroke="' + cLine + '" stroke-width="1.4"/>' +
+        // Right flange + stub
+        '<path d="M 242 62 L 192 62 L 180 50 L 180 28 L 152 28 L 152 60 L 148 60 L 148 66 L 242 66 Z" fill="' + cFill2 + '" stroke="' + cLine + '" stroke-width="1.4"/>' +
+        '<path d="M 242 106 L 192 106 L 180 118 L 180 140 L 152 140 L 152 108 L 148 108 L 148 102 L 242 102 Z" fill="' + cFill2 + '" stroke="' + cLine + '" stroke-width="1.4"/>' +
+        // Gasket
+        '<rect x="133" y="54" width="14" height="12" fill="#64748B" stroke="' + cLine + '" stroke-width="1"/>' +
+        '<rect x="133" y="102" width="14" height="12" fill="#64748B" stroke="' + cLine + '" stroke-width="1"/>' +
+        // Studs
+        '<rect x="86" y="36" width="108" height="9" rx="' + (ch ? 1 : 0) + '" fill="#FFF" stroke="' + cLine + '" stroke-width="1.1"/>' +
+        '<rect x="100" y="36" width="80" height="9" fill="#EA580C" opacity="0.24"/>' +
+        '<line x1="100" y1="33" x2="100" y2="48" stroke="#EA580C" stroke-width="1.6" stroke-dasharray="2 2"/>' +
+        '<line x1="180" y1="33" x2="180" y2="48" stroke="#EA580C" stroke-width="1.6" stroke-dasharray="2 2"/>' +
+        '<rect x="86" y="123" width="108" height="9" rx="' + (ch ? 1 : 0) + '" fill="#FFF" stroke="' + cLine + '" stroke-width="1.1"/>' +
+        '<rect x="100" y="123" width="80" height="9" fill="#EA580C" opacity="0.24"/>' +
+        '<line x1="100" y1="120" x2="100" y2="135" stroke="#EA580C" stroke-width="1.6" stroke-dasharray="2 2"/>' +
+        '<line x1="180" y1="120" x2="180" y2="135" stroke="#EA580C" stroke-width="1.6" stroke-dasharray="2 2"/>' +
+        // D dim
+        '<line x1="18" y1="28" x2="18" y2="140" stroke="' + colSize + '" stroke-width="' + wSize + '"/>' +
+        '<text x="20" y="22" fill="' + colSize + '" font-family="Consolas,monospace" font-size="10.5" font-weight="700">ØD=' + sz.D + '</text>' +
+        // Stub length dim
+        '<line x1="38" y1="152" x2="100" y2="152" stroke="' + colLen + '" stroke-width="' + wLen + '"/>' +
+        '<text x="69" y="162" text-anchor="middle" fill="' + colLen + '" font-family="Consolas,monospace" font-size="10" font-weight="700">L=' + mockState.len + '</text>' +
+        '</svg>';
+    } else {
+      const r = isFull ? 6 : 0;
+      svg = '<svg viewBox="0 0 280 165" width="100%" height="165">' +
+        // Channel cross section
+        '<path d="M 54 32 L 122 32 L 122 46 L ' + (70 + r) + ' 46 Q 70 46 70 ' + (46 + r) + ' L 70 ' + (118 - r) + ' Q 70 118 ' + (70 + r) + ' 118 L 122 118 L 122 132 L 54 132 Z" fill="' + cFill + '" stroke="' + cLine + '" stroke-width="1.6"/>' +
+        // Side extrusion preview
+        '<rect x="164" y="42" width="88" height="80" fill="' + cFill2 + '" stroke="' + cLine + '" stroke-width="1.5"/>' +
+        '<line x1="164" y1="54" x2="252" y2="54" stroke="' + cLine + '" stroke-width="1" stroke-dasharray="4 3"/>' +
+        '<line x1="164" y1="110" x2="252" y2="110" stroke="' + cLine + '" stroke-width="1" stroke-dasharray="4 3"/>' +
+        // h dim
+        '<line x1="32" y1="32" x2="32" y2="132" stroke="' + colSize + '" stroke-width="' + wSize + '"/>' +
+        '<text x="32" y="24" text-anchor="middle" fill="' + colSize + '" font-family="Consolas,monospace" font-size="10.5" font-weight="700">h=' + sz.h + '</text>' +
+        // b dim
+        '<line x1="54" y1="146" x2="122" y2="146" stroke="' + colSize + '" stroke-width="' + wSize + '"/>' +
+        '<text x="88" y="159" text-anchor="middle" fill="' + colSize + '" font-family="Consolas,monospace" font-size="10">b=' + sz.b + '</text>' +
+        // L dim
+        '<line x1="164" y1="26" x2="252" y2="26" stroke="' + colLen + '" stroke-width="' + wLen + '"/>' +
+        '<text x="208" y="20" text-anchor="middle" fill="' + colLen + '" font-family="Consolas,monospace" font-size="10.5" font-weight="700">L=' + mockState.len + '</text>' +
+        '</svg>';
+    }
+    mockSvgHost.innerHTML = svg;
+  }
+
+  function renderMockUI() {
+    const p = MOCK_PRESETS[mockState.preset];
+    const sz = p.sizes[mockState.sizeIdx];
+    mockStdName.textContent = p.std;
+    mockLblSize.textContent = p.lblSize;
+    mockLblLen.textContent = p.lblLen;
+    mockLblExtra.textContent = p.lblExtra;
+    mockLenVal.textContent = mockState.len + " мм";
+
+    if (mockState.preset === "bolt") {
+      mockExtraVal.textContent = "Крок P = " + sz.p + " мм · S = " + sz.s + " мм · k = " + sz.k + " мм";
+      mockReadout.textContent = "d = " + sz.d + " мм | S = " + sz.s + " мм | k = " + sz.k + " мм\nL = " + mockState.len + " мм | LOD: " + mockState.lod;
+    } else if (mockState.preset === "flange") {
+      mockExtraVal.textContent = "Шпильки " + sz.n + "×" + sz.m + " + прокладка t=" + sz.gT + " мм";
+      mockReadout.textContent = "D = " + sz.D + " мм | D1 = " + sz.D1 + " мм | b = " + sz.b + " мм\nКріплення: " + sz.n + "×" + sz.m + " (Bolt Pretension)";
+    } else {
+      mockExtraVal.textContent = "s = " + sz.s + " мм · t = " + sz.t + " мм";
+      mockReadout.textContent = "h = " + sz.h + " мм | b = " + sz.b + " мм | s = " + sz.s + " мм\nДовжина L = " + mockState.len + " мм | LOD: " + mockState.lod;
+    }
+
+    mockLodFea.classList.toggle("active", mockState.lod === "FEA");
+    mockLodFull.classList.toggle("active", mockState.lod === "FULL");
+    mockLodTag.textContent = mockState.lod;
+    mockWin.classList.toggle("mock-dark", mockState.dark);
+    mockThemeBtn.textContent = mockState.dark ? "☀ Світла" : "🌙 Темна";
+    renderMockSvg();
+  }
+
+  function loadMockPreset(key) {
+    mockState.preset = key;
+    const p = MOCK_PRESETS[key];
+    mockState.sizeIdx = p.defaultSizeIdx;
+    mockState.len = p.len;
+    mockSizeSel.innerHTML = "";
+    p.sizes.forEach((s, idx) => {
+      const o = document.createElement("option");
+      o.value = String(idx);
+      o.textContent = s.label;
+      mockSizeSel.appendChild(o);
+    });
+    mockSizeSel.value = String(mockState.sizeIdx);
+    Array.from(mockPresetTabs.children).forEach(b => {
+      b.classList.toggle("active", b.getAttribute("data-preset") === key);
+    });
+    mockStatus.className = "sc-status";
+    mockStatus.textContent = "Готово до побудови · Локальний кеш активний";
+    renderMockUI();
+  }
+
+  mockPresetTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-preset]");
+    if (btn) loadMockPreset(btn.getAttribute("data-preset"));
+  });
+
+  mockSizeSel.addEventListener("change", () => {
+    mockState.sizeIdx = parseInt(mockSizeSel.value, 10) || 0;
+    renderMockUI();
+  });
+
+  document.getElementById("mockLenDec").addEventListener("click", () => {
+    const p = MOCK_PRESETS[mockState.preset];
+    mockState.len = Math.max(p.lenMin, mockState.len - p.lenStep);
+    mockState.hl = "length";
+    renderMockUI();
+  });
+  document.getElementById("mockLenInc").addEventListener("click", () => {
+    const p = MOCK_PRESETS[mockState.preset];
+    mockState.len = Math.min(p.lenMax, mockState.len + p.lenStep);
+    mockState.hl = "length";
+    renderMockUI();
+  });
+
+  mockLodFea.addEventListener("click", () => { mockState.lod = "FEA"; renderMockUI(); });
+  mockLodFull.addEventListener("click", () => { mockState.lod = "FULL"; renderMockUI(); });
+  mockThemeBtn.addEventListener("click", () => { mockState.dark = !mockState.dark; renderMockUI(); });
+  mockPinBtn.addEventListener("click", () => {
+    mockPinBtn.classList.toggle("on");
+    mockStatus.className = "sc-status";
+    mockStatus.textContent = mockPinBtn.classList.contains("on")
+      ? "Немодальний режим: вікно поверх SpaceClaim без блокування"
+      : "Модальний режим (класичний діалог)";
+  });
+  mockTableBtn.addEventListener("click", () => {
+    mockStatus.className = "sc-status";
+    mockStatus.textContent = "⊞ У скрипті відкриває таблицю всіх типорозмірів із фільтром (Ctrl+T)";
+  });
+
+  mockBuildBtn.addEventListener("click", () => {
+    const p = MOCK_PRESETS[mockState.preset];
+    const sz = p.sizes[mockState.sizeIdx];
+    mockStatus.className = "sc-status ok";
+    mockStatus.textContent = "Готово! Побудовано: " + p.builtName(sz, mockState.len, mockState.lod) + " (14 мс)";
+  });
+
+  Array.from(mockWin.querySelectorAll(".sc-row[data-hl]")).forEach(row => {
+    row.addEventListener("mouseenter", () => {
+      mockState.hl = row.getAttribute("data-hl") || "none";
+      renderMockSvg();
+    });
+    row.addEventListener("mouseleave", () => {
+      mockState.hl = "none";
+      renderMockSvg();
+    });
+  });
+
+  loadMockPreset("bolt");
+
+  /* ===== SLIDE 3: LIVE CATALOG EXPLORER ===== */
+  const catGroupTabs = document.getElementById("catGroupTabs");
+  const catGrid = document.getElementById("catGrid");
+  const catSearch = document.getElementById("catSearch");
+  const catCountBadge = document.getElementById("catCountBadge");
+
+  const groupsOrder = ["Усі", "Кріплення", "Трубопроводи та фланці", "Металопрокат", "Обладнання"];
+  let activeGroup = "Усі";
+
+  function countForGroup(g) {
+    let n = 0;
+    CATALOG.forEach(c => {
+      if (g === "Усі" || c.g === g) n += c.s.length;
+    });
+    return n;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function highlightMatch(text, query) {
+    const safe = escapeHtml(text);
+    if (!query) return safe;
+    const escapedQ = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return safe.replace(new RegExp("(" + escapedQ + ")", "gi"), "<mark>$1</mark>");
+  }
+
+  function renderCatalogTabs() {
+    catGroupTabs.innerHTML = "";
+    groupsOrder.forEach(g => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cat-tab" + (activeGroup === g ? " active" : "");
+      btn.textContent = g + " (" + countForGroup(g) + ")";
+      btn.addEventListener("click", () => {
+        activeGroup = g;
+        renderCatalogTabs();
+        renderCatalogGrid();
+      });
+      catGroupTabs.appendChild(btn);
+    });
+  }
+
+  function renderCatalogGrid() {
+    const q = catSearch.value.trim();
+    const ql = q.toLowerCase();
+    catGrid.innerHTML = "";
+    let shown = 0;
+
+    CATALOG.forEach(c => {
+      if (activeGroup !== "Усі" && c.g !== activeGroup) return;
+      const catMatch = ql && (c.c.toLowerCase().includes(ql) || c.g.toLowerCase().includes(ql));
+      const matchedStds = ql
+        ? (catMatch ? c.s : c.s.filter(s => s.toLowerCase().includes(ql)))
+        : c.s;
+
+      if (matchedStds.length === 0) return;
+      shown += matchedStds.length;
+
+      const card = document.createElement("div");
+      card.className = "cat-card";
+      const itemsHtml = matchedStds.map(s => "<li>" + highlightMatch(s, q) + "</li>").join("");
+      card.innerHTML =
+        '<div class="cat-card-head">' +
+          '<span class="cat-card-name">' + escapeHtml(c.c) + ' <span style="color:var(--ink-3); font-weight:400;">(' + matchedStds.length + ')</span></span>' +
+          '<span class="cat-card-grp">' + escapeHtml(c.g) + '</span>' +
+        '</div>' +
+        '<ul class="cat-list">' + itemsHtml + '</ul>';
+      catGrid.appendChild(card);
+    });
+
+    catCountBadge.textContent = "Показано: " + shown + " зі 131 стандарту";
+    if (shown === 0) {
+      catGrid.innerHTML = '<div style="grid-column:1/-1; padding:24px; text-align:center; color:var(--ink-3);">Нічого не знайдено за запитом «' + escapeHtml(q) + '». Спробуйте інший код або очистіть фільтр.</div>';
+    }
+  }
+
+  catSearch.addEventListener("input", renderCatalogGrid);
+  Array.from(document.querySelectorAll(".quick-chip[data-q]")).forEach(ch => {
+    ch.addEventListener("click", () => {
+      const q = ch.getAttribute("data-q");
+      catSearch.value = (catSearch.value === q) ? "" : q;
+      activeGroup = "Усі";
+      renderCatalogTabs();
+      renderCatalogGrid();
+    });
+  });
+
+  renderCatalogTabs();
+  renderCatalogGrid();
+
+  /* ===== SLIDE 6: ASSEMBLIES SWITCHER ===== */
+  const asmTabFlange = document.getElementById("asmTabFlange");
+  const asmTabKit = document.getElementById("asmTabKit");
+  const asmSvgHost = document.getElementById("asmSvgHost");
+  const asmCaption = document.getElementById("asmCaption");
+  const asmDescCard = document.getElementById("asmDescCard");
+  const asmTreeBox = document.getElementById("asmTreeBox");
+
+  function renderAssemblyMode(mode) {
+    asmTabFlange.classList.toggle("active", mode === "flange");
+    asmTabKit.classList.toggle("active", mode === "kit");
+
+    if (mode === "flange") {
+      asmSvgHost.innerHTML =
+        '<svg viewBox="0 0 430 270" width="100%" style="max-height:360px;">' +
+        '<line x1="18" y1="135" x2="412" y2="135" stroke="var(--axis)" stroke-width="1.1" stroke-dasharray="12 4 3 4"/>' +
+        // Left flange + pipe stub
+        '<path d="M 42 94 L 112 94 L 136 74 L 136 36 L 176 36 L 176 92 L 182 92 L 182 100 L 42 100 Z" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.5"/>' +
+        '<path d="M 42 176 L 112 176 L 136 196 L 136 234 L 176 234 L 176 178 L 182 178 L 182 170 L 42 170 Z" fill="var(--svg-fill)" stroke="var(--svg-line)" stroke-width="1.5"/>' +
+        // Right counterflange + stub
+        '<path d="M 388 94 L 318 94 L 294 74 L 294 36 L 254 36 L 254 92 L 248 92 L 248 100 L 388 100 Z" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.5"/>' +
+        '<path d="M 388 176 L 318 176 L 294 196 L 294 234 L 254 234 L 254 178 L 248 178 L 248 170 L 388 170 Z" fill="var(--svg-fill-2)" stroke="var(--svg-line)" stroke-width="1.5"/>' +
+        // Gasket
+        '<rect x="184" y="84" width="62" height="16" fill="#64748B" stroke="var(--svg-line)" stroke-width="1.2"/>' +
+        '<rect x="184" y="170" width="62" height="16" fill="#64748B" stroke="var(--svg-line)" stroke-width="1.2"/>' +
+        // Top stud
+        '<rect x="98" y="50" width="234" height="14" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        // Pretension zone strictly between Nut 1 (x=130) and Nut 2 (x=300) bearing faces
+        '<rect x="130" y="50" width="170" height="14" fill="var(--orange)" opacity="0.26"/>' +
+        '<rect x="130" y="45" width="6" height="24" fill="#CBD5E1" stroke="var(--svg-line)" stroke-width="1"/>' +
+        '<rect x="294" y="45" width="6" height="24" fill="#CBD5E1" stroke="var(--svg-line)" stroke-width="1"/>' +
+        '<rect x="112" y="43" width="18" height="28" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        '<rect x="300" y="43" width="18" height="28" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        // Two split planes at nut bearing faces (x=130 and x=300)
+        '<line x1="130" y1="26" x2="130" y2="75" stroke="var(--orange)" stroke-width="2" stroke-dasharray="4 2"/>' +
+        '<line x1="300" y1="26" x2="300" y2="75" stroke="var(--orange)" stroke-width="2" stroke-dasharray="4 2"/>' +
+        // Dimension bracket spanning nut-to-nut
+        '<line x1="130" y1="29" x2="300" y2="29" stroke="var(--orange)" stroke-width="1.5"/>' +
+        '<polygon points="130,29 138,26 138,32" fill="var(--orange)"/>' +
+        '<polygon points="300,29 292,26 292,32" fill="var(--orange)"/>' +
+        // Bottom stud
+        '<rect x="98" y="206" width="234" height="14" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        '<rect x="130" y="206" width="170" height="14" fill="var(--orange)" opacity="0.26"/>' +
+        '<rect x="130" y="201" width="6" height="24" fill="#CBD5E1" stroke="var(--svg-line)" stroke-width="1"/>' +
+        '<rect x="294" y="201" width="6" height="24" fill="#CBD5E1" stroke="var(--svg-line)" stroke-width="1"/>' +
+        '<rect x="112" y="199" width="18" height="28" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        '<rect x="300" y="199" width="18" height="28" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        '<line x1="130" y1="195" x2="130" y2="232" stroke="var(--orange)" stroke-width="2" stroke-dasharray="4 2"/>' +
+        '<line x1="300" y1="195" x2="300" y2="232" stroke="var(--orange)" stroke-width="2" stroke-dasharray="4 2"/>' +
+        // Labels
+        '<text x="215" y="18" text-anchor="middle" fill="var(--orange)" font-family="Consolas,monospace" font-size="10.8" font-weight="700">Зона Bolt Pretension (від гайки до гайки / головки)</text>' +
+        '<text x="72" y="84" text-anchor="middle" fill="var(--accent)" font-family="Consolas,monospace" font-size="10">Патрубок (опція)</text>' +
+        '<text x="215" y="128" text-anchor="middle" fill="var(--svg-line)" font-family="Consolas,monospace" font-size="10.5">Прокладка (авто d_вн, d_зовн, t)</text>' +
+        '<text x="215" y="256" text-anchor="middle" fill="var(--svg-thin)" font-family="Consolas,monospace" font-size="10">Автопідбір контрфланця (вик. 1↔1, 2↔3, 4↔5, 7↔7, лінза)</text>' +
+        '</svg>';
+
+      asmCaption.innerHTML = '<span>Повне з\'єднання: 2 фланці + прокладка + масив кріплення</span><span>Валідація довжини і прокладки</span>';
+      asmDescCard.innerHTML =
+        '<div class="card-title"><span>Що підбирається автоматично</span></div>' +
+        '<ul class="clean-list" style="font-size:12.4px;">' +
+          '<li><strong>Парний контрфланець:</strong> виступ↔впадина, шип↔паз, RTJ вик. 7, лінза 20°.</li>' +
+          '<li><strong>Прокладка:</strong> стандартні діаметри й товщина + кнопка «Скинути (Авто)» і перевірка перекриття.</li>' +
+          '<li><strong>Кріплення:</strong> шпильки + 2 гайки (ГОСТ 9066/9064), болти + гайка (ГОСТ 7798/5915) або без кріплення; авторозрахунок довжини по товщині пакета.</li>' +
+          '<li><strong>Приварні патрубки:</strong> опційне додавання труби потрібної довжини й стінки.</li>' +
+        '</ul>';
+
+      asmTreeBox.innerHTML =
+        '<div class="tree-root">▾ Фланцеве_зєднання_DN100_PN16</div>' +
+        '<div class="tree-sub">├─ Фланець_1 (ГОСТ 12821-80, вик. 2)</div>' +
+        '<div class="tree-sub">├─ Фланець_2 (Контрфланець, вик. 3)</div>' +
+        '<div class="tree-sub">├─ <span class="swatch" style="background:#5F6C7C"></span>Прокладка (d=108/162, t=2)</div>' +
+        '<div class="tree-sub">└─ <b>Кріплення</b> (підкомпонент)</div>' +
+        '<div class="tree-sub2">└─ <span class="swatch" style="background:#FFFFFF"></span>8× Шпилька + 16× Гайка + 16× Шайба</div>';
+    } else {
+      asmSvgHost.innerHTML =
+        '<svg viewBox="0 0 430 270" width="100%" style="max-height:360px;">' +
+        // Left: Bolt circle top view
+        '<circle cx="122" cy="135" r="78" fill="none" stroke="var(--axis)" stroke-width="1.1" stroke-dasharray="8 4 2 4"/>' +
+        '<line x1="30" y1="135" x2="214" y2="135" stroke="var(--axis)" stroke-width="0.9" stroke-dasharray="8 4 2 4"/>' +
+        '<line x1="122" y1="42" x2="122" y2="228" stroke="var(--axis)" stroke-width="0.9" stroke-dasharray="8 4 2 4"/>' +
+        // 8 bolt circles around D1
+        '<g fill="#FFFFFF" stroke="var(--svg-line)" stroke-width="1.4">' +
+          '<circle cx="200" cy="135" r="10"/><circle cx="177" cy="80" r="10"/>' +
+          '<circle cx="122" cy="57" r="10"/><circle cx="67" cy="80" r="10"/>' +
+          '<circle cx="44" cy="135" r="10"/><circle cx="67" cy="190" r="10"/>' +
+          '<circle cx="122" cy="213" r="10"/><circle cx="177" cy="190" r="10"/>' +
+        '</g>' +
+        '<text x="122" y="139" text-anchor="middle" fill="var(--accent)" font-family="Consolas,monospace" font-size="11.5" font-weight="700">ØD₁ · n шт</text>' +
+        '<text x="122" y="250" text-anchor="middle" fill="var(--svg-thin)" font-family="Consolas,monospace" font-size="10">Вид зверху (круговий масив)</text>' +
+
+        // Divider
+        '<line x1="234" y1="24" x2="234" y2="246" stroke="var(--border)" stroke-width="1"/>' +
+
+        // Right: Stack height H
+        '<rect x="268" y="88" width="128" height="94" fill="var(--svg-fill)" opacity="0.45" stroke="var(--svg-thin)" stroke-width="1" stroke-dasharray="5 3"/>' +
+        '<text x="378" y="139" text-anchor="end" fill="var(--svg-thin)" font-family="Consolas,monospace" font-size="9.5">існуюча</text>' +
+        '<text x="378" y="151" text-anchor="end" fill="var(--svg-thin)" font-family="Consolas,monospace" font-size="9.5">кришка</text>' +
+        // Stud vertical
+        '<rect x="304" y="42" width="18" height="186" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.4"/>' +
+        '<rect x="304" y="82" width="18" height="106" fill="var(--orange)" opacity="0.26"/>' +
+        '<rect x="296" y="82" width="34" height="6" fill="#CBD5E1" stroke="var(--svg-line)" stroke-width="1"/>' +
+        '<rect x="296" y="182" width="34" height="6" fill="#CBD5E1" stroke="var(--svg-line)" stroke-width="1"/>' +
+        '<rect x="294" y="64" width="38" height="18" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        '<rect x="294" y="188" width="38" height="18" fill="#FFF" stroke="var(--svg-line)" stroke-width="1.3"/>' +
+        '<line x1="286" y1="82" x2="340" y2="82" stroke="var(--orange)" stroke-width="2" stroke-dasharray="4 2"/>' +
+        '<line x1="286" y1="188" x2="340" y2="188" stroke="var(--orange)" stroke-width="2" stroke-dasharray="4 2"/>' +
+        // H dimension
+        '<line x1="252" y1="88" x2="252" y2="182" stroke="var(--accent)" stroke-width="1.4"/>' +
+        '<text x="249" y="139" text-anchor="end" fill="var(--accent)" font-family="Consolas,monospace" font-size="11" font-weight="700">H</text>' +
+        '<text x="330" y="250" text-anchor="middle" fill="var(--svg-thin)" font-family="Consolas,monospace" font-size="10">Склад: Гайка 1/2, Шайба 1/2</text>' +
+        '</svg>';
+
+      asmCaption.innerHTML = '<span>Категорія «З\'єднання кріпленням» у розділі «Кріплення»</span><span>Для готових корпусів і кришок</span>';
+      asmDescCard.innerHTML =
+        '<div class="card-title"><span>Коли модель фланця чи кришки вже є</span></div>' +
+        '<ul class="clean-list" style="font-size:12.4px;">' +
+          '<li>Задаєте діаметр кола центрів <b>D₁</b>, кількість <b>n</b> та товщину пакета затиску <b>H</b>.</li>' +
+          '<li>Обираєте тип стержня (шпилька ГОСТ 9066 / 22032, болт ГОСТ 7798, гвинт ГОСТ 11738) та набір (<b>Гайка 1 / 2</b>, <b>Шайба 1 / 2</b>).</li>' +
+          '<li>Скрипт перевіряє мінімальний крок по колу (щоб головки не перекривалися) і підбирає довжину стержня.</li>' +
+        '</ul>';
+
+      asmTreeBox.innerHTML =
+        '<div class="tree-root">▾ Зєднання_кріпленням_8xM20_D1_240</div>' +
+        '<div class="tree-sub">├─ <span class="swatch" style="background:#FFFFFF"></span>8× Шпилька ГОСТ 9066 (з розрізом Pretension)</div>' +
+        '<div class="tree-sub">├─ <span class="swatch" style="background:#FFFFFF"></span>16× Гайка ГОСТ 9064</div>' +
+        '<div class="tree-sub">└─ <span class="swatch" style="background:#FFFFFF"></span>16× Шайба ГОСТ 9065</div>';
+    }
+  }
+
+  asmTabFlange.addEventListener("click", () => renderAssemblyMode("flange"));
+  asmTabKit.addEventListener("click", () => renderAssemblyMode("kit"));
+  renderAssemblyMode("flange");
+
+  /* ===== SLIDE 8: COPY PATH ===== */
+  const btnCopyPath = document.getElementById("btnCopyPath");
+  const scriptPath = document.getElementById("scriptPath");
+  btnCopyPath.addEventListener("click", () => {
+    const txt = scriptPath.textContent.trim();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => {
+        btnCopyPath.textContent = "Скопійовано ✓";
+        setTimeout(() => { btnCopyPath.textContent = "Копіювати шлях"; }, 1800);
+      }).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    function fallbackCopy() {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+      btnCopyPath.textContent = "Скопійовано ✓";
+      setTimeout(() => { btnCopyPath.textContent = "Копіювати шлях"; }, 1800);
+    }
+  });
+})();
+</script>
+</body>
+</html>
