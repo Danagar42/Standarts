@@ -15,13 +15,14 @@ import System.Drawing as Drawing
 from sp_lib.core import to_unicode
 from sp_lib.preview import UITheme
 from sp_lib.search import CatalogSearchIndex
+from sp_lib.ui_widgets import FontPool
 
 
 class SearchBarController(object):
     """Панель швидкого пошуку в рядку розділів + спливаючий список результатів."""
 
     def __init__(self, parent_form, host_panel, data_manager,
-                 get_context_cb, on_select_cb, btn_accept, btn_cancel):
+                 get_context_cb, on_select_cb, btn_accept, btn_cancel, font_pool=None):
         self._form = parent_form
         self._dm = data_manager
         self._get_context = get_context_cb
@@ -34,10 +35,13 @@ class SearchBarController(object):
         self._focused = False
         self._dpi_x = 1.0
         self._dpi_y = 1.0
+        self._fonts = font_pool if font_pool is not None else FontPool()
+        self._owns_fonts = (font_pool is None)
+        self._disposed = False
 
-        self._font_title = Drawing.Font("Segoe UI", 8.8, Drawing.FontStyle.Bold)
-        self._font_sub = Drawing.Font("Segoe UI", 7.8)
-        self._font_badge = Drawing.Font("Segoe UI", 7.4, Drawing.FontStyle.Bold)
+        self._font_title = self._fonts.get("Segoe UI", 8.8, Drawing.FontStyle.Bold)
+        self._font_sub = self._fonts.get("Segoe UI", 7.8)
+        self._font_badge = self._fonts.get("Segoe UI", 7.4, Drawing.FontStyle.Bold)
 
         # Таймер дебаунсу швидкого пошуку (80 мс)
         self._timer = WinForms.Timer()
@@ -57,7 +61,7 @@ class SearchBarController(object):
 
         self.txt_query = WinForms.TextBox()
         self.txt_query.BorderStyle = getattr(WinForms.BorderStyle, "None")
-        self.txt_query.Font = Drawing.Font("Segoe UI", 8.8)
+        self.txt_query.Font = self._fonts.get("Segoe UI", 8.8)
         self.txt_query.ForeColor = UITheme.TEXT_PRIMARY
         self.txt_query.BackColor = Drawing.Color.White
         self.txt_query.Location = Drawing.Point(8, 6)
@@ -70,7 +74,7 @@ class SearchBarController(object):
 
         self.lbl_placeholder = WinForms.Label()
         self.lbl_placeholder.Text = u"Пошук: ГОСТ, М20, DN100… (Ctrl+F)"
-        self.lbl_placeholder.Font = Drawing.Font("Segoe UI", 8.3)
+        self.lbl_placeholder.Font = self._fonts.get("Segoe UI", 8.3)
         self.lbl_placeholder.ForeColor = Drawing.Color.FromArgb(142, 155, 172)
         self.lbl_placeholder.BackColor = Drawing.Color.White
         self.lbl_placeholder.Location = Drawing.Point(8, 6)
@@ -82,7 +86,7 @@ class SearchBarController(object):
 
         self.btn_clear = WinForms.Button()
         self.btn_clear.Text = u"×"
-        self.btn_clear.Font = Drawing.Font("Segoe UI", 9.5, Drawing.FontStyle.Bold)
+        self.btn_clear.Font = self._fonts.get("Segoe UI", 9.5, Drawing.FontStyle.Bold)
         self.btn_clear.ForeColor = UITheme.TEXT_SECONDARY
         self.btn_clear.BackColor = Drawing.Color.White
         self.btn_clear.FlatStyle = WinForms.FlatStyle.Flat
@@ -194,6 +198,21 @@ class SearchBarController(object):
         self._timer.Stop()
         if self.pnl_popup.Visible:
             self.pnl_popup.Visible = False
+
+    def dispose(self):
+        if self._disposed:
+            return
+        self._disposed = True
+        try:
+            self._timer.Stop()
+        except Exception:
+            pass
+        try:
+            self._timer.Dispose()
+        except Exception:
+            pass
+        if self._owns_fonts:
+            self._fonts.dispose()
 
     # ==========================================================================
     # ВНУТРІШНЯ ЛОГІКА ТА МАЛЮВАННЯ (GDI+)

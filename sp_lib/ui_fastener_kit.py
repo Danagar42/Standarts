@@ -14,6 +14,7 @@ import System.Drawing as Drawing
 
 from sp_lib.core import (
     to_unicode,
+    exc_to_unicode,
     fmt_num_ua,
     fmt_str_ua,
     fmt_decimal_text,
@@ -33,6 +34,7 @@ from sp_lib.assembly import (
 from sp_lib.preview import UITheme
 from sp_lib.ui_widgets import (
     WARN_COLOR,
+    FontPool,
     create_card,
     add_combo_row_pair,
     make_num_box,
@@ -50,17 +52,27 @@ class FastenerKitController(object):
     """Інкапсулює верхні та нижні UI-контроли, валідацію і побудову кругового кріплення."""
 
     def __init__(self, parent_form, card_part, card_x, card_y, saved_state, tooltip,
-                 on_change_cb, set_build_enabled_cb):
+                 on_change_cb, set_build_enabled_cb, font_pool=None):
         self._tooltip = tooltip
         self._on_change_cb = on_change_cb
         self._set_build_enabled = set_build_enabled_cb
         self._internal_update = False
+        self._fonts = font_pool if font_pool is not None else FontPool()
+        self._owns_fonts = (font_pool is None)
+        self._disposed = False
 
         self.sizes = []
         self.pack = None
 
         self._build_upper_controls(card_part, saved_state or {})
         self._build_lower_card(parent_form, card_x, card_y, saved_state or {})
+
+    def dispose(self):
+        if self._disposed:
+            return
+        self._disposed = True
+        if self._owns_fonts:
+            self._fonts.dispose()
 
     def _build_upper_controls(self, card_part, saved_state):
         self.lbl_rod, self.cb_rod = add_combo_row_pair(card_part, u"Стрижень:", 84)
@@ -141,7 +153,7 @@ class FastenerKitController(object):
         self.chk_w2.CheckedChanged += self._on_ctrl_changed
 
     def _build_lower_card(self, parent_form, card_x, card_y, saved_state):
-        self.card = create_card(parent_form, card_x, card_y, 516, 204, u"РОЗТАШУВАННЯ ПО КОЛУ ТА ТОВЩИНА")
+        self.card = create_card(parent_form, card_x, card_y, 516, 204, u"РОЗТАШУВАННЯ ПО КОЛУ ТА ТОВЩИНА", font_pool=self._fonts)
 
         lbl_d1 = WinForms.Label()
         lbl_d1.Text = u"Діаметр кола D₁ (мм):"
@@ -211,7 +223,7 @@ class FastenerKitController(object):
         self.card.Controls.Add(self.chk_len_auto)
 
         self.lbl_hint = WinForms.Label()
-        self.lbl_hint.Font = Drawing.Font("Segoe UI", 8.0)
+        self.lbl_hint.Font = self._fonts.get("Segoe UI", 8.0)
         self.lbl_hint.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_hint.Location = Drawing.Point(14, 156)
         self.lbl_hint.Size = Drawing.Size(488, 36)
@@ -377,7 +389,7 @@ class FastenerKitController(object):
             self._set_build_enabled(vres["ok"])
             return vres["ok"]
         except Exception as ex:
-            err_u = to_unicode(str(ex))
+            err_u = exc_to_unicode(ex)
             self.lbl_hint.Text = u"✖ " + err_u
             self.lbl_hint.ForeColor = UITheme.STATUS_ERR
             self._tooltip.SetToolTip(self.lbl_hint, err_u)

@@ -21,6 +21,32 @@ from sp_lib.preview import UITheme
 WARN_COLOR = Drawing.Color.FromArgb(180, 95, 0)
 
 
+class FontPool(object):
+    """Кешує та централізовано звільняє (Dispose) об'єкти GDI+ Drawing.Font форми."""
+
+    def __init__(self):
+        self._fonts = {}
+
+    def get(self, family, size, style=None):
+        key = (to_unicode(family), float(size), style)
+        font = self._fonts.get(key)
+        if font is None:
+            if style is None:
+                font = Drawing.Font(family, float(size))
+            else:
+                font = Drawing.Font(family, float(size), style)
+            self._fonts[key] = font
+        return font
+
+    def dispose(self):
+        for font in list(self._fonts.values()):
+            try:
+                font.Dispose()
+            except Exception:
+                pass
+        self._fonts.clear()
+
+
 def paint_card_border(sender, args):
     """Малює тонку рамку навколо білої картки WinForms."""
     pen = Drawing.Pen(UITheme.CARD_BORDER, 1.0)
@@ -30,7 +56,7 @@ def paint_card_border(sender, args):
         pen.Dispose()
 
 
-def create_card(parent, x, y, w, h, title_text):
+def create_card(parent, x, y, w, h, title_text, font_pool=None):
     """Створює білу картку з заголовком та роздільною лінією (залишає SuspendLayout активним)."""
     pnl = WinForms.Panel()
     pnl.SuspendLayout()
@@ -42,7 +68,7 @@ def create_card(parent, x, y, w, h, title_text):
 
     lbl_t = WinForms.Label()
     lbl_t.Text = to_unicode(title_text)
-    lbl_t.Font = Drawing.Font("Segoe UI", 8.5, Drawing.FontStyle.Bold)
+    lbl_t.Font = font_pool.get("Segoe UI", 8.5, Drawing.FontStyle.Bold) if font_pool is not None else Drawing.Font("Segoe UI", 8.5, Drawing.FontStyle.Bold)
     lbl_t.ForeColor = UITheme.TEXT_SECONDARY
     lbl_t.Location = Drawing.Point(14, 11)
     lbl_t.AutoSize = True
@@ -69,7 +95,7 @@ def style_secondary_btn(btn):
     btn.Cursor = WinForms.Cursors.Hand
 
 
-def style_header_btn(btn):
+def style_header_btn(btn, font_pool=None):
     """Стиль темної кнопки у верхній шапці вікна."""
     btn.FlatStyle = WinForms.FlatStyle.Flat
     btn.BackColor = UITheme.BG_HEADER_BTN
@@ -80,7 +106,7 @@ def style_header_btn(btn):
     btn.Padding = WinForms.Padding(0)
     btn.TextAlign = Drawing.ContentAlignment.MiddleCenter
     btn.Cursor = WinForms.Cursors.Hand
-    btn.Font = Drawing.Font("Segoe UI", 8.5)
+    btn.Font = font_pool.get("Segoe UI", 8.5) if font_pool is not None else Drawing.Font("Segoe UI", 8.5)
 
 
 def style_toggle_pair(btn_a, btn_b, second_active, font_normal, font_bold):

@@ -108,16 +108,64 @@ def to_unicode(val):
     try:
         u_type = unicode
     except NameError:
+        if isinstance(val, bytes):
+            for enc in ("utf-8", "cp1251"):
+                try:
+                    return val.decode(enc)
+                except Exception:
+                    pass
+            return val.decode("utf-8", "replace")
         return str(val)
     if isinstance(val, u_type):
         return val
+    if isinstance(val, str):
+        for enc in ("utf-8", "cp1251"):
+            try:
+                return val.decode(enc)
+            except Exception:
+                pass
+        return val.decode("utf-8", "replace")
     try:
         return u_type(val)
     except Exception:
         try:
-            return str(val).decode("utf-8", "replace")
+            return u_type(repr(val))
         except Exception:
             return u""
+
+
+def exc_to_unicode(ex):
+    """Безпечно перетворює Python/.NET-виняток у unicode-рядок без str(ex) на кирилиці."""
+    if ex is None:
+        return u""
+    msg_net = getattr(ex, "Message", None)
+    if msg_net is not None:
+        s_net = to_unicode(msg_net)
+        if s_net:
+            return s_net
+    args = getattr(ex, "args", None)
+    if args:
+        if len(args) == 1:
+            s_arg = to_unicode(args[0])
+            if s_arg:
+                return s_arg
+        else:
+            parts = [to_unicode(a) for a in args if a is not None]
+            parts = [p for p in parts if p]
+            if parts:
+                return u": ".join(parts)
+    msg_py = getattr(ex, "message", None)
+    if msg_py:
+        s_py = to_unicode(msg_py)
+        if s_py:
+            return s_py
+    try:
+        return to_unicode(ex)
+    except Exception:
+        try:
+            return to_unicode(repr(ex))
+        except Exception:
+            return to_unicode(type(ex).__name__)
 
 
 _RE_DEC_DOT = re.compile(u"(\\d)\\.(\\d)")
@@ -455,6 +503,24 @@ def get_parsed_faces(row):
 # ==============================================================================
 # ЗБЕРЕЖЕННЯ СТАНУ ТА АТОМАРНЕ ЛОКАЛЬНЕ КЕШУВАННЯ (%LOCALAPPDATA%)
 # ==============================================================================
+def is_network_path(path):
+    """Перевіряє, чи вказує шлях на мережевий ресурс (UNC або мережевий диск)."""
+    p = to_unicode(path).strip()
+    if not p:
+        return False
+    if p.startswith(u"\\\\") or p.startswith(u"//"):
+        return True
+    if HAS_CLR and IO is not None:
+        try:
+            drive_root = IO.Path.GetPathRoot(p)
+            if drive_root:
+                di = IO.DriveInfo(drive_root)
+                return di.DriveType == IO.DriveType.Network
+        except Exception:
+            pass
+    return False
+
+
 def get_app_data_root():
     local_app = System.Environment.GetFolderPath(
         System.Environment.SpecialFolder.LocalApplicationData
@@ -470,9 +536,23 @@ def get_code_cache_dir():
     return IO.Path.Combine(get_app_data_root(), u"Code")
 
 
+def _files_bytes_equal(path_a, path_b):
+    """Порівнює два файли побайтно через .NET File.ReadAllBytes (працює в IronPython 2.7 і Python 3)."""
+    if not (IO.File.Exists(path_a) and IO.File.Exists(path_b)):
+        return False
+    try:
+        b1 = IO.File.ReadAllBytes(path_a)
+        b2 = IO.File.ReadAllBytes(path_b)
+        if len(b1) != len(b2):
+            return False
+        return bytearray(b1) == bytearray(b2)
+    except Exception:
+        return False
+
+
 def sync_code_to_cache(source_base):
     """
-    Оновлює локальну копію sp_lib/ із мережевого джерела, якщо вона там присутня,
+    Оновлює локальну копію sp_lib/ із джерела лише для фактично змінених файлів
     та видаляє застарілі .py-файли, яких більше немає у джерелі.
     """
     global CODE_NEEDS_RELOAD
@@ -482,21 +562,30 @@ def sync_code_to_cache(source_base):
     if not IO.Directory.Exists(src_lib):
         return 0
     dst_lib = IO.Path.Combine(get_code_cache_dir(), u"sp_lib")
+    try:
+        src_norm = IO.Path.GetFullPath(src_lib).rstrip(u"\\/").lower()
+        dst_norm = IO.Path.GetFullPath(dst_lib).rstrip(u"\\/").lower()
+        if src_norm == dst_norm:
+            return 0
+    except Exception:
+        pass
     if not IO.Directory.Exists(dst_lib):
         IO.Directory.CreateDirectory(dst_lib)
     files = IO.Directory.GetFiles(src_lib, u"*.py", SearchOption.AllDirectories)
     prefix_len = len(src_lib.rstrip(u"\\/")) + 1
-    copied = 0
+    changed = 0
     valid_rel = set()
     for src in files:
         rel = src[prefix_len:]
         valid_rel.add(rel.lower())
         dst = IO.Path.Combine(dst_lib, rel)
+        if IO.File.Exists(dst) and _files_bytes_equal(src, dst):
+            continue
         folder = IO.Path.GetDirectoryName(dst)
         if not IO.Directory.Exists(folder):
             IO.Directory.CreateDirectory(folder)
         IO.File.Copy(src, dst, True)
-        copied += 1
+        changed += 1
 
     # Очищення застарілих .py-файлів у кеші коду
     dst_prefix_len = len(dst_lib.rstrip(u"\\/")) + 1
@@ -505,12 +594,13 @@ def sync_code_to_cache(source_base):
         if rel_ex not in valid_rel:
             try:
                 IO.File.Delete(existing)
+                changed += 1
             except Exception:
                 pass
 
-    if copied > 0:
+    if changed > 0:
         CODE_NEEDS_RELOAD = True
-    return copied
+    return changed
 
 
 def sync_data_to_cache(source_base, cache_base):
@@ -632,7 +722,7 @@ class StateManager(object):
             data = json.loads(txt)
             return data if isinstance(data, dict) else {}
         except Exception as ex:
-            print("[WARN] Не вдалося прочитати last_state.json: " + to_unicode(str(ex)))
+            print(u"[WARN] Не вдалося прочитати last_state.json: " + exc_to_unicode(ex))
             return {}
 
     @staticmethod
@@ -647,7 +737,7 @@ class StateManager(object):
             txt = json.dumps(state_dict, ensure_ascii=False, indent=2)
             IO.File.WriteAllText(path, to_unicode(txt), Text.UTF8Encoding(False))
         except Exception as ex:
-            print("[WARN] Не вдалося зберегти last_state.json: " + to_unicode(str(ex)))
+            print(u"[WARN] Не вдалося зберегти last_state.json: " + exc_to_unicode(ex))
 
 
 def get_min_part_length(builder_key, row, variant=u""):

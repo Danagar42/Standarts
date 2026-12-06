@@ -6,7 +6,9 @@
 контролер фланцевого з'єднання (ui_flange_joint) та контролер кругового кріплення (ui_fastener_kit).
 """
 
+import json
 import math
+import os
 import traceback
 import clr
 
@@ -22,6 +24,9 @@ from sp_lib.core import (
     APP_TITLE,
     DEFAULT_BASE_DIR,
     to_unicode,
+    exc_to_unicode,
+    is_network_path,
+    read_text_smart,
     fmt_num_ua,
     fmt_str_ua,
     fmt_decimal_text,
@@ -45,6 +50,7 @@ from sp_lib.builders import (
 )
 from sp_lib.preview import UITheme, PartPreviewRenderer
 from sp_lib.ui_widgets import (
+    FontPool,
     create_card,
     style_secondary_btn,
     style_header_btn,
@@ -63,6 +69,57 @@ from sp_lib.ui_search import SearchBarController
 # Кеш DataManager у пам'яті сесії SpaceClaim (миттєвий повторний запуск вікна)
 _SESSION_DM = None
 _SESSION_CACHE_DIR = None
+_SESSION_DATA_SIG = None
+
+
+def _compute_data_signature(data_base_dir):
+    """Обчислює підпис папки data/ (кількість файлів, макс. mtime, розмір catalog.json) для інвалідації RAM-кешу."""
+    base_u = to_unicode(data_base_dir).strip()
+    if not base_u:
+        return None
+    data_dir = IO.Path.Combine(base_u, u"data")
+    cat_path = IO.Path.Combine(data_dir, u"catalog.json")
+    if not IO.File.Exists(cat_path):
+        return None
+    try:
+        search_opt = getattr(IO, "SearchOption", None)
+        if hasattr(IO.Directory, "GetFiles") and search_opt is not None and hasattr(IO.File, "GetLastWriteTimeUtc"):
+            files = IO.Directory.GetFiles(data_dir, u"*", search_opt.AllDirectories)
+            max_ticks = 0
+            for fp in files:
+                t = IO.File.GetLastWriteTimeUtc(fp).Ticks
+                if t > max_ticks:
+                    max_ticks = t
+            cat_txt = read_text_smart(cat_path)
+            return (data_dir.lower(), int(len(files)), int(max_ticks), int(len(cat_txt)))
+    except Exception:
+        pass
+    try:
+        file_count = 0
+        max_mtime = 0
+        for root_dir, _, filenames in os.walk(data_dir):
+            for fn in filenames:
+                file_count += 1
+                fp = os.path.join(root_dir, fn)
+                mt = int(round(os.path.getmtime(fp) * 10000000.0))
+                if mt > max_mtime:
+                    max_mtime = mt
+        cat_size = int(os.path.getsize(cat_path))
+        return (data_dir.lower(), file_count, max_mtime, cat_size)
+    except Exception:
+        return None
+
+
+def _update_session_dm_cache(dm, data_base_dir):
+    global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG
+    if dm is None or not getattr(dm, "is_loaded", False):
+        _SESSION_DM = None
+        _SESSION_CACHE_DIR = None
+        _SESSION_DATA_SIG = None
+        return
+    _SESSION_DM = dm
+    _SESSION_CACHE_DIR = to_unicode(data_base_dir)
+    _SESSION_DATA_SIG = _compute_data_signature(data_base_dir)
 
 ELBOW_ANGLE_ITEMS = [
     (90.0, u"90°"),
@@ -464,6 +521,9 @@ class StandardPartsForm(object):
         self._has_validation_err = False
         self._dpi_x = 1.0
         self._dpi_y = 1.0
+        self._fonts = FontPool()
+        self._disposed = False
+        self._base_dir_user_selected = bool(self.saved_state.get("base_dir_user_selected", False))
         self._builder_variants = dict(self.saved_state.get("builder_variants") or {})
         self._builder_aux = dict(self.saved_state.get("builder_aux") or {})
 
@@ -482,6 +542,37 @@ class StandardPartsForm(object):
 
     def show_dialog(self):
         return self.form.ShowDialog()
+
+    def dispose(self):
+        if self._disposed:
+            return
+        self._disposed = True
+        try:
+            if getattr(self, "search_ctrl", None) is not None and getattr(self.search_ctrl, "_timer", None) is not None:
+                self.search_ctrl._timer.Stop()
+        except Exception:
+            pass
+        try:
+            if getattr(self, "form", None) is not None:
+                self.form.Dispose()
+        except Exception:
+            pass
+        try:
+            if getattr(self, "tooltip", None) is not None:
+                self.tooltip.Dispose()
+        except Exception:
+            pass
+        for ctrl_attr in ("search_ctrl", "joint_ctrl", "fkit_ctrl"):
+            ctrl = getattr(self, ctrl_attr, None)
+            if ctrl is not None:
+                try:
+                    ctrl.dispose()
+                except Exception:
+                    pass
+        try:
+            self._fonts.dispose()
+        except Exception:
+            pass
 
     def _set_status(self, text, color=None):
         self.lbl_status.ForeColor = color if color is not None else UITheme.TEXT_SECONDARY
@@ -542,18 +633,18 @@ class StandardPartsForm(object):
         f.MaximizeBox = False
         f.MinimizeBox = False
         f.StartPosition = WinForms.FormStartPosition.CenterScreen
-        f.Font = Drawing.Font("Segoe UI", 9.0)
+        f.Font = self._fonts.get("Segoe UI", 9.0)
         f.KeyPreview = True
         f.KeyDown += self._on_form_keydown
         f.FormClosing += self._on_form_closing
 
         self.tooltip = WinForms.ToolTip()
-        self._font_lod_normal = Drawing.Font("Segoe UI", 9.0)
-        self._font_lod_bold = Drawing.Font("Segoe UI", 9.0, Drawing.FontStyle.Bold)
-        self._font_mode_normal = Drawing.Font("Segoe UI", 8.2)
-        self._font_mode_bold = Drawing.Font("Segoe UI", 8.2, Drawing.FontStyle.Bold)
-        self._font_grp_normal = Drawing.Font("Segoe UI", 8.6)
-        self._font_grp_bold = Drawing.Font("Segoe UI", 8.6, Drawing.FontStyle.Bold)
+        self._font_lod_normal = self._fonts.get("Segoe UI", 9.0)
+        self._font_lod_bold = self._fonts.get("Segoe UI", 9.0, Drawing.FontStyle.Bold)
+        self._font_mode_normal = self._fonts.get("Segoe UI", 8.2)
+        self._font_mode_bold = self._fonts.get("Segoe UI", 8.2, Drawing.FontStyle.Bold)
+        self._font_grp_normal = self._fonts.get("Segoe UI", 8.6)
+        self._font_grp_bold = self._fonts.get("Segoe UI", 8.6, Drawing.FontStyle.Bold)
 
         # --- 1. Верхня шапка (Header) ---
         self.pnl_hdr = WinForms.Panel()
@@ -565,7 +656,7 @@ class StandardPartsForm(object):
 
         lbl_brand = WinForms.Label()
         lbl_brand.Text = u"StandardParts SC"
-        lbl_brand.Font = Drawing.Font("Segoe UI", 12.5, Drawing.FontStyle.Bold)
+        lbl_brand.Font = self._fonts.get("Segoe UI", 12.5, Drawing.FontStyle.Bold)
         lbl_brand.ForeColor = Drawing.Color.White
         lbl_brand.Location = Drawing.Point(16, 8)
         lbl_brand.AutoSize = True
@@ -573,7 +664,7 @@ class StandardPartsForm(object):
 
         lbl_sub = WinForms.Label()
         lbl_sub.Text = u"Генератор стандартних виробів для Ansys SpaceClaim"
-        lbl_sub.Font = Drawing.Font("Segoe UI", 8.2)
+        lbl_sub.Font = self._fonts.get("Segoe UI", 8.2)
         lbl_sub.ForeColor = UITheme.TEXT_HEADER_SUB
         lbl_sub.Location = Drawing.Point(17, 34)
         lbl_sub.AutoSize = True
@@ -583,7 +674,7 @@ class StandardPartsForm(object):
         self.btn_browse.Text = u"Папка бази..."
         self.btn_browse.Location = Drawing.Point(632, 15)
         self.btn_browse.Size = Drawing.Size(118, 28)
-        style_header_btn(self.btn_browse)
+        style_header_btn(self.btn_browse, font_pool=self._fonts)
         self.btn_browse.Click += self._on_browse_click
         self.pnl_hdr.Controls.Add(self.btn_browse)
 
@@ -591,7 +682,7 @@ class StandardPartsForm(object):
         self.btn_reload.Text = u"Оновити"
         self.btn_reload.Location = Drawing.Point(758, 15)
         self.btn_reload.Size = Drawing.Size(94, 28)
-        style_header_btn(self.btn_reload)
+        style_header_btn(self.btn_reload, font_pool=self._fonts)
         self.btn_reload.Click += self._on_reload_click
         self.pnl_hdr.Controls.Add(self.btn_reload)
         self.pnl_hdr.ResumeLayout(False)
@@ -628,7 +719,7 @@ class StandardPartsForm(object):
         self.search_ctrl = SearchBarController(
             f, self.pnl_groups, self.dm,
             self._get_search_context, self._apply_search_result,
-            None, None
+            None, None, font_pool=self._fonts
         )
         self.pnl_groups.ResumeLayout(False)
 
@@ -642,7 +733,7 @@ class StandardPartsForm(object):
         f.Controls.Add(self.pnl_scroll)
 
         # --- 2a. Ліва колонка: Картка параметрів виробу ---
-        self.card_part = create_card(self.pnl_scroll, 16, 12, 516, 268, u"ПАРАМЕТРИ ВИРОБУ")
+        self.card_part = create_card(self.pnl_scroll, 16, 12, 516, 268, u"ПАРАМЕТРИ ВИРОБУ", font_pool=self._fonts)
 
         # Перемикач режиму фланців (Одиночний / З'єднання) у шапці картки
         self.btn_flange_single = WinForms.Button()
@@ -729,7 +820,7 @@ class StandardPartsForm(object):
         self.num_wall_t1.ValueChanged += self._on_fitting_param_changed
 
         self.lbl_wall_hint = WinForms.Label()
-        self.lbl_wall_hint.Font = Drawing.Font("Segoe UI", 8.0)
+        self.lbl_wall_hint.Font = self._fonts.get("Segoe UI", 8.0)
         self.lbl_wall_hint.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_wall_hint.Location = Drawing.Point(14, 196)
         self.lbl_wall_hint.Size = Drawing.Size(488, 22)
@@ -800,11 +891,11 @@ class StandardPartsForm(object):
         # Підмодуль кругового кріплення (додає верхні контроли в card_part і нижню картку)
         self.fkit_ctrl = FastenerKitController(
             self.pnl_scroll, self.card_part, 16, 292, self.saved_state, self.tooltip,
-            self._on_fkit_changed, self._set_build_enabled
+            self._on_fkit_changed, self._set_build_enabled, font_pool=self._fonts
         )
 
         self.lbl_base_path = WinForms.Label()
-        self.lbl_base_path.Font = Drawing.Font("Segoe UI", 7.8)
+        self.lbl_base_path.Font = self._fonts.get("Segoe UI", 7.8)
         self.lbl_base_path.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_base_path.Location = Drawing.Point(14, 238)
         self.lbl_base_path.Size = Drawing.Size(488, 20)
@@ -822,11 +913,11 @@ class StandardPartsForm(object):
         # Підмодуль фланцевого з'єднання (картка «ПРОКЛАДКА ТА КРІПЛЕННЯ»)
         self.joint_ctrl = FlangeJointController(
             self.pnl_scroll, 16, 316, self.saved_state, self.tooltip,
-            self._on_joint_changed, self._set_build_enabled
+            self._on_joint_changed, self._set_build_enabled, font_pool=self._fonts
         )
 
         # --- 3. Картка вибору вигляду моделі ---
-        self.card_view = create_card(self.pnl_scroll, 16, 292, 516, 86, u"ВИГЛЯД МОДЕЛІ")
+        self.card_view = create_card(self.pnl_scroll, 16, 292, 516, 86, u"ВИГЛЯД МОДЕЛІ", font_pool=self._fonts)
 
         self.btn_lod_fea = WinForms.Button()
         self.btn_lod_fea.Text = u"Спрощений"
@@ -857,7 +948,7 @@ class StandardPartsForm(object):
         self._update_lod_buttons()
 
         # --- 4. Права колонка: Картка ескізу та розмірів ---
-        self.card_prev = create_card(self.pnl_scroll, 544, 12, 308, 366, u"ЕСКІЗ ТА РОЗМІРИ")
+        self.card_prev = create_card(self.pnl_scroll, 544, 12, 308, 366, u"ЕСКІЗ ТА РОЗМІРИ", font_pool=self._fonts)
 
         self.pb_preview = WinForms.PictureBox()
         self.pb_preview.Location = Drawing.Point(12, 42)
@@ -870,7 +961,7 @@ class StandardPartsForm(object):
         self.lbl_params_info = WinForms.Label()
         self.lbl_params_info.Location = Drawing.Point(12, 242)
         self.lbl_params_info.Size = Drawing.Size(284, 114)
-        self.lbl_params_info.Font = Drawing.Font("Segoe UI", 8.3)
+        self.lbl_params_info.Font = self._fonts.get("Segoe UI", 8.3)
         self.lbl_params_info.ForeColor = UITheme.TEXT_PRIMARY
         self.lbl_params_info.AutoEllipsis = True
         self.lbl_params_info.Text = u"Розміри: —"
@@ -895,7 +986,7 @@ class StandardPartsForm(object):
         self.lbl_status = WinForms.Label()
         self.lbl_status.Location = Drawing.Point(16, 19)
         self.lbl_status.Size = Drawing.Size(564, 22)
-        self.lbl_status.Font = Drawing.Font("Segoe UI", 8.6)
+        self.lbl_status.Font = self._fonts.get("Segoe UI", 8.6)
         self.lbl_status.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_status.AutoEllipsis = True
         self.lbl_status.Text = u"Завантаження каталогу..."
@@ -913,7 +1004,7 @@ class StandardPartsForm(object):
         self.btn_build.Text = u"Побудувати"
         self.btn_build.Location = Drawing.Point(708, 13)
         self.btn_build.Size = Drawing.Size(144, 33)
-        self.btn_build.Font = Drawing.Font("Segoe UI", 9.5, Drawing.FontStyle.Bold)
+        self.btn_build.Font = self._fonts.get("Segoe UI", 9.5, Drawing.FontStyle.Bold)
         self.btn_build.BackColor = UITheme.ACCENT
         self.btn_build.ForeColor = Drawing.Color.White
         self.btn_build.FlatStyle = WinForms.FlatStyle.Flat
@@ -2215,6 +2306,7 @@ class StandardPartsForm(object):
 
         state = {
             "base_dir": self.source_base_dir,
+            "base_dir_user_selected": bool(self._base_dir_user_selected),
             "group": self.current_group,
             "category": to_unicode(self.cb_category.SelectedItem) if self.cb_category.SelectedIndex >= 0 else u"",
             "standard_id": std_id,
@@ -2245,7 +2337,7 @@ class StandardPartsForm(object):
         if self.dm.is_loaded:
             StateManager.save(self._collect_state())
 
-    def _refresh_database_from_source(self, source_dir):
+    def _refresh_database_from_source(self, source_dir, user_selected=False):
         prev_cursor = self.form.Cursor
         try:
             self.form.Cursor = WinForms.Cursors.WaitCursor
@@ -2253,22 +2345,37 @@ class StandardPartsForm(object):
             WinForms.Application.DoEvents()
 
             src_u = to_unicode(source_dir)
-            if self._is_local_mode and IO.File.Exists(IO.Path.Combine(IO.Path.Combine(src_u, u"data"), u"catalog.json")):
+            src_cat = IO.Path.Combine(IO.Path.Combine(src_u, u"data"), u"catalog.json")
+            if (not is_network_path(src_u)) and IO.File.Exists(src_cat):
+                parsed = json.loads(read_text_smart(src_cat))
+                if not isinstance(parsed, dict) or "categories" not in parsed:
+                    raise ValueError(u"Некоректна структура catalog.json (відсутнє поле categories).")
+
+                self._is_local_mode = True
                 self.source_base_dir = src_u
+                if user_selected:
+                    self._base_dir_user_selected = True
                 self._default_status_text = u"Локальний режим бази: " + self.source_base_dir
                 self.saved_state = self._collect_state()
                 self.dm.reload(src_u)
+                _update_session_dm_cache(self.dm, src_u)
+                if not self.dm.is_loaded:
+                    raise IOError(self.dm.status_message)
                 self._refresh_from_data_manager(restore_state=True)
                 self._save_current_state()
                 self._set_status(u"Локальну базу перечитано: " + src_u, UITheme.STATUS_OK)
                 return
 
-            copied = sync_data_to_cache(src_u, get_cache_dir())
+            cache_dir = get_cache_dir()
+            copied = sync_data_to_cache(src_u, cache_dir)
             self._is_local_mode = False
             self.source_base_dir = src_u
+            if user_selected:
+                self._base_dir_user_selected = True
             self._default_status_text = u"Локальний кеш активний (натисніть 'Оновити' для синхронізації з базою)"
             self.saved_state = self._collect_state()
-            self.dm.reload(get_cache_dir())
+            self.dm.reload(cache_dir)
+            _update_session_dm_cache(self.dm, cache_dir)
             self._refresh_from_data_manager(restore_state=True)
             self._save_current_state()
 
@@ -2282,17 +2389,23 @@ class StandardPartsForm(object):
         except Exception as ex:
             self._set_status(u"Помилка синхронізації бази.", UITheme.STATUS_ERR)
             print(traceback.format_exc())
-            WinForms.MessageBox.Show(u"Не вдалося оновити базу:\n" + to_unicode(str(ex)), APP_TITLE)
+            WinForms.MessageBox.Show(u"Не вдалося оновити базу:\n" + exc_to_unicode(ex), APP_TITLE)
         finally:
             self.form.Cursor = prev_cursor
 
     def _on_browse_click(self, sender, args):
         dlg = WinForms.FolderBrowserDialog()
-        dlg.Description = u"Оберіть кореневу папку бази стандартних виробів (яка містить папку data)"
-        if IO.Directory.Exists(self.source_base_dir):
-            dlg.SelectedPath = self.source_base_dir
-        if dlg.ShowDialog() == WinForms.DialogResult.OK:
-            self._refresh_database_from_source(dlg.SelectedPath)
+        try:
+            dlg.Description = u"Оберіть кореневу папку бази стандартних виробів (яка містить папку data)"
+            if IO.Directory.Exists(self.source_base_dir):
+                dlg.SelectedPath = self.source_base_dir
+            if dlg.ShowDialog() == WinForms.DialogResult.OK:
+                self._refresh_database_from_source(dlg.SelectedPath, user_selected=True)
+        finally:
+            try:
+                dlg.Dispose()
+            except Exception:
+                pass
 
     def _on_reload_click(self, sender, args):
         self._refresh_database_from_source(self.source_base_dir)
@@ -2402,7 +2515,7 @@ class StandardPartsForm(object):
             self._set_status(u"Помилка побудови (див. консоль).", UITheme.STATUS_ERR)
             print("=== StandardParts_SC Error ===")
             print(traceback.format_exc())
-            WinForms.MessageBox.Show(u"Помилка побудови:\n" + to_unicode(str(ex)), APP_TITLE)
+            WinForms.MessageBox.Show(u"Помилка побудови:\n" + exc_to_unicode(ex), APP_TITLE)
         finally:
             self.form.Cursor = prev_cursor
 
@@ -2417,39 +2530,72 @@ class StandardPartsForm(object):
 # ТОЧКА ВХОДУ СЕСІЇ
 # ==============================================================================
 def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
-    global _SESSION_DM, _SESSION_CACHE_DIR
+    global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG
 
     saved_state = StateManager.load()
     startup_mark("State load")
 
-    is_local_mode = False
+    saved_dir = to_unicode(saved_state.get("base_dir", u"")).strip()
+    user_selected = bool(saved_state.get("base_dir_user_selected", False))
+    has_local_workspace = False
     if local_base_dir:
         local_cat = IO.Path.Combine(IO.Path.Combine(to_unicode(local_base_dir), u"data"), u"catalog.json")
         if IO.File.Exists(local_cat):
+            has_local_workspace = True
+
+    is_local_mode = False
+    if user_selected and saved_dir:
+        saved_cat = IO.Path.Combine(IO.Path.Combine(saved_dir, u"data"), u"catalog.json")
+        if (not is_network_path(saved_dir)) and IO.File.Exists(saved_cat):
             is_local_mode = True
+            source_base = saved_dir
+            active_data_base = saved_dir
+        elif is_network_path(saved_dir):
+            is_local_mode = False
+            source_base = saved_dir
+            active_data_base = get_cache_dir()
+        elif has_local_workspace:
+            is_local_mode = True
+            source_base = to_unicode(local_base_dir)
+            active_data_base = source_base
+        else:
+            is_local_mode = False
+            source_base = default_base_dir
+            active_data_base = get_cache_dir()
+    elif has_local_workspace:
+        is_local_mode = True
+        source_base = to_unicode(local_base_dir)
+        active_data_base = source_base
+    else:
+        is_local_mode = False
+        source_base = saved_dir or default_base_dir
+        active_data_base = get_cache_dir()
 
     init_warning = None
     if is_local_mode:
-        source_base = to_unicode(local_base_dir)
-        active_data_base = source_base
         startup_mark("Local workspace data/ active (no %LOCALAPPDATA% override)")
     else:
-        source_base = saved_state.get("base_dir", default_base_dir) or default_base_dir
-        active_data_base = get_cache_dir()
         cache_catalog = IO.Path.Combine(IO.Path.Combine(active_data_base, u"data"), u"catalog.json")
-
         if not IO.File.Exists(cache_catalog):
             try:
                 sync_data_to_cache(source_base, active_data_base)
                 startup_mark("Initial sync Y: -> local cache")
             except Exception as ex:
-                init_warning = u"Не вдалося створити кеш: " + to_unicode(str(ex))
+                init_warning = u"Не вдалося створити кеш: " + exc_to_unicode(ex)
                 print(traceback.format_exc())
                 startup_mark("Initial sync FAILED")
         else:
             startup_mark("Local cache ready (no Y: access)")
 
-    if _SESSION_DM is not None and _SESSION_CACHE_DIR == active_data_base and _SESSION_DM.is_loaded:
+    cur_data_sig = _compute_data_signature(active_data_base)
+    if (
+        _SESSION_DM is not None
+        and _SESSION_DM.is_loaded
+        and _SESSION_CACHE_DIR == active_data_base
+        and to_unicode(getattr(_SESSION_DM, "base_dir", u"")) == to_unicode(active_data_base)
+        and cur_data_sig is not None
+        and _SESSION_DATA_SIG == cur_data_sig
+    ):
         dm = _SESSION_DM
         startup_mark("DataManager reused from RAM cache")
     else:
@@ -2460,13 +2606,15 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
                 dm.reload(active_data_base)
                 startup_mark("Cache recovery sync")
             except Exception as ex:
-                init_warning = u"Кеш пошкоджено, відновлення не вдалося: " + to_unicode(str(ex))
+                init_warning = u"Кеш пошкоджено, відновлення не вдалося: " + exc_to_unicode(ex)
                 print(traceback.format_exc())
-        _SESSION_DM = dm
-        _SESSION_CACHE_DIR = active_data_base
+        _update_session_dm_cache(dm, active_data_base)
         startup_mark("DataManager / catalog load")
 
     form = StandardPartsForm(
         dm, source_base, saved_state, init_warning=init_warning, is_local_mode=is_local_mode
     )
-    form.show_dialog()
+    try:
+        return form.show_dialog()
+    finally:
+        form.dispose()

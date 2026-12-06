@@ -11,6 +11,7 @@ from sp_lib.core import (
     HAS_CLR,
     IO,
     to_unicode,
+    exc_to_unicode,
     fmt_str_ua,
     read_text_smart,
     get_parsed_faces,
@@ -223,7 +224,7 @@ class DataManager(object):
             self.is_loaded = True
             self.status_message = u"Каталог завантажено."
         except Exception as ex:
-            self.status_message = u"Помилка читання catalog.json: " + to_unicode(str(ex))
+            self.status_message = u"Помилка читання catalog.json: " + exc_to_unicode(ex)
 
     def get_groups(self):
         """Повертає впорядкований список унікальних розділів (груп) каталогу."""
@@ -332,7 +333,7 @@ class DataManager(object):
             self._csv_cache[csv_path] = rows
             return (rows, None)
         except Exception as ex:
-            return ([], u"Помилка читання CSV ({0}): {1}".format(rel_csv, to_unicode(str(ex))))
+            return ([], u"Помилка читання CSV ({0}): {1}".format(rel_csv, exc_to_unicode(ex)))
 
     def load_flange_lazy(self, std_meta):
         """
@@ -425,7 +426,7 @@ class DataManager(object):
             }
             return (pipes, None)
         except Exception as ex:
-            return ([], u"Помилка читання CSV фланців ({0}): {1}".format(rel_csv, to_unicode(str(ex))))
+            return ([], u"Помилка читання CSV фланців ({0}): {1}".format(rel_csv, exc_to_unicode(ex)))
 
     def get_flange_pn_options_lazy(self, std_meta, pipe_label):
         """Розбирає й кешує рядки PN тільки для однієї обраної труби."""

@@ -13,6 +13,7 @@ import System.Drawing as Drawing
 
 from sp_lib.core import (
     to_unicode,
+    exc_to_unicode,
     fmt_num_ua,
     fmt_str_ua,
     opt_float,
@@ -34,6 +35,7 @@ from sp_lib.assembly import (
 from sp_lib.preview import UITheme, PartPreviewRenderer
 from sp_lib.ui_widgets import (
     WARN_COLOR,
+    FontPool,
     create_card,
     style_secondary_btn,
     add_combo_row_pair,
@@ -56,11 +58,14 @@ class FlangeJointController(object):
     """Інкапсулює UI-контроли, валідацію та побудову повного фланцевого з'єднання."""
 
     def __init__(self, parent_form, card_x, card_y, saved_state, tooltip,
-                 on_change_cb, set_build_enabled_cb):
+                 on_change_cb, set_build_enabled_cb, font_pool=None):
         self._tooltip = tooltip
         self._on_change_cb = on_change_cb
         self._set_build_enabled = set_build_enabled_cb
         self._internal_update = False
+        self._fonts = font_pool if font_pool is not None else FontPool()
+        self._owns_fonts = (font_pool is None)
+        self._disposed = False
 
         self.face_2 = u"1"
         self.gasket_spec = None
@@ -68,11 +73,18 @@ class FlangeJointController(object):
 
         self._build_ui(parent_form, card_x, card_y, saved_state or {})
 
+    def dispose(self):
+        if self._disposed:
+            return
+        self._disposed = True
+        if self._owns_fonts:
+            self._fonts.dispose()
+
     def _build_ui(self, parent_form, card_x, card_y, saved_state):
-        self.card = create_card(parent_form, card_x, card_y, 516, 220, u"ПРОКЛАДКА ТА КРІПЛЕННЯ")
+        self.card = create_card(parent_form, card_x, card_y, 516, 220, u"ПРОКЛАДКА ТА КРІПЛЕННЯ", font_pool=self._fonts)
 
         self.lbl_mate_badge = WinForms.Label()
-        self.lbl_mate_badge.Font = Drawing.Font("Segoe UI", 8.2, Drawing.FontStyle.Bold)
+        self.lbl_mate_badge.Font = self._fonts.get("Segoe UI", 8.2, Drawing.FontStyle.Bold)
         self.lbl_mate_badge.ForeColor = UITheme.ACCENT
         self.lbl_mate_badge.TextAlign = Drawing.ContentAlignment.MiddleRight
         self.lbl_mate_badge.Location = Drawing.Point(212, 8)
@@ -85,7 +97,7 @@ class FlangeJointController(object):
         self.chk_gasket.Text = u"Прокладка між фланцями"
         self.chk_gasket.Checked = bool(saved_state.get("joint_has_gasket", True))
         self.chk_gasket.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_gasket.Font = Drawing.Font("Segoe UI", 9.0, Drawing.FontStyle.Bold)
+        self.chk_gasket.Font = self._fonts.get("Segoe UI", 9.0, Drawing.FontStyle.Bold)
         self.chk_gasket.Location = Drawing.Point(14, 43)
         self.chk_gasket.AutoSize = True
         self.chk_gasket.CheckedChanged += self._on_ctrl_changed
@@ -93,7 +105,7 @@ class FlangeJointController(object):
 
         self.btn_gasket_auto = WinForms.Button()
         self.btn_gasket_auto.Text = u"Скинути (Авто)"
-        self.btn_gasket_auto.Font = Drawing.Font("Segoe UI", 8.2)
+        self.btn_gasket_auto.Font = self._fonts.get("Segoe UI", 8.2)
         self.btn_gasket_auto.Location = Drawing.Point(386, 41)
         self.btn_gasket_auto.Size = Drawing.Size(116, 27)
         style_secondary_btn(self.btn_gasket_auto)
@@ -131,7 +143,7 @@ class FlangeJointController(object):
         self.num_g_t.ValueChanged += self._on_ctrl_changed
 
         self.lbl_gasket_hint = WinForms.Label()
-        self.lbl_gasket_hint.Font = Drawing.Font("Segoe UI", 8.0)
+        self.lbl_gasket_hint.Font = self._fonts.get("Segoe UI", 8.0)
         self.lbl_gasket_hint.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_gasket_hint.Location = Drawing.Point(14, 100)
         self.lbl_gasket_hint.Size = Drawing.Size(488, 34)
@@ -326,7 +338,7 @@ class FlangeJointController(object):
             self._set_build_enabled(joint_ok)
             return joint_ok
         except Exception as ex:
-            err_u = to_unicode(str(ex))
+            err_u = exc_to_unicode(ex)
             self.lbl_gasket_hint.Text = u"✖ " + err_u
             self.lbl_gasket_hint.ForeColor = UITheme.STATUS_ERR
             self._tooltip.SetToolTip(self.lbl_gasket_hint, err_u)

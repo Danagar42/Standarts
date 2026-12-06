@@ -24,6 +24,7 @@ except Exception:
 from sp_lib.core import (
     MM,
     to_unicode,
+    exc_to_unicode,
     req_float,
     opt_float,
     req_int,
@@ -652,7 +653,7 @@ class GeoPrimitives(object):
 
             return temp_db.Shape.Copy()
         except Exception as ex:
-            print("[WARN] split_shank_faces: " + to_unicode(str(ex)))
+            print(u"[WARN] split_shank_faces: " + exc_to_unicode(ex))
             return mod_body
         finally:
             to_del = List[IDesignBody]()

@@ -32,6 +32,22 @@ LAUNCHER_VERSION = u"0.17.0"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 # Постав True лише під час активної розробки sp_lib/, щоб перечитувати модулі без перезапуску SpaceClaim
 DEV_RELOAD_MODULES = False
+REQUIRED_LIB_MODULES = (
+    u"__init__.py",
+    u"core.py",
+    u"data.py",
+    u"builders.py",
+    u"builders_extra.py",
+    u"preview.py",
+    u"preview_extra.py",
+    u"assembly.py",
+    u"search.py",
+    u"ui.py",
+    u"ui_widgets.py",
+    u"ui_search.py",
+    u"ui_flange_joint.py",
+    u"ui_fastener_kit.py",
+)
 
 
 def _get_app_root():
@@ -112,7 +128,7 @@ def _resolve_lib_root():
 
     code_cache_root = IO.Path.Combine(_get_app_root(), u"Code")
     cached_lib = IO.Path.Combine(code_cache_root, u"sp_lib")
-    required_mods = (u"__init__.py", u"core.py", u"builders_extra.py", u"preview_extra.py", u"search.py", u"ui_search.py", u"assembly.py", u"ui.py", u"ui_widgets.py")
+    required_mods = REQUIRED_LIB_MODULES
     cache_ready = all(IO.File.Exists(IO.Path.Combine(cached_lib, m)) for m in required_mods)
 
     if cache_ready and (not DEV_RELOAD_MODULES):
@@ -192,6 +208,43 @@ def _launch():
         ui.run_app(default_base_dir=DEFAULT_BASE_DIR)
 
 
+def _launcher_exc_to_text(ex):
+    if ex is None:
+        return u""
+    try:
+        u_type = unicode
+    except NameError:
+        u_type = str
+    msg = getattr(ex, "Message", None)
+    if msg is not None:
+        try:
+            s_msg = u_type(msg)
+            if s_msg:
+                return s_msg
+        except Exception:
+            pass
+    args = getattr(ex, "args", None)
+    if args:
+        parts = []
+        for a in args:
+            try:
+                if isinstance(a, bytes) and u_type is not str:
+                    parts.append(a.decode("utf-8", "replace"))
+                else:
+                    parts.append(u_type(a))
+            except Exception:
+                pass
+        if parts:
+            return u": ".join([p for p in parts if p])
+    try:
+        return u_type(ex)
+    except Exception:
+        try:
+            return u_type(repr(ex))
+        except Exception:
+            return u_type(type(ex).__name__)
+
+
 try:
     _launch()
 except Exception as _ex:
@@ -203,7 +256,7 @@ except Exception as _ex:
         clr.AddReference("System.Windows.Forms")
         import System.Windows.Forms as _WF
         _WF.MessageBox.Show(
-            u"Помилка запуску StandardParts_SC:\n" + unicode(_ex) + u"\n\nДеталі у консолі Script Editor.",
+            u"Помилка запуску StandardParts_SC:\n" + _launcher_exc_to_text(_ex) + u"\n\nДеталі у консолі Script Editor.",
             u"StandardParts SC"
         )
     except Exception:
