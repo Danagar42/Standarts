@@ -50,7 +50,7 @@ _BUILDER_SYNONYMS = {
     "steel_rect_tube": u"труба профільна профильная квадратна квадратная прямокутна прямоугольная профтруба прокат",
     "steel_bar": u"круг пруток прут стержень вал квадрат шестигранник штаба полоса смуга сортовий прокат 2590 2591 2879 103",
     "rolling_bearing": u"підшипник підшипники подшипник подшипники кульковий шариковый 8338 iso15 6000 6200 6300",
-    "instrument_boss": u"бобишка бобышка манометр термометр квпіа кипиа штуцер приварна 26-18-5 2040",
+    "instrument_boss": u"бобишка бобышка манометр термометр квпіа кипиа штуцер приварна 260.460 26-260-460 26-2040 2040",
     "pipe_clamp": u"хомут скоба u-болт у-болт кріплення труби 24137",
     "lifting_lug": u"вушко ушко провушина проушина строп такелаж підйом 13716 24.200.01",
     "vessel_lug": u"лапа лапи опора стойка стійка вертикальний апарат посудина 24.200.03",
@@ -66,7 +66,17 @@ _RE_PN_NUM = re.compile(u"(^|\\s)(?:pn|\\u0440\\u0443|\\u043f\\u043d)\\s*(\\d)")
 _RE_DIAM_SYM = re.compile(u"[\\u00f8\\u00d8]")
 _RE_HAS_DIGIT = re.compile(u"\\d")
 _RE_ONLY_DIGITS = re.compile(u"^\\d+(?:\\.\\d+)?$")
-_RE_STEEL_SUFFIX = re.compile(u"(\\d)([\\u043f\\u0443\\u0431\\u0448\\u043a])(\\d|\\s|$)")
+_RE_STEEL_SUFFIX = re.compile(u"(?:^|\\s)(\\d+(?:\\.\\d+)?)([\\u043f\\u0443\\u0431\\u0448\\u043a])(\\d*)(?=\\s|$)")
+_RE_APOSTROPHE = re.compile(u"[\\u2019\\u2018\\u02bc`]")
+_RE_EU_PROFILE = re.compile(u"(^|\\s)(ipe|hea|heb|upn)(\\d)")
+
+_JOINT_INTENT_TOKENS = frozenset([
+    u"з'єднання", u"зєднання", u"соединение", u"збірка", u"сборка",
+])
+_JOINT_STRIP_TOKENS = frozenset([
+    u"з'єднання", u"зєднання", u"соединение", u"збірка", u"сборка",
+    u"фланцеве", u"фланцевое", u"фланцевий", u"фланцевый", u"комплект",
+])
 
 _STEEL_LAT_MAP = {
     u"\u043f": u"p",   # п -> p (24П)
@@ -89,6 +99,8 @@ def normalize_search_text(text):
     if not s:
         return u""
 
+    s = _RE_APOSTROPHE.sub(u"'", s)
+
     s = _RE_DIAM_SYM.sub(u" ", s)
     s = s.replace(u"\u2192", u"x")  # стрілка → у переходах/трійниках
     s = _RE_DEC_COMMA.sub(u"\\1.\\2", s)
@@ -108,6 +120,7 @@ def normalize_search_text(text):
     s = s.replace(u"\u0456\u0441\u043e", u"iso")
     s = s.replace(u"\u0438\u0441\u043e", u"iso")
     s = re.sub(u"(^|\\s)\u0435\u043d(\\s|$)", u"\\1en\\2", s)
+    s = _RE_EU_PROFILE.sub(u"\\1\\2 \\3", s)
 
     s = _RE_MULTI_SPACE.sub(u" ", s).strip()
     return s
@@ -119,7 +132,7 @@ def _with_profile_aliases(norm_text):
     for m in _RE_STEEL_SUFFIX.finditer(norm_text):
         lat = _STEEL_LAT_MAP.get(m.group(2))
         if lat:
-            extras.append(m.group(1) + lat + m.group(3).strip())
+            extras.append(m.group(1) + lat + m.group(3))
     if extras:
         return norm_text + u" " + u" ".join(extras)
     return norm_text
@@ -202,6 +215,7 @@ class CatalogSearchIndex(object):
         if self.dm is None or not self.dm.is_loaded:
             return
 
+        order_idx = 0
         groups = self.dm.get_groups()
         for grp in groups:
             cats = self.dm.get_categories(grp)
@@ -232,7 +246,9 @@ class CatalogSearchIndex(object):
                         "_norm": norm_text,
                         "_words": norm_text.split(u" "),
                         "_size_norm": u"",
+                        "_order": order_idx,
                     }
+                    order_idx += 1
                     self._std_entries.append(entry)
 
                     if bkey == "flange":
@@ -240,7 +256,7 @@ class CatalogSearchIndex(object):
                         j_title = u"Фланцеве з'єднання — " + std_name.split(u"—")[0].strip()
                         j_raw = u" ".join([
                             grp, cat, std_name, std_id, syns,
-                            u"з'єднання зєднання соединение збірка сборка прокладка кріплення комплект"
+                            u"фланцеве фланцевое фланцевий фланцевый з'єднання зєднання соединение збірка сборка прокладка кріплення комплект"
                         ])
                         j_norm = normalize_search_text(j_raw)
                         self._std_entries.append({
@@ -260,13 +276,15 @@ class CatalogSearchIndex(object):
                             "_norm": j_norm,
                             "_words": j_norm.split(u" "),
                             "_size_norm": u"",
+                            "_order": order_idx,
                         })
+                        order_idx += 1
 
         # Віртуальна категорія «З'єднання кріпленням» (круговий масив)
         if u"Кріплення" in groups:
             fk_raw = (
-                u"Кріплення З'єднання кріпленням зєднання соединение крепеж кругове круговое "
-                u"масив массив шпильки болти гвинти гайки шайби кришка фланець без фланців"
+                u"Кріплення З'єднання кріпленням зєднання соединение крепеж круговий круговой кругове круговое "
+                u"по колу масив массив шпильки болти гвинти гайки шайби кришка фланець без фланців"
             )
             fk_norm = normalize_search_text(fk_raw)
             self._std_entries.append({
@@ -286,6 +304,7 @@ class CatalogSearchIndex(object):
                 "_norm": fk_norm,
                 "_words": fk_norm.split(u" "),
                 "_size_norm": u"",
+                "_order": order_idx,
             })
 
     def _ensure_item_index(self):
@@ -296,6 +315,7 @@ class CatalogSearchIndex(object):
         if self.dm is None or not self.dm.is_loaded:
             return
 
+        item_order = 0
         for std_entry in self._std_entries:
             if std_entry["kind"] != "standard":
                 continue
@@ -333,7 +353,12 @@ class CatalogSearchIndex(object):
                         "_norm": full_norm,
                         "_words": full_norm.split(u" "),
                         "_size_norm": p_norm,
+                        "_primary_norm": p_norm,
+                        "_primary_words": p_norm.split(u" "),
+                        "_exact_primary": False,
+                        "_order": item_order,
                     })
+                    item_order += 1
                 continue
 
             rows, err = self.dm.load_standard_rows(std_meta)
@@ -400,6 +425,8 @@ class CatalogSearchIndex(object):
 
                 sz_norm = _with_profile_aliases(normalize_search_text(u" ".join(extra_bits)))
                 full_norm = std_norm + u" " + sz_norm
+                raw_head = raw_sz.split(u"(")[0].split(u"\u2014")[0].strip()
+                primary_norm = _with_profile_aliases(normalize_search_text(raw_head))
                 self._item_entries.append({
                     "kind": "item",
                     "group": grp,
@@ -417,7 +444,12 @@ class CatalogSearchIndex(object):
                     "_norm": full_norm,
                     "_words": full_norm.split(u" "),
                     "_size_norm": sz_norm,
+                    "_primary_norm": primary_norm,
+                    "_primary_words": primary_norm.split(u" ") if primary_norm else [],
+                    "_exact_primary": (raw_head == raw_sz),
+                    "_order": item_order,
                 })
+                item_order += 1
 
     def _search_flange_pn_candidates(self, tokens, pipe_matches):
         """
@@ -425,7 +457,7 @@ class CatalogSearchIndex(object):
         підтягує конкретні рядки PN лише для знайдених фланцевих труб (миттєво через lazy-кеш).
         """
         pn_entries = []
-        for entry in pipe_matches[:8]:
+        for entry in pipe_matches[:12]:
             pn_opts = self.dm.get_flange_pn_options_lazy(entry["std_meta"], entry["pipe_label"])
             for pn_lbl, row in pn_opts:
                 pn_val = to_unicode(row.get(u"pressure", u"")).strip()
@@ -464,6 +496,7 @@ class CatalogSearchIndex(object):
                         "pipe_label": entry["pipe_label"],
                         "pn_label": pn_lbl,
                         "joint_mode": False,
+                        "_order": entry.get("_order", 0),
                     }))
         return pn_entries
 
@@ -488,10 +521,11 @@ class CatalogSearchIndex(object):
             for t in tokens
         )
         has_pn_hint = any(t.startswith(u"pn") for t in tokens)
-        wants_joint = any(
-            t in (u"з'єднання", u"зєднання", u"соединение", u"збірка", u"сборка", u"прокладка")
-            for t in tokens
-        )
+        wants_joint = any(t in _JOINT_INTENT_TOKENS for t in tokens)
+        wants_joint_std = wants_joint or (u"прокладка" in tokens)
+        flange_tokens = [t for t in tokens if t not in _JOINT_STRIP_TOKENS] if wants_joint else tokens
+        flange_non_pn_tokens = [t for t in flange_tokens if not t.startswith(u"pn")]
+        stripped_joint_bonus = ((len(tokens) - len(flange_tokens)) * 40 + 30) if wants_joint else 0
 
         scored = []
 
@@ -512,7 +546,7 @@ class CatalogSearchIndex(object):
 
             if not has_size_hint:
                 total += 45
-            if entry["kind"] in ("flange_joint_std", "fastener_kit") and wants_joint:
+            if entry["kind"] in ("flange_joint_std", "fastener_kit") and wants_joint_std:
                 total += 30
             if act_std and entry["std_id"] == act_std:
                 total += 12
@@ -530,10 +564,22 @@ class CatalogSearchIndex(object):
             words = entry["_words"]
             sz_norm = entry["_size_norm"]
             sz_words = sz_norm.split(u" ")
+            primary_norm = entry.get("_primary_norm", u"")
+            primary_words = entry.get("_primary_words", [])
 
-            check_tokens = non_pn_tokens if (has_pn_hint and entry["kind"] == "flange_pipe" and non_pn_tokens) else tokens
+            if entry["kind"] == "flange_pipe":
+                if wants_joint:
+                    if not flange_tokens:
+                        continue
+                    check_tokens = flange_non_pn_tokens if (has_pn_hint and flange_non_pn_tokens) else flange_tokens
+                else:
+                    check_tokens = non_pn_tokens if (has_pn_hint and non_pn_tokens) else tokens
+            else:
+                check_tokens = tokens
+
             total = 0
             size_hit_score = 0
+            primary_exact_hits = 0
             matched_all = True
             for tok in check_tokens:
                 sc = _token_matches_words(tok, norm, words)
@@ -544,6 +590,8 @@ class CatalogSearchIndex(object):
                 if tok in sz_norm or _token_matches_words(tok, sz_norm, sz_words) > 0:
                     sz_sc = _token_matches_words(tok, sz_norm, sz_words)
                     size_hit_score += sz_sc
+                if primary_norm and _token_matches_words(tok, primary_norm, primary_words) == 40:
+                    primary_exact_hits += 1
 
             if not matched_all:
                 continue
@@ -555,6 +603,8 @@ class CatalogSearchIndex(object):
 
             if size_hit_score > 0:
                 total += 35 + min(40, size_hit_score // 2)
+                if primary_exact_hits > 0:
+                    total += 25 if entry.get("_exact_primary") else 15
             else:
                 if not has_size_hint:
                     continue
@@ -564,18 +614,31 @@ class CatalogSearchIndex(object):
             elif act_cat and entry["category"] == act_cat:
                 total += 8
 
-            scored.append((total, 1, entry))
+            emit_entry = entry
+            if entry["kind"] == "flange_pipe" and wants_joint:
+                emit_entry = dict(entry)
+                emit_entry["joint_mode"] = True
+                emit_entry["badge"] = u"Збірка"
+                if emit_entry["title"].startswith(u"Фланець "):
+                    emit_entry["title"] = u"Фланцеве з'єднання " + emit_entry["title"][len(u"Фланець "):]
+                total += stripped_joint_bonus
+
+            scored.append((total, 1, emit_entry))
 
         # 3. Уточнений пошук фланців по тиску PN
-        if flange_pipe_hits and (has_pn_hint or len(tokens) >= 2):
-            pn_scored = self._search_flange_pn_candidates(tokens, flange_pipe_hits)
+        pn_tokens = flange_tokens if wants_joint else tokens
+        if flange_pipe_hits and pn_tokens and (has_pn_hint or len(pn_tokens) >= 2):
+            pn_scored = self._search_flange_pn_candidates(pn_tokens, flange_pipe_hits)
             for sc_pn, pn_entry in pn_scored:
                 if wants_joint:
                     pn_entry["joint_mode"] = True
                     pn_entry["badge"] = u"Збірка"
+                    if pn_entry["title"].startswith(u"Фланець "):
+                        pn_entry["title"] = u"Фланцеве з'єднання " + pn_entry["title"][len(u"Фланець "):]
+                    sc_pn += stripped_joint_bonus
                 scored.append((sc_pn + (25 if has_pn_hint else 0), 0, pn_entry))
 
-        scored.sort(key=lambda item: (-item[0], item[1], item[2]["title"]))
+        scored.sort(key=lambda item: (-item[0], item[1], item[2].get("_order", 999999)))
 
         results = []
         seen_keys = set()

@@ -1628,62 +1628,57 @@ class StandardPartsForm(object):
                     self._update_combo_tooltip(self.cb_category)
                     self._load_category_standards(cat, restore_state=False)
 
-            if kind == "fastener_kit":
-                self.pb_preview.Invalidate()
-                self._set_status(u"Перехід: " + entry["title"], UITheme.STATUS_INFO)
-                return
+            if kind != "fastener_kit":
+                std_idx = -1
+                for i, s in enumerate(self.current_standards):
+                    if to_unicode(s.get("id", u"")) == std_id:
+                        std_idx = i
+                        break
+                if std_idx >= 0:
+                    if entry.get("builder") == "flange":
+                        want_joint = bool(entry.get("joint_mode", False))
+                        if self.flange_joint_mode != want_joint:
+                            self.flange_joint_mode = want_joint
+                            self._update_flange_mode_buttons()
 
-            std_idx = -1
-            for i, s in enumerate(self.current_standards):
-                if to_unicode(s.get("id", u"")) == std_id:
-                    std_idx = i
-                    break
-            if std_idx >= 0:
-                if entry.get("builder") == "flange":
-                    want_joint = bool(entry.get("joint_mode", False))
-                    if self.flange_joint_mode != want_joint:
-                        self.flange_joint_mode = want_joint
-                        self._update_flange_mode_buttons()
+                    self.cb_standard.SelectedIndex = std_idx
+                    self._update_combo_tooltip(self.cb_standard)
+                    self._load_standard_sizes(std_idx, restore_state=False)
 
-                self.cb_standard.SelectedIndex = std_idx
-                self._update_combo_tooltip(self.cb_standard)
-                self._load_standard_sizes(std_idx, restore_state=False)
+                    if kind == "item" and entry.get("size"):
+                        target_sz = to_unicode(entry["size"])
+                        for i, r in enumerate(self.current_rows):
+                            if to_unicode(r.get(u"size", u"")) == target_sz:
+                                self.cb_size.SelectedIndex = i
+                                self._update_combo_tooltip(self.cb_size)
+                                self._sync_fitting_wall_defaults(entry.get("builder", ""), r)
+                                self._update_params_label(i)
+                                self._apply_wall_validation(True)
+                                break
 
-                if kind == "item" and entry.get("size"):
-                    target_sz = to_unicode(entry["size"])
-                    for i, r in enumerate(self.current_rows):
-                        if to_unicode(r.get(u"size", u"")) == target_sz:
-                            self.cb_size.SelectedIndex = i
-                            self._update_combo_tooltip(self.cb_size)
-                            self._sync_fitting_wall_defaults(entry.get("builder", ""), r)
-                            self._update_params_label(i)
-                            self._apply_wall_validation(True)
-                            break
+                    elif kind in ("flange_pipe", "flange_pn") and entry.get("pipe_label"):
+                        target_pipe = to_unicode(entry["pipe_label"])
+                        if target_pipe in self.current_flange_pipes:
+                            p_idx = self.current_flange_pipes.index(target_pipe)
+                            self.cb_flange_pipe.SelectedIndex = p_idx
+                            self._update_combo_tooltip(self.cb_flange_pipe)
+                            self._load_flange_pns(target_pipe, restore_state=False)
 
-                elif kind in ("flange_pipe", "flange_pn") and entry.get("pipe_label"):
-                    target_pipe = to_unicode(entry["pipe_label"])
-                    if target_pipe in self.current_flange_pipes:
-                        p_idx = self.current_flange_pipes.index(target_pipe)
-                        self.cb_flange_pipe.SelectedIndex = p_idx
-                        self._update_combo_tooltip(self.cb_flange_pipe)
-                        self._load_flange_pns(target_pipe, restore_state=False)
-
-                        target_pn = to_unicode(entry.get("pn_label", u""))
-                        if target_pn:
-                            for i, (pn_lbl, pn_row) in enumerate(self.current_flange_pn_options):
-                                if pn_lbl == target_pn:
-                                    self.cb_flange_pn.SelectedIndex = i
-                                    self._update_combo_tooltip(self.cb_flange_pn)
-                                    self._load_flange_faces(pn_row, restore_state=False)
-                                    break
+                            target_pn = to_unicode(entry.get("pn_label", u""))
+                            if target_pn:
+                                for i, (pn_lbl, pn_row) in enumerate(self.current_flange_pn_options):
+                                    if pn_lbl == target_pn:
+                                        self.cb_flange_pn.SelectedIndex = i
+                                        self._update_combo_tooltip(self.cb_flange_pn)
+                                        self._load_flange_faces(pn_row, restore_state=False)
+                                        break
 
             self.pb_preview.Invalidate()
             self._set_status(u"Перехід: " + entry["title"], UITheme.STATUS_INFO)
         finally:
             self._is_loading = False
 
-        self.search_ctrl.clear_text()
-        self.btn_build.Focus()
+        self.search_ctrl.complete_selection()
 
     # ==========================================================================
     # ОБРОБНИКИ ПОДІЙ UI

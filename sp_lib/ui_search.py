@@ -145,6 +145,23 @@ class SearchBarController(object):
     def clear_text(self):
         self.txt_query.Text = u""
 
+    def focus_default_control(self):
+        if self._btn_accept is not None and getattr(self._btn_accept, "Enabled", True):
+            self._btn_accept.Focus()
+        elif self._btn_cancel is not None:
+            self._btn_cancel.Focus()
+
+    def complete_selection(self):
+        self.clear_text()
+        self.hide_popup()
+        self._focused = False
+        if self._btn_accept is not None:
+            self._form.AcceptButton = self._btn_accept
+        if self._btn_cancel is not None:
+            self._form.CancelButton = self._btn_cancel
+        self.pnl_box.Invalidate()
+        self.focus_default_control()
+
     def show_popup(self):
         cnt = max(1, min(7, self.lst_results.Items.Count))
         pop_h = cnt * self.lst_results.ItemHeight + 4
@@ -250,8 +267,8 @@ class SearchBarController(object):
                 self.hide_popup()
             elif to_unicode(self.txt_query.Text):
                 self.txt_query.Text = u""
-            elif self._btn_accept is not None:
-                self._btn_accept.Focus()
+            else:
+                self.focus_default_control()
             args.Handled = True
             args.SuppressKeyPress = True
             return
