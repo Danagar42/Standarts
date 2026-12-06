@@ -1,0 +1,143 @@
+{
+  "id": "gost-20700-75",
+  "document": "ГОСТ 20700-75",
+  "title": "Шпильки для фланцевих з'єднань енергообладнання (t > 300 °C)",
+  "unit": "mm",
+  "items": [
+    {
+      "d": 16.0,
+      "pitch": 2.0,
+      "d_waist": 13.6,
+      "d_hole": 0.0,
+      "b_thr": 32,
+      "def_len": 120,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 20.0,
+      "pitch": 2.5,
+      "d_waist": 17.0,
+      "d_hole": 0.0,
+      "b_thr": 40,
+      "def_len": 120,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 24.0,
+      "pitch": 3.0,
+      "d_waist": 20.4,
+      "d_hole": 0.0,
+      "b_thr": 48,
+      "def_len": 132,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 27.0,
+      "pitch": 3.0,
+      "d_waist": 23.4,
+      "d_hole": 0.0,
+      "b_thr": 54,
+      "def_len": 148,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 30.0,
+      "pitch": 3.5,
+      "d_waist": 25.8,
+      "d_hole": 0.0,
+      "b_thr": 60,
+      "def_len": 165,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 36.0,
+      "pitch": 4.0,
+      "d_waist": 31.2,
+      "d_hole": 0.0,
+      "b_thr": 72,
+      "def_len": 198,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 42.0,
+      "pitch": 4.5,
+      "d_waist": 36.6,
+      "d_hole": 0.0,
+      "b_thr": 84,
+      "def_len": 231,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 48.0,
+      "pitch": 5.0,
+      "d_waist": 42.0,
+      "d_hole": 0.0,
+      "b_thr": 96,
+      "def_len": 264,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 56.0,
+      "pitch": 5.5,
+      "d_waist": 49.4,
+      "d_hole": 0.0,
+      "b_thr": 112,
+      "def_len": 308,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 64.0,
+      "pitch": 6.0,
+      "d_waist": 56.8,
+      "d_hole": 0.0,
+      "b_thr": 128,
+      "def_len": 352,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 72.0,
+      "pitch": 6.0,
+      "d_waist": 64.8,
+      "d_hole": 0.0,
+      "b_thr": 144,
+      "def_len": 396,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 80.0,
+      "pitch": 6.0,
+      "d_waist": 72.8,
+      "d_hole": 0.0,
+      "b_thr": 160,
+      "def_len": 440,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 90.0,
+      "pitch": 6.0,
+      "d_waist": 82.8,
+      "d_hole": 0.0,
+      "b_thr": 180,
+      "def_len": 495,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 100.0,
+      "pitch": 6.0,
+      "d_waist": 92.8,
+      "d_hole": 0.0,
+      "b_thr": 200,
+      "def_len": 550,
+      "stud_kind": "gost_20700"
+    },
+    {
+      "d": 125.0,
+      "pitch": 6.0,
+      "d_waist": 117.8,
+      "d_hole": 0.0,
+      "b_thr": 250,
+      "def_len": 688,
+      "stud_kind": "gost_20700"
+    }
+  ]
+}

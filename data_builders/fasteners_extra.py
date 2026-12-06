@@ -171,17 +171,22 @@ def build_extra_nuts(pitch_map):
         "builder": "flange_nut", "csv_file": "nuts/din-6923.csv", "has_length": False,
     })
 
-    data = load_json("nuts/gost-11860-85.json")
-    rows = [
-        {"size": "M" + fmt_num(it["d"]), "d": fmt_num(it["d"]), "s": fmt_num(it["s"]), "m": fmt_num(it["m"]),
-         "h": fmt_num(it["h"]), "dk": fmt_num(it["dk"]), "t_bore": fmt_num(it["t_bore"]), "pitch": fmt_num(it["pitch"])}
-        for it in data.get("items", [])
-    ]
-    write_csv("nuts/gost-11860-85.csv", ["size", "d", "s", "m", "h", "dk", "t_bore", "pitch"], rows)
-    standards_meta.append({
-        "id": "gost-11860-85", "name": "ГОСТ 11860-85 / DIN 1587 — Гайки ковпачкові",
-        "builder": "cap_nut", "csv_file": "nuts/gost-11860-85.csv", "has_length": False,
-    })
+    for rel_json, std_id, name in (
+        ("nuts/gost-11860-85.json", "gost-11860-85", "ГОСТ 11860-85 / DIN 1587 — Гайки ковпачкові"),
+        ("nuts/ost-26-2041-96-t2.json", "ost-26-2041-96-t2", "ОСТ 26-2041-96 (Тип 2) — Гайки ковпачкові високого тиску"),
+    ):
+        data = load_json(rel_json)
+        rows = [
+            {"size": "M" + fmt_num(it["d"]), "d": fmt_num(it["d"]), "s": fmt_num(it["s"]), "m": fmt_num(it["m"]),
+             "h": fmt_num(it["h"]), "dk": fmt_num(it["dk"]), "t_bore": fmt_num(it["t_bore"]), "pitch": fmt_num(it["pitch"])}
+            for it in data.get("items", [])
+        ]
+        csv_rel = "nuts/{0}.csv".format(std_id)
+        write_csv(csv_rel, ["size", "d", "s", "m", "h", "dk", "t_bore", "pitch"], rows)
+        standards_meta.append({
+            "id": std_id, "name": name,
+            "builder": "cap_nut", "csv_file": csv_rel, "has_length": False,
+        })
 
     data = load_json("nuts/din-985.json")
     rows = [

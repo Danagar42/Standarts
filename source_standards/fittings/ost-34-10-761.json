@@ -1,0 +1,78 @@
+{
+  "id": "ost-34-10-761",
+  "document": "ОСТ 34-10-761-97",
+  "title": "Штуцери приварні для відгалужень трубопроводів ТЕС/АЕС",
+  "unit": "mm",
+  "items": [
+    {
+      "dn_branch": 50,
+      "dn_run": 200,
+      "D_branch": 57.0,
+      "t_branch": 4.0,
+      "D_base": 78.0,
+      "D_run": 219.0,
+      "h_collar": 42.0,
+      "def_len": 130.0
+    },
+    {
+      "dn_branch": 80,
+      "dn_run": 250,
+      "D_branch": 89.0,
+      "t_branch": 5.0,
+      "D_base": 114.0,
+      "D_run": 273.0,
+      "h_collar": 50.0,
+      "def_len": 150.0
+    },
+    {
+      "dn_branch": 100,
+      "dn_run": 300,
+      "D_branch": 108.0,
+      "t_branch": 6.0,
+      "D_base": 136.0,
+      "D_run": 325.0,
+      "h_collar": 55.0,
+      "def_len": 170.0
+    },
+    {
+      "dn_branch": 150,
+      "dn_run": 400,
+      "D_branch": 159.0,
+      "t_branch": 7.0,
+      "D_base": 192.0,
+      "D_run": 426.0,
+      "h_collar": 68.0,
+      "def_len": 200.0
+    },
+    {
+      "dn_branch": 200,
+      "dn_run": 500,
+      "D_branch": 219.0,
+      "t_branch": 8.0,
+      "D_base": 258.0,
+      "D_run": 530.0,
+      "h_collar": 80.0,
+      "def_len": 230.0
+    },
+    {
+      "dn_branch": 250,
+      "dn_run": 600,
+      "D_branch": 273.0,
+      "t_branch": 9.0,
+      "D_base": 318.0,
+      "D_run": 630.0,
+      "h_collar": 90.0,
+      "def_len": 260.0
+    },
+    {
+      "dn_branch": 300,
+      "dn_run": 700,
+      "D_branch": 325.0,
+      "t_branch": 10.0,
+      "D_base": 374.0,
+      "D_run": 720.0,
+      "h_collar": 100.0,
+      "def_len": 280.0
+    }
+  ]
+}

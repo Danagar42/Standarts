@@ -1,0 +1,68 @@
+{
+  "id": "hilti-hda",
+  "document": "Hilti HDA-T / HDA-P",
+  "title": "Анкери підрізні для динамічних і сейсмічних навантажень Hilti HDA",
+  "unit": "mm",
+  "items": [
+    {
+      "d": 10.0,
+      "pitch": 1.5,
+      "d_drill": 20.0,
+      "h_ef": 100.0,
+      "t_fix": 20.0,
+      "d_cone": 20.0,
+      "l_sleeve": 95.0,
+      "nut_s": 17.0,
+      "nut_m": 10.0,
+      "wash_dout": 28.0,
+      "wash_t": 3.0,
+      "def_len": 145.0,
+      "anchor_kind": "hda"
+    },
+    {
+      "d": 12.0,
+      "pitch": 1.75,
+      "d_drill": 22.0,
+      "h_ef": 125.0,
+      "t_fix": 30.0,
+      "d_cone": 22.0,
+      "l_sleeve": 120.0,
+      "nut_s": 19.0,
+      "nut_m": 12.0,
+      "wash_dout": 32.0,
+      "wash_t": 3.5,
+      "def_len": 180.0,
+      "anchor_kind": "hda"
+    },
+    {
+      "d": 16.0,
+      "pitch": 2.0,
+      "d_drill": 30.0,
+      "h_ef": 190.0,
+      "t_fix": 40.0,
+      "d_cone": 30.0,
+      "l_sleeve": 180.0,
+      "nut_s": 24.0,
+      "nut_m": 16.0,
+      "wash_dout": 42.0,
+      "wash_t": 4.0,
+      "def_len": 260.0,
+      "anchor_kind": "hda"
+    },
+    {
+      "d": 20.0,
+      "pitch": 2.5,
+      "d_drill": 37.0,
+      "h_ef": 250.0,
+      "t_fix": 50.0,
+      "d_cone": 37.0,
+      "l_sleeve": 240.0,
+      "nut_s": 30.0,
+      "nut_m": 20.0,
+      "wash_dout": 52.0,
+      "wash_t": 5.0,
+      "def_len": 335.0,
+      "anchor_kind": "hda"
+    }
+  ]
+}

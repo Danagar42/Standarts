@@ -45,6 +45,8 @@ NUT_STANDARDS = [
     ("nuts/iso-4035.json", "iso-4035", "ISO 4035 / DIN 439 B — Гайки низькі", "standard"),
     ("nuts/gost-15523-70.json", "gost-15523-70", "ГОСТ 15523-70 — Гайки високі (кл. В)", "standard"),
     ("nuts/din-6330.json", "din-6330", "DIN 6330 — Гайки високі (1,5d)", "standard"),
+    ("nuts/gost-20700-75.json", "gost-20700-75", "ГОСТ 20700-75 — Гайки енергетичні (t > 300 °C)", "standard"),
+    ("nuts/ost-26-2041-96-t1.json", "ost-26-2041-96-t1", "ОСТ 26-2041-96 (Тип 1) — Гайки високого тиску", "standard"),
 ]
 
 WASHER_STANDARDS = [

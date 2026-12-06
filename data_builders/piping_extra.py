@@ -177,6 +177,8 @@ def build_extra_flanges():
             "flange_type": fl_type, "csv_file": csv_rel, "has_length": False,
         })
 
+    from data_builders.npp import build_hp_flanges
+    standards_meta.extend(build_hp_flanges())
     return standards_meta
 
 

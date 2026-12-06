@@ -140,7 +140,7 @@ ELBOW_ANGLE_ITEMS = [
 ]
 
 ROLLED_BUILDERS = ("steel_channel", "steel_bent_channel", "steel_ibeam", "steel_angle", "steel_rect_tube", "steel_bar")
-SINGLE_WALL_BUILDERS = ("elliptical_cap", "elliptical_head", "standalone_gasket")
+SINGLE_WALL_BUILDERS = ("elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate")
 
 VARIANT_OPTIONS_BY_BUILDER = {
     "eccentric_reducer": (u"Вирівнювання:", [
@@ -162,6 +162,24 @@ VARIANT_OPTIONS_BY_BUILDER = {
         (u"straight", u"Пряма (90°)"),
         (u"angled45", u"Скошена (45°)"),
     ]),
+    "power_stud": (u"Отвір:", [
+        (u"default", u"За стандартом"),
+        (u"hollow", u"З осьовим отвором"),
+        (u"solid", u"Суцільна (без отвору)"),
+    ]),
+    "ribbed_flat_cap": (u"Ребра:", [
+        (u"cross", u"Хрестоподібні (2 ребра)"),
+        (u"radial4", u"Радіальні (4 ребра)"),
+    ]),
+    "anchor_plate": (u"Отвори:", [
+        (u"4", u"4 отвори (по кутах)"),
+        (u"6", u"6 отворів (3×2)"),
+        (u"8", u"8 отворів (по периметру)"),
+    ]),
+    "vessel_manway": (u"Кришка:", [
+        (u"elliptical", u"Еліптична опукла"),
+        (u"flat", u"Плоска кришка"),
+    ]),
 }
 
 AUX_CHECKBOX_BY_BUILDER = {
@@ -170,6 +188,14 @@ AUX_CHECKBOX_BY_BUILDER = {
     "lifting_lug": (u"Підкладний лист", None),
     "vessel_lug": (u"Підкладний лист на корпус", None),
     "saddle_support": (u"Підкладний лист на обичайку", None),
+    "power_stud": (u"Розріз під Bolt Pretension", None),
+    "seismic_anchor": (u"Шайба і гайка", u"Розріз під Bolt Pretension"),
+    "branch_nozzle": (u"Підрізка сідла під магістраль", None),
+    "anchor_plate": (u"Косинки жорсткості", u"Закладні анкери (-Z)"),
+    "tubular_leg_support": (u"Ребра жорсткості", u"Верхня підкладка"),
+    "skirt_support": (u"Анкерні стільці з ребрами", u"Оглядовий лаз"),
+    "vessel_nozzle_assembly": (u"Підсилювальна накладка", u"Фланцева заглушка"),
+    "vessel_manway": (u"Підсилювальна накладка", u"Ущільнювальна прокладка"),
 }
 
 
@@ -434,6 +460,95 @@ def format_standard_part_params(bkey, std_meta, row, opts, wrap_fn, headers=None
         ]
         if aux1:
             extra_lines.append(u"Підкладка: s = {0}\u00a0мм".format(_fmt_opt(row, u"s_pad")))
+
+    elif bkey == "power_stud":
+        tokens = [
+            u"M{0}".format(_fmt_opt(row, u"d")),
+            u"крок P = {0}".format(_fmt_opt(row, u"pitch")),
+            u"d прот. = {0}".format(_fmt_opt(row, u"d_waist")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+        d_h = opt_float(row, u"d_hole", 0.0, allow_zero=True)
+        if variant.lower() == u"hollow" or (variant.lower() != u"solid" and d_h > 0.0):
+            tokens.append(u"Ø отв. = {0}".format(fmt_num_ua(d_h if d_h > 0.0 else max(4.0, 0.25 * opt_float(row, u"d", 24.0)))))
+        if aux1:
+            extra_lines.append(u"Розріз під Bolt Pretension увімкнено")
+
+    elif bkey == "seismic_anchor":
+        tokens = [
+            u"M{0}".format(_fmt_opt(row, u"d")),
+            u"Ø бура = {0}".format(_fmt_opt(row, u"d_drill")),
+            u"глибина h_ef = {0}".format(_fmt_opt(row, u"h_ef")),
+            u"t закр. ≤ {0}".format(_fmt_opt(row, u"t_fix")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+        if aux1:
+            extra_lines.append(u"Комплект: гайка S={0}, шайба Ø{1}".format(_fmt_opt(row, u"nut_s"), _fmt_opt(row, u"wash_dout")))
+
+    elif bkey == "branch_nozzle":
+        tokens = [
+            u"відгалуж. DN {0} (Ø{1}×{2})".format(_fmt_opt(row, u"dn_branch"), _fmt_opt(row, u"D_branch"), _fmt_opt(row, u"t_branch")),
+            u"магістраль DN {0} (Ø{1})".format(_fmt_opt(row, u"dn_run"), _fmt_opt(row, u"D_run")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+        extra_lines.append(u"Торець: " + (u"підрізка сідла під магістраль" if aux1 else u"прямий"))
+
+    elif bkey == "ribbed_flat_cap":
+        tokens = [
+            u"DN = {0}".format(_fmt_opt(row, u"dn")),
+            u"ØD = {0}".format(_fmt_opt(row, u"D")),
+            u"товщ. s = {0}".format(_fmt_opt(row, u"s")),
+        ]
+        n_r = int(opt_float(row, u"n_ribs", 0.0, allow_zero=True))
+        if n_r > 0:
+            tokens.append(u"ребра h = {0}×{1}".format(_fmt_opt(row, u"h_rib"), _fmt_opt(row, u"s_rib")))
+            extra_lines.append(u"Ребра: " + (u"4 радіальні" if variant.lower() == u"radial4" else u"хрестоподібні (2)"))
+
+    elif bkey == "anchor_plate":
+        t_v = float(opts.get("wall_t", opt_float(row, u"t_default", 16.0, allow_zero=False)))
+        tokens = [
+            u"B = {0}".format(_fmt_opt(row, u"B")),
+            u"L = {0}".format(_fmt_opt(row, u"L")),
+            u"товщ. t = {0}".format(fmt_num_ua(t_v)),
+            u"крок {0}×{1}".format(_fmt_opt(row, u"a_x"), _fmt_opt(row, u"a_y")),
+            u"Ø отв. = {0}".format(_fmt_opt(row, u"d_hole")),
+        ]
+        extra_lines.append(u"Отвори: {0} шт.".format(variant or u"4") + (u" • з косинками" if aux1 else u"") + (u" • з анкерами" if bool(opts.get("aux_opt2", False)) else u""))
+
+    elif bkey == "tubular_leg_support":
+        tokens = [
+            u"Q = {0}\u00a0кН".format(_fmt_opt(row, u"load_kn")),
+            u"стійка Ø{0}×{1}".format(_fmt_opt(row, u"D_pipe"), _fmt_opt(row, u"s_pipe")),
+            u"плита {0}×{0}×{1}".format(_fmt_opt(row, u"B_base"), _fmt_opt(row, u"s_base")),
+            u"H = {0}".format(fmt_num_ua(length_v)),
+        ]
+
+    elif bkey == "skirt_support":
+        t_v = float(opts.get("wall_t", opt_float(row, u"t_default", 12.0, allow_zero=False)))
+        tokens = [
+            u"D = {0}".format(_fmt_opt(row, u"D_vessel")),
+            u"стінка s = {0}".format(fmt_num_ua(t_v)),
+            u"кільце Ø{0}×{1}".format(_fmt_opt(row, u"D_ring_out"), _fmt_opt(row, u"s_ring")),
+            u"болт. {0}×Ø{1}".format(_fmt_opt(row, u"n_bolts"), _fmt_opt(row, u"d_bolt")),
+            u"H = {0}".format(fmt_num_ua(length_v)),
+        ]
+
+    elif bkey == "vessel_nozzle_assembly":
+        tokens = [
+            u"DN {0} (PN {1})".format(_fmt_opt(row, u"dn"), _fmt_opt(row, u"pn")),
+            u"патрубок Ø{0}×{1}".format(_fmt_opt(row, u"D_pipe"), _fmt_opt(row, u"s_pipe")),
+            u"фланець Ø{0}×{1}".format(_fmt_opt(row, u"D_fl"), _fmt_opt(row, u"b_fl")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+
+    elif bkey == "vessel_manway":
+        tokens = [
+            u"DN {0} (PN {1})".format(_fmt_opt(row, u"dn"), _fmt_opt(row, u"pn")),
+            u"горловина Ø{0}×{1}".format(_fmt_opt(row, u"D_neck"), _fmt_opt(row, u"s_neck")),
+            u"фланець Ø{0}".format(_fmt_opt(row, u"D_fl")),
+            u"H = {0}".format(fmt_num_ua(length_v)),
+        ]
+        extra_lines.append(u"Кришка: " + (u"плоска" if variant.lower() == u"flat" else u"еліптична"))
 
     elif bkey == "saddle_support":
         tokens = [
@@ -1116,12 +1231,13 @@ class StandardPartsForm(object):
         return u""
 
     def _apply_mode_visibility(self, is_flange, is_fkit=False, has_len=False, builder_key="", std_meta=None):
-        is_pipe = (not is_flange) and (not is_fkit) and (builder_key == "round_pipe")
+        is_pipe = (not is_flange) and (not is_fkit) and (builder_key in ("round_pipe", "skirt_support"))
         is_elbow = (not is_flange) and (not is_fkit) and (builder_key == "pipe_elbow")
         gasket_shape = to_unicode((std_meta or {}).get("gasket_shape", u"")).strip().lower()
         is_gasket_t = (builder_key == "standalone_gasket") and (gasket_shape in (u"flat", u"spiral"))
+        is_plate_t = (builder_key == "anchor_plate")
         is_single_wall = (not is_flange) and (not is_fkit) and (
-            (builder_key in ("elliptical_cap", "elliptical_head")) or is_gasket_t
+            (builder_key in ("elliptical_cap", "elliptical_head")) or is_gasket_t or is_plate_t
         )
         is_dual_wall = (not is_flange) and (not is_fkit) and (builder_key in ("concentric_reducer", "eccentric_reducer", "pipe_tee"))
         show_std_part = (not is_flange) and (not is_fkit)
@@ -1143,7 +1259,7 @@ class StandardPartsForm(object):
 
         self.lbl_elbow_ang.Visible = is_elbow
         self.cb_elbow_angle.Visible = is_elbow
-        self.lbl_wall_t.Text = u"Товщина t (мм):" if is_gasket_t else u"Стінка T (мм):"
+        self.lbl_wall_t.Text = u"Товщина t (мм):" if (is_gasket_t or is_plate_t) else u"Стінка T (мм):"
         self.lbl_wall_t.Visible = is_pipe or is_elbow or is_single_wall or is_dual_wall
         self.num_wall_t.Visible = is_pipe or is_elbow or is_single_wall or is_dual_wall
         self.lbl_wall_t1.Visible = is_dual_wall
@@ -1190,11 +1306,14 @@ class StandardPartsForm(object):
 
         row4_used = bool(has_len) or is_elbow or is_single_wall or is_dual_wall
         y_aux = 196 if row4_used else 160
+        has_both_var_aux = has_variant and (has_aux1 or has_aux2)
+        y_chk = (y_aux + 34) if has_both_var_aux else (y_aux + 2)
         self.lbl_variant.Location = Drawing.Point(self._sx(14), self._sy(y_aux + 3))
         self.cb_variant.Location = Drawing.Point(self._sx(128), self._sy(y_aux))
-        self.chk_aux1.Location = Drawing.Point(self._sx(14), self._sy(y_aux + 2))
-        self.chk_aux2.Location = Drawing.Point(self._sx(252), self._sy(y_aux + 2))
-        has_row5 = row4_used and (has_variant or has_aux1 or has_aux2)
+        self.chk_aux1.Location = Drawing.Point(self._sx(14), self._sy(y_chk))
+        self.chk_aux2.Location = Drawing.Point(self._sx(252), self._sy(y_chk))
+        has_row6 = row4_used and has_both_var_aux
+        has_row5 = (row4_used and (has_variant or has_aux1 or has_aux2)) or ((not row4_used) and has_both_var_aux)
 
         if is_pipe:
             self.lbl_len.Location = Drawing.Point(self._sx(14), self._sy(163))
@@ -1243,7 +1362,11 @@ class StandardPartsForm(object):
         self.pnl_scroll.SuspendLayout()
         try:
             self.pnl_scroll.AutoScrollPosition = Drawing.Point(0, 0)
-            if is_flange or has_row5:
+            if has_row6:
+                self.card_part.Size = Drawing.Size(self._sx(516), self._sy(324))
+                self.lbl_base_path.Location = Drawing.Point(self._sx(14), self._sy(296))
+                self.joint_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(346))
+            elif is_flange or has_row5:
                 self.card_part.Size = Drawing.Size(self._sx(516), self._sy(294))
                 self.lbl_base_path.Location = Drawing.Point(self._sx(14), self._sy(266))
                 self.joint_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(316))
@@ -1258,6 +1381,13 @@ class StandardPartsForm(object):
                 self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(384))
                 self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(224))
                 content_h = 644
+            elif has_row6:
+                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(346))
+                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(420))
+                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(212))
+                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(260))
+                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(150))
+                content_h = 444
             elif is_flange or has_row5:
                 self.card_view.Location = Drawing.Point(self._sx(16), self._sy(316))
                 self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(390))
@@ -1335,7 +1465,7 @@ class StandardPartsForm(object):
     def _sync_fitting_wall_defaults(self, builder_key, row):
         if row is None:
             return
-        if builder_key in ("pipe_elbow", "round_pipe", "elliptical_cap", "elliptical_head"):
+        if builder_key in ("pipe_elbow", "round_pipe", "elliptical_cap", "elliptical_head", "anchor_plate", "skirt_support"):
             set_num_safe(self.num_wall_t, opt_float(row, u"t_default", 4.0, allow_zero=False))
             t_min = fmt_str_ua(row.get(u"t_min", u"2"))
             t_max = fmt_str_ua(row.get(u"t_max", u"20"))
@@ -2383,7 +2513,8 @@ class StandardPartsForm(object):
                     self._sync_part_length_default(std_meta, self.current_rows[sz_idx])
                     if bkey in (
                         "round_pipe", "pipe_elbow", "concentric_reducer", "eccentric_reducer",
-                        "pipe_tee", "elliptical_cap", "elliptical_head", "standalone_gasket"
+                        "pipe_tee", "elliptical_cap", "elliptical_head", "standalone_gasket",
+                        "anchor_plate", "skirt_support",
                     ):
                         self._sync_fitting_wall_defaults(bkey, self.current_rows[sz_idx])
                 finally:
@@ -2690,7 +2821,7 @@ class StandardPartsForm(object):
             if builder_key == "pipe_elbow":
                 options["angle_deg"] = self._selected_elbow_angle()
                 options["wall_t"] = float(self.num_wall_t.Value)
-            elif builder_key in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket"):
+            elif builder_key in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate", "skirt_support"):
                 options["wall_t"] = float(self.num_wall_t.Value)
             elif builder_key in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
                 options["wall_t"] = float(self.num_wall_t.Value)

@@ -62,6 +62,9 @@ def render_extra(R, g, w, h, builder_key, row, lod, length_val, extra, ctx):
     if builder_key == "saddle_support":
         _draw_saddle_support(R, g, w, h, row, extra, ctx)
         return True
+    from sp_lib.preview_npp import render_npp
+    if render_npp(R, g, w, h, builder_key, row, lod, length_val, extra, ctx):
+        return True
     return False
 
 

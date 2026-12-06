@@ -27,7 +27,7 @@ except Exception:
 
 
 MM = 0.001
-APP_VERSION = u"0.17.1"
+APP_VERSION = u"0.18.0"
 APP_TITLE = u"StandardParts SC (v" + APP_VERSION + u")"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 CODE_NEEDS_RELOAD = False
@@ -384,6 +384,41 @@ def make_part_group_name(builder_key, std_meta, row, options=None):
     elif builder_key == "saddle_support":
         d_s = to_unicode((row or {}).get(u"D_vessel", u"")).strip()
         parts = [u"Опора_сідлова", u"D" + d_s, std_code]
+    elif builder_key == "power_stud":
+        eff_l = resolve_effective_length("power_stud", row, opts.get("length", 140.0), opts.get("variant", u""))
+        parts = [u"Шпилька_енерг", u"{0}x{1}".format(sz_clean, int(round(eff_l))), std_code]
+    elif builder_key == "seismic_anchor":
+        eff_l = resolve_effective_length("seismic_anchor", row, opts.get("length", 115.0))
+        parts = [u"Анкер_сейсм", u"{0}x{1}".format(sz_clean, int(round(eff_l))), std_code]
+    elif builder_key == "branch_nozzle":
+        eff_l = resolve_effective_length("branch_nozzle", row, opts.get("length", 135.0))
+        dn_b = to_unicode((row or {}).get(u"dn_branch", u"")).strip()
+        parts = [u"Штуцер_відгалуж", u"DN{0}_L{1}".format(dn_b, int(round(eff_l))), std_code]
+    elif builder_key == "ribbed_flat_cap":
+        dn_s = to_unicode((row or {}).get(u"dn", u"")).strip()
+        parts = [u"Заглушка_плоска", u"DN" + dn_s, std_code]
+    elif builder_key == "anchor_plate":
+        b_s = to_unicode((row or {}).get(u"B", u"")).strip()
+        l_s = to_unicode((row or {}).get(u"L", u"")).strip()
+        t_v = float(opts.get("wall_t", opt_float(row or {}, u"t_default", 16.0, allow_zero=False)))
+        var_s = to_unicode(opts.get("variant", u"4")).strip() or u"4"
+        parts = [u"Плита_опорна", u"{0}x{1}x{2}".format(b_s, l_s, fmt_num_ua(t_v).replace(u",", u".")), u"{0}отв".format(var_s), std_code]
+    elif builder_key == "tubular_leg_support":
+        eff_l = resolve_effective_length("tubular_leg_support", row, opts.get("length", 700.0))
+        q_s = to_unicode((row or {}).get(u"load_kn", u"")).strip()
+        parts = [u"Опора_стійка", u"Q{0}кН_H{1}".format(q_s, int(round(eff_l))), std_code]
+    elif builder_key == "skirt_support":
+        eff_l = resolve_effective_length("skirt_support", row, opts.get("length", 1400.0))
+        d_s = to_unicode((row or {}).get(u"D_vessel", u"")).strip()
+        parts = [u"Опора_спідниця", u"D{0}_H{1}".format(d_s, int(round(eff_l))), std_code]
+    elif builder_key == "vessel_nozzle_assembly":
+        eff_l = resolve_effective_length("vessel_nozzle_assembly", row, opts.get("length", 240.0))
+        dn_s = to_unicode((row or {}).get(u"dn", u"")).strip()
+        parts = [u"Штуцер_апар", u"DN{0}_L{1}".format(dn_s, int(round(eff_l))), std_code]
+    elif builder_key == "vessel_manway":
+        eff_l = resolve_effective_length("vessel_manway", row, opts.get("length", 340.0))
+        dn_s = to_unicode((row or {}).get(u"dn", u"")).strip()
+        parts = [u"Люк_лаз", u"DN{0}_H{1}".format(dn_s, int(round(eff_l))), std_code]
     else:
         parts = [std_code or u"Деталь", sz_clean]
 
@@ -771,6 +806,27 @@ def get_min_part_length(builder_key, row, variant=u""):
         if to_unicode(variant).strip().lower() == u"angled45":
             return float(math.ceil(h_thr + d_out + 2.0))
         return float(math.ceil(h_thr + 5.0))
+    if bkey == "power_stud":
+        b_thr = opt_float(row, u"b_thr", 32.0, allow_zero=False)
+        return float(math.ceil(2.0 * b_thr + 10.0))
+    if bkey == "seismic_anchor":
+        h_ef = opt_float(row, u"h_ef", 60.0, allow_zero=False)
+        return float(math.ceil(h_ef + 10.0))
+    if bkey == "branch_nozzle":
+        h_col = opt_float(row, u"h_collar", 30.0, allow_zero=False)
+        return float(math.ceil(h_col + 15.0))
+    if bkey == "tubular_leg_support":
+        s_base = opt_float(row, u"s_base", 16.0, allow_zero=False)
+        s_pad = opt_float(row, u"s_pad", 10.0, allow_zero=False)
+        return float(math.ceil(s_base + s_pad + 40.0))
+    if bkey == "skirt_support":
+        s_ring = opt_float(row, u"s_ring", 24.0, allow_zero=False)
+        h_chair = opt_float(row, u"h_chair", 180.0, allow_zero=False)
+        return float(math.ceil(s_ring + h_chair + 50.0))
+    if bkey in ("vessel_nozzle_assembly", "vessel_manway"):
+        b_fl = opt_float(row, u"b_fl", 24.0, allow_zero=False)
+        s_pad = opt_float(row, u"s_pad", 12.0, allow_zero=False)
+        return float(math.ceil(b_fl + s_pad + 30.0))
     return 0.0
 
 
@@ -797,6 +853,12 @@ def resolve_effective_length(builder_key, row, length_val, variant=u""):
         return length
     if bkey == "anchor_bolt":
         min_l = get_min_part_length("anchor_bolt", row, variant)
+        return max(length, min_l)
+    if bkey in (
+        "power_stud", "seismic_anchor", "branch_nozzle",
+        "tubular_leg_support", "skirt_support", "vessel_nozzle_assembly", "vessel_manway",
+    ):
+        min_l = get_min_part_length(bkey, row, variant)
         return max(length, min_l)
     return length
 
@@ -867,7 +929,11 @@ def validate_standard_part_params(builder_key, row, opts):
                     fmt_num_ua(t_small), fmt_num_ua(d_small), fmt_num_ua(0.5 * d_small - 0.25)
                 ),
             )
-    elif bkey in ("anchor_bolt", "parallel_key", "countersunk_screw", "instrument_boss"):
+    elif bkey in (
+        "anchor_bolt", "parallel_key", "countersunk_screw", "instrument_boss",
+        "power_stud", "seismic_anchor", "branch_nozzle",
+        "tubular_leg_support", "skirt_support", "vessel_nozzle_assembly", "vessel_manway",
+    ):
         variant = to_unicode(opts.get("variant", u""))
         min_l = get_min_part_length(bkey, row, variant)
         cur_l = float(opts.get("length", 0.0))
@@ -878,5 +944,14 @@ def validate_standard_part_params(builder_key, row, opts):
                     fmt_num_ua(cur_l), fmt_num_ua(min_l)
                 ),
             )
+    if bkey == "anchor_plate":
+        t_val = float(opts.get("wall_t", opt_float(row, u"t_default", 16.0, allow_zero=False)))
+        if t_val < 2.0:
+            return (False, u"Товщина плити t={0} мм замала (має бути t ≥ 2 мм).".format(fmt_num_ua(t_val)))
+    elif bkey == "skirt_support":
+        d_ves = opt_float(row, u"D_vessel", 0.0, allow_zero=True)
+        t_val = float(opts.get("wall_t", opt_float(row, u"t_default", 12.0, allow_zero=False)))
+        if d_ves > 0.0 and (t_val < 4.0 or 2.0 * t_val >= d_ves - 20.0):
+            return (False, u"Товщина спідниці s={0} мм некоректна для D={1} мм.".format(fmt_num_ua(t_val), fmt_num_ua(d_ves)))
 
     return (True, None)

@@ -26,6 +26,7 @@ IBEAM_STANDARDS = [
     ("rolled/en-10365-ipe.json", "en-10365-ipe", "EN 10365 (IPE) — Європейські двотаври"),
     ("rolled/en-10365-heb.json", "en-10365-heb", "EN 10365 (HEB) — Європейські широкополичні"),
     ("rolled/en-10365-hea.json", "en-10365-hea", "EN 10365 (HEA) — Європейські полегшені"),
+    ("rolled/gost-19425-74.json", "gost-19425-74", "ГОСТ 19425-74 — Двотаври для підвісних шляхів (монорельси 18М–45М)"),
 ]
 
 BENT_CHANNEL_STANDARDS = [

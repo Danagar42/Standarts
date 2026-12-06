@@ -1,7 +1,7 @@
 # Python Script, API Version = V252
 # -*- coding: utf-8 -*-
 """
-StandardParts_SC (v0.17.1) — Компактний лаунчер для Ansys SpaceClaim (API V252).
+StandardParts_SC (v0.18.0) — Компактний лаунчер для Ansys SpaceClaim (API V252).
 Уся логіка винесена в пакет `sp_lib/`, що прискорює запуск і кешує модулі та дані в RAM.
 """
 
@@ -28,7 +28,7 @@ import System.IO as IO
 from System.IO import SearchOption
 import System.Text as Text
 
-LAUNCHER_VERSION = u"0.17.1"
+LAUNCHER_VERSION = u"0.18.0"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 # Постав True лише під час активної розробки sp_lib/, щоб перечитувати модулі без перезапуску SpaceClaim
 DEV_RELOAD_MODULES = False
@@ -38,8 +38,10 @@ REQUIRED_LIB_MODULES = (
     u"data.py",
     u"builders.py",
     u"builders_extra.py",
+    u"builders_npp.py",
     u"preview.py",
     u"preview_extra.py",
+    u"preview_npp.py",
     u"assembly.py",
     u"search.py",
     u"ui.py",

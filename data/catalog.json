@@ -95,6 +95,30 @@
           "csv_file": "bolts/gost-24379-1-t5.csv",
           "has_length": true,
           "default_length": 500
+        },
+        {
+          "id": "hilti-hst3",
+          "name": "Hilti HST3 (ETA C1/C2) — Анкери розпірні сейсмостійкі",
+          "builder": "seismic_anchor",
+          "csv_file": "bolts/hilti-hst3.csv",
+          "has_length": true,
+          "default_length": 115
+        },
+        {
+          "id": "hilti-hda",
+          "name": "Hilti HDA — Анкери підрізні для динамічних і сейсмічних навантажень",
+          "builder": "seismic_anchor",
+          "csv_file": "bolts/hilti-hda.csv",
+          "has_length": true,
+          "default_length": 180
+        },
+        {
+          "id": "hilti-hit-re500",
+          "name": "Hilti HIT-RE 500 + HAS-U — Анкери хімічні сейсмостійкі",
+          "builder": "seismic_anchor",
+          "csv_file": "bolts/hilti-hit-re500.csv",
+          "has_length": true,
+          "default_length": 185
         }
       ]
     },
@@ -203,6 +227,46 @@
           "csv_file": "studs/gost-22038-76.csv",
           "has_length": true,
           "default_length": 60
+        },
+        {
+          "id": "gost-9066-75-b",
+          "name": "ГОСТ 9066-75 (Тип Б) — Шпильки з осьовим отвором",
+          "builder": "power_stud",
+          "csv_file": "studs/gost-9066-75-b.csv",
+          "has_length": true,
+          "default_length": 210
+        },
+        {
+          "id": "gost-9066-75-v",
+          "name": "ГОСТ 9066-75 (Тип В) — Шпильки з проточкою тіла (>300 °C)",
+          "builder": "power_stud",
+          "csv_file": "studs/gost-9066-75-v.csv",
+          "has_length": true,
+          "default_length": 140
+        },
+        {
+          "id": "gost-9066-75-gd",
+          "name": "ГОСТ 9066-75 (Типи Г/Д) — Шпильки з проточкою і отвором",
+          "builder": "power_stud",
+          "csv_file": "studs/gost-9066-75-gd.csv",
+          "has_length": true,
+          "default_length": 210
+        },
+        {
+          "id": "gost-20700-75",
+          "name": "ГОСТ 20700-75 — Шпильки енергообладнання (t > 300 °C)",
+          "builder": "power_stud",
+          "csv_file": "studs/gost-20700-75.csv",
+          "has_length": true,
+          "default_length": 140
+        },
+        {
+          "id": "ost-26-2040-96",
+          "name": "ОСТ 26-2040-96 — Шпильки високого тиску (PN 10–100)",
+          "builder": "power_stud",
+          "csv_file": "studs/ost-26-2040-96.csv",
+          "has_length": true,
+          "default_length": 140
         }
       ]
     },
@@ -274,6 +338,20 @@
           "has_length": false
         },
         {
+          "id": "gost-20700-75",
+          "name": "ГОСТ 20700-75 — Гайки енергетичні (t > 300 °C)",
+          "builder": "hex_nut",
+          "csv_file": "nuts/gost-20700-75.csv",
+          "has_length": false
+        },
+        {
+          "id": "ost-26-2041-96-t1",
+          "name": "ОСТ 26-2041-96 (Тип 1) — Гайки високого тиску",
+          "builder": "hex_nut",
+          "csv_file": "nuts/ost-26-2041-96-t1.csv",
+          "has_length": false
+        },
+        {
           "id": "din-6923",
           "name": "DIN 6923 / EN 1661 — Гайки шестигранні з фланцем",
           "builder": "flange_nut",
@@ -285,6 +363,13 @@
           "name": "ГОСТ 11860-85 / DIN 1587 — Гайки ковпачкові",
           "builder": "cap_nut",
           "csv_file": "nuts/gost-11860-85.csv",
+          "has_length": false
+        },
+        {
+          "id": "ost-26-2041-96-t2",
+          "name": "ОСТ 26-2041-96 (Тип 2) — Гайки ковпачкові високого тиску",
+          "builder": "cap_nut",
+          "csv_file": "nuts/ost-26-2041-96-t2.csv",
           "has_length": false
         },
         {
@@ -445,6 +530,22 @@
           "flange_type": "weld_neck",
           "csv_file": "flanges/gost-28759-3-90.csv",
           "has_length": false
+        },
+        {
+          "id": "gost-9399-81",
+          "name": "ГОСТ 9399-81 — Фланці приварні під лінзові прокладки (PN 20–100 МПа)",
+          "builder": "flange",
+          "flange_type": "weld_neck",
+          "csv_file": "flanges/gost-9399-81.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-22790-89",
+          "name": "ГОСТ 22790-89 — Фланці високого тиску (PN 20–64 МПа)",
+          "builder": "flange",
+          "flange_type": "weld_neck",
+          "csv_file": "flanges/gost-22790-89.csv",
+          "has_length": false
         }
       ]
     },
@@ -527,6 +628,22 @@
           "name": "EN 10220 — Труби сталеві (євроряд)",
           "builder": "round_pipe",
           "csv_file": "pipes/en-10220.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-9941-81",
+          "name": "ГОСТ 9941-81 — Труби нержавіючі холоднодеформ. (08Х18Н10Т)",
+          "builder": "round_pipe",
+          "csv_file": "pipes/gost-9941-81.csv",
+          "has_length": true,
+          "default_length": 1000
+        },
+        {
+          "id": "gost-9940-81",
+          "name": "ГОСТ 9940-81 — Труби нержавіючі гарячодеформ. (08Х18Н10Т)",
+          "builder": "round_pipe",
+          "csv_file": "pipes/gost-9940-81.csv",
           "has_length": true,
           "default_length": 1000
         }
@@ -617,6 +734,20 @@
           "builder": "pipe_tee",
           "csv_file": "fittings/gost-17376-2001-1.csv",
           "has_length": false
+        },
+        {
+          "id": "ost-24-125-16",
+          "name": "ОСТ 24.125.16-89 — Трійники точені/штамповані АЕС (08Х18Н10Т)",
+          "builder": "pipe_tee",
+          "csv_file": "fittings/ost-24-125-16.csv",
+          "has_length": false
+        },
+        {
+          "id": "ost-34-10-762",
+          "name": "ОСТ 34-10-762-97 — Трійники штампозварні ТЕС/АЕС",
+          "builder": "pipe_tee",
+          "csv_file": "fittings/ost-34-10-762.csv",
+          "has_length": false
         }
       ]
     },
@@ -651,6 +782,42 @@
           "builder": "flange_blind",
           "csv_file": "fittings/en-1092-1-05.csv",
           "has_length": false
+        },
+        {
+          "id": "ost-34-10-758",
+          "name": "ОСТ 34-10-758-97 — Заглушки плоскі приварні ТЕС/АЕС",
+          "builder": "ribbed_flat_cap",
+          "csv_file": "fittings/ost-34-10-758.csv",
+          "has_length": false
+        },
+        {
+          "id": "ost-34-10-759",
+          "name": "ОСТ 34-10-759-97 — Заглушки плоскі приварні з ребрами ТЕС/АЕС",
+          "builder": "ribbed_flat_cap",
+          "csv_file": "fittings/ost-34-10-759.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Трубопроводи та фланці",
+      "category": "Штуцери",
+      "standards": [
+        {
+          "id": "ost-24-125-11",
+          "name": "ОСТ 24.125.11-89 — Штуцери приварні АЕС (08Х18Н10Т)",
+          "builder": "branch_nozzle",
+          "csv_file": "fittings/ost-24-125-11.csv",
+          "has_length": true,
+          "default_length": 135
+        },
+        {
+          "id": "ost-34-10-761",
+          "name": "ОСТ 34-10-761-97 — Штуцери приварні ТЕС/АЕС",
+          "builder": "branch_nozzle",
+          "csv_file": "fittings/ost-34-10-761.csv",
+          "has_length": true,
+          "default_length": 170
         }
       ]
     },
@@ -764,6 +931,14 @@
           "csv_file": "rolled/en-10365-hea.csv",
           "has_length": true,
           "default_length": 1000
+        },
+        {
+          "id": "gost-19425-74",
+          "name": "ГОСТ 19425-74 — Двотаври для підвісних шляхів (монорельси 18М–45М)",
+          "builder": "steel_ibeam",
+          "csv_file": "rolled/gost-19425-74.csv",
+          "has_length": true,
+          "default_length": 1000
         }
       ]
     },
@@ -866,6 +1041,57 @@
           "builder": "saddle_support",
           "csv_file": "equipment/ost-26-2091-93.csv",
           "has_length": false
+        },
+        {
+          "id": "ost-26-2092-93",
+          "name": "ОСТ 26-2092-93 — Опори стійкові трубчасті вертикальних апаратів",
+          "builder": "tubular_leg_support",
+          "csv_file": "equipment/ost-26-2092-93.csv",
+          "has_length": true,
+          "default_length": 700
+        },
+        {
+          "id": "ost-26-291-94",
+          "name": "ОСТ 26-291-94 — Опори циліндричні (спідниці) вертикальних апаратів",
+          "builder": "skirt_support",
+          "csv_file": "equipment/ost-26-291-94.csv",
+          "has_length": true,
+          "default_length": 1400
+        }
+      ]
+    },
+    {
+      "group": "Обладнання",
+      "category": "Опорні плити",
+      "standards": [
+        {
+          "id": "npp-anchor-plates",
+          "name": "Серія 1.400-15 / АЕС — Плити анкерні та закладні опорні",
+          "builder": "anchor_plate",
+          "csv_file": "equipment/npp-anchor-plates.csv",
+          "has_length": false
+        }
+      ]
+    },
+    {
+      "group": "Обладнання",
+      "category": "Штуцери та люки",
+      "standards": [
+        {
+          "id": "ost-26-2001-nozzles",
+          "name": "ОСТ 26-2001..2013 — Штуцери посудин у зборі (з фланцем і заглушкою)",
+          "builder": "vessel_nozzle_assembly",
+          "csv_file": "equipment/ost-26-2001-nozzles.csv",
+          "has_length": true,
+          "default_length": 240
+        },
+        {
+          "id": "ost-26-2003-83",
+          "name": "ОСТ 26-2003-83 — Люки-лази круглі для посудин та апаратів",
+          "builder": "vessel_manway",
+          "csv_file": "equipment/ost-26-2003-83.csv",
+          "has_length": true,
+          "default_length": 340
         }
       ]
     },

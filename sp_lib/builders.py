@@ -44,11 +44,13 @@ FASTENER_BUILDERS = (
     "hex_bolt",
     "flange_bolt",
     "anchor_bolt",
+    "seismic_anchor",
     "eye_bolt",
     "socket_cap_screw",
     "countersunk_screw",
     "set_screw",
     "stud",
+    "power_stud",
     "parallel_key",
     "dowel_pin",
     "circlip",
@@ -2108,6 +2110,9 @@ from sp_lib.builders_extra import (
     compute_eccentric_reducer_section,
 )
 BUILDER_REGISTRY.update(EXTRA_BUILDER_REGISTRY)
+
+from sp_lib.builders_npp import NPP_BUILDER_REGISTRY
+BUILDER_REGISTRY.update(NPP_BUILDER_REGISTRY)
 
 
 # ==============================================================================

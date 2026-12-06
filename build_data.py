@@ -146,6 +146,15 @@ from data_builders.equipment import (
     build_lifting_lugs,
     build_bearings,
 )
+from data_builders.npp import (
+    build_power_studs,
+    build_seismic_anchors,
+    build_npp_branch_nozzles,
+    build_npp_flat_caps,
+    build_npp_anchor_plates,
+    build_npp_vessel_supports,
+    build_npp_nozzles_and_manways,
+)
 
 
 def cleanup_stale_csvs(catalog):
@@ -172,9 +181,9 @@ def main():
     pitch_map = load_pitch_map()
     categories = [
         {"group": "Кріплення", "category": "Болти", "standards": build_bolts(pitch_map) + build_flange_bolts(pitch_map) + build_eye_bolts(pitch_map)},
-        {"group": "Кріплення", "category": "Анкерні болти", "standards": build_anchor_bolts(pitch_map)},
+        {"group": "Кріплення", "category": "Анкерні болти", "standards": build_anchor_bolts(pitch_map) + build_seismic_anchors(pitch_map)},
         {"group": "Кріплення", "category": "Гвинти", "standards": build_screws(pitch_map) + build_extra_screws(pitch_map)},
-        {"group": "Кріплення", "category": "Шпильки", "standards": build_studs(pitch_map)},
+        {"group": "Кріплення", "category": "Шпильки", "standards": build_studs(pitch_map) + build_power_studs(pitch_map)},
         {"group": "Кріплення", "category": "Гайки", "standards": build_nuts(pitch_map) + build_extra_nuts(pitch_map)},
         {"group": "Кріплення", "category": "Шайби", "standards": build_washers() + build_spring_washers()},
         {"group": "Кріплення", "category": "Деталі валів", "standards": build_shaft_fasteners()},
@@ -184,14 +193,17 @@ def main():
         {"group": "Трубопроводи та фланці", "category": "Відводи", "standards": build_elbows()},
         {"group": "Трубопроводи та фланці", "category": "Переходи", "standards": build_reducers()},
         {"group": "Трубопроводи та фланці", "category": "Трійники", "standards": build_tees()},
-        {"group": "Трубопроводи та фланці", "category": "Заглушки", "standards": build_caps()},
+        {"group": "Трубопроводи та фланці", "category": "Заглушки", "standards": build_caps() + build_npp_flat_caps()},
+        {"group": "Трубопроводи та фланці", "category": "Штуцери", "standards": build_npp_branch_nozzles()},
         {"group": "Трубопроводи та фланці", "category": "Днища", "standards": build_heads()},
         {"group": "Металопрокат", "category": "Швелери", "standards": build_channels()},
         {"group": "Металопрокат", "category": "Двотаври", "standards": build_ibeams()},
         {"group": "Металопрокат", "category": "Кутики", "standards": build_angles()},
         {"group": "Металопрокат", "category": "Профільні труби", "standards": build_rect_tubes()},
         {"group": "Металопрокат", "category": "Сортовий прокат", "standards": build_bars()},
-        {"group": "Обладнання", "category": "Опори апаратів", "standards": build_vessel_supports()},
+        {"group": "Обладнання", "category": "Опори апаратів", "standards": build_vessel_supports() + build_npp_vessel_supports()},
+        {"group": "Обладнання", "category": "Опорні плити", "standards": build_npp_anchor_plates()},
+        {"group": "Обладнання", "category": "Штуцери та люки", "standards": build_npp_nozzles_and_manways()},
         {"group": "Обладнання", "category": "Бобишки та хомути", "standards": build_bosses_and_clamps()},
         {"group": "Обладнання", "category": "Такелажні вушка", "standards": build_lifting_lugs()},
         {"group": "Обладнання", "category": "Підшипники кочення", "standards": build_bearings()},

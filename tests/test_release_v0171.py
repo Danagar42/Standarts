@@ -30,21 +30,22 @@ class TestReleaseV0171(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.disposables = install_mock_clr()
-        from sp_lib import data, search
+        from sp_lib import core, data, search
+        cls.core = core
         cls.data = data
         cls.search = search
         cls.dm = data.DataManager(ROOT_DIR)
 
     def test_version_consistency_v0171(self):
         ver = deploy.verify_versions(ROOT_DIR)
-        self.assertEqual(ver, "0.17.1")
+        self.assertEqual(ver, self.core.APP_VERSION)
 
         for doc_name in ("README.md", "CHANGELOG.md"):
             doc_path = os.path.join(ROOT_DIR, doc_name)
             self.assertTrue(os.path.isfile(doc_path), "Missing " + doc_name)
             with open(doc_path, "r", encoding="utf-8") as f:
                 txt = f.read()
-            self.assertIn("0.17.1", txt)
+            self.assertIn(ver, txt)
 
     def test_recents_and_favorites_pure_helpers(self):
         recents = []
@@ -177,7 +178,7 @@ class TestReleaseV0171(unittest.TestCase):
             res_dry = deploy.deploy_release(
                 ROOT_DIR, target, dry_run=True, skip_build=True, skip_tests=True, create_target=True
             )
-            self.assertEqual(res_dry["version"], "0.17.1")
+            self.assertEqual(res_dry["version"], self.core.APP_VERSION)
             self.assertTrue(res_dry["dry_run"])
             self.assertGreater(res_dry["copied"], 10)
             self.assertFalse(os.path.exists(target))

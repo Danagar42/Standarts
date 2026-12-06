@@ -1,0 +1,64 @@
+{
+  "id": "ost-26-2041-96-t1",
+  "document": "ОСТ 26-2041-96 (Тип 1)",
+  "title": "Гайки шестигранні високі для високого тиску",
+  "unit": "mm",
+  "sizes": {
+    "16": {
+      "acrossFlatsMm": 24.0,
+      "heightMm": 18.4
+    },
+    "20": {
+      "acrossFlatsMm": 30.0,
+      "heightMm": 23.0
+    },
+    "24": {
+      "acrossFlatsMm": 36.0,
+      "heightMm": 27.6
+    },
+    "27": {
+      "acrossFlatsMm": 41.0,
+      "heightMm": 31.0
+    },
+    "30": {
+      "acrossFlatsMm": 46.0,
+      "heightMm": 34.5
+    },
+    "36": {
+      "acrossFlatsMm": 55.0,
+      "heightMm": 41.4
+    },
+    "42": {
+      "acrossFlatsMm": 65.0,
+      "heightMm": 48.3
+    },
+    "48": {
+      "acrossFlatsMm": 75.0,
+      "heightMm": 55.2
+    },
+    "56": {
+      "acrossFlatsMm": 85.0,
+      "heightMm": 64.4
+    },
+    "64": {
+      "acrossFlatsMm": 95.0,
+      "heightMm": 73.6
+    },
+    "72": {
+      "acrossFlatsMm": 105.0,
+      "heightMm": 82.8
+    },
+    "80": {
+      "acrossFlatsMm": 115.0,
+      "heightMm": 92.0
+    },
+    "90": {
+      "acrossFlatsMm": 130.0,
+      "heightMm": 103.5
+    },
+    "100": {
+      "acrossFlatsMm": 145.0,
+      "heightMm": 115.0
+    }
+  }
+}

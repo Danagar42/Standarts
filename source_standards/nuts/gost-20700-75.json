@@ -1,0 +1,68 @@
+{
+  "id": "gost-20700-75",
+  "document": "ГОСТ 20700-75",
+  "title": "Гайки шестигранні енергетичні (t > 300 °C)",
+  "unit": "mm",
+  "sizes": {
+    "16": {
+      "acrossFlatsMm": 24.0,
+      "heightMm": 19.2
+    },
+    "20": {
+      "acrossFlatsMm": 30.0,
+      "heightMm": 24.0
+    },
+    "24": {
+      "acrossFlatsMm": 36.0,
+      "heightMm": 28.8
+    },
+    "27": {
+      "acrossFlatsMm": 41.0,
+      "heightMm": 32.4
+    },
+    "30": {
+      "acrossFlatsMm": 46.0,
+      "heightMm": 36.0
+    },
+    "36": {
+      "acrossFlatsMm": 55.0,
+      "heightMm": 43.2
+    },
+    "42": {
+      "acrossFlatsMm": 65.0,
+      "heightMm": 50.4
+    },
+    "48": {
+      "acrossFlatsMm": 75.0,
+      "heightMm": 57.6
+    },
+    "56": {
+      "acrossFlatsMm": 85.0,
+      "heightMm": 67.2
+    },
+    "64": {
+      "acrossFlatsMm": 95.0,
+      "heightMm": 76.8
+    },
+    "72": {
+      "acrossFlatsMm": 105.0,
+      "heightMm": 86.4
+    },
+    "80": {
+      "acrossFlatsMm": 115.0,
+      "heightMm": 96.0
+    },
+    "90": {
+      "acrossFlatsMm": 130.0,
+      "heightMm": 108.0
+    },
+    "100": {
+      "acrossFlatsMm": 145.0,
+      "heightMm": 120.0
+    },
+    "125": {
+      "acrossFlatsMm": 180.0,
+      "heightMm": 150.0
+    }
+  }
+}

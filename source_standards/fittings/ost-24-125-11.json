@@ -1,0 +1,98 @@
+{
+  "id": "ost-24-125-11",
+  "document": "ОСТ 24.125.11-89",
+  "title": "Штуцери приварні для відгалужень трубопроводів АЕС (08Х18Н10Т)",
+  "unit": "mm",
+  "items": [
+    {
+      "dn_branch": 15,
+      "dn_run": 80,
+      "D_branch": 18.0,
+      "t_branch": 2.5,
+      "D_base": 32.0,
+      "D_run": 89.0,
+      "h_collar": 25.0,
+      "def_len": 80.0
+    },
+    {
+      "dn_branch": 20,
+      "dn_run": 100,
+      "D_branch": 25.0,
+      "t_branch": 3.0,
+      "D_base": 40.0,
+      "D_run": 108.0,
+      "h_collar": 28.0,
+      "def_len": 90.0
+    },
+    {
+      "dn_branch": 25,
+      "dn_run": 150,
+      "D_branch": 32.0,
+      "t_branch": 3.5,
+      "D_base": 48.0,
+      "D_run": 159.0,
+      "h_collar": 32.0,
+      "def_len": 100.0
+    },
+    {
+      "dn_branch": 32,
+      "dn_run": 150,
+      "D_branch": 38.0,
+      "t_branch": 4.0,
+      "D_base": 56.0,
+      "D_run": 159.0,
+      "h_collar": 35.0,
+      "def_len": 110.0
+    },
+    {
+      "dn_branch": 40,
+      "dn_run": 200,
+      "D_branch": 45.0,
+      "t_branch": 4.5,
+      "D_base": 65.0,
+      "D_run": 219.0,
+      "h_collar": 40.0,
+      "def_len": 120.0
+    },
+    {
+      "dn_branch": 50,
+      "dn_run": 200,
+      "D_branch": 57.0,
+      "t_branch": 5.0,
+      "D_base": 80.0,
+      "D_run": 219.0,
+      "h_collar": 45.0,
+      "def_len": 135.0
+    },
+    {
+      "dn_branch": 80,
+      "dn_run": 250,
+      "D_branch": 89.0,
+      "t_branch": 6.5,
+      "D_base": 118.0,
+      "D_run": 273.0,
+      "h_collar": 55.0,
+      "def_len": 160.0
+    },
+    {
+      "dn_branch": 100,
+      "dn_run": 300,
+      "D_branch": 108.0,
+      "t_branch": 8.0,
+      "D_base": 140.0,
+      "D_run": 325.0,
+      "h_collar": 60.0,
+      "def_len": 180.0
+    },
+    {
+      "dn_branch": 150,
+      "dn_run": 400,
+      "D_branch": 159.0,
+      "t_branch": 10.0,
+      "D_base": 198.0,
+      "D_run": 426.0,
+      "h_collar": 75.0,
+      "def_len": 220.0
+    }
+  ]
+}
