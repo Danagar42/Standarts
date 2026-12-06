@@ -21,6 +21,10 @@ ROOT_FILES = (
     "CHANGELOG.md",
 )
 
+EXTRA_FILES = (
+    (os.path.join("docs", "StandardParts_SC_Presentation.html"), "StandardParts_SC_Presentation.html"),
+)
+
 DIR_SPECS = (
     ("sp_lib", (".py",)),
     ("data_builders", (".py",)),
@@ -149,6 +153,15 @@ def deploy_release(repo_root, target_dir, dry_run=False, skip_build=False, skip_
         c, u = sync_single_file(
             os.path.join(repo_root, fname),
             os.path.join(target_dir, fname),
+            dry_run=dry_run,
+        )
+        totals["copied"] += c
+        totals["unchanged"] += u
+
+    for src_rel, dst_rel in EXTRA_FILES:
+        c, u = sync_single_file(
+            os.path.join(repo_root, src_rel),
+            os.path.join(target_dir, dst_rel),
             dry_run=dry_run,
         )
         totals["copied"] += c

@@ -192,6 +192,7 @@ class TestReleaseV0171(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(target, "sp_lib", "ui.py")))
             self.assertTrue(os.path.isfile(os.path.join(target, "data", "catalog.json")))
             self.assertTrue(os.path.isfile(os.path.join(target, "README.md")))
+            self.assertTrue(os.path.isfile(os.path.join(target, "StandardParts_SC_Presentation.html")))
             self.assertFalse(os.path.exists(os.path.join(target, "tests")))
             self.assertFalse(os.path.exists(os.path.join(target, "deploy.py")))
             self.assertFalse(os.path.exists(os.path.join(target, "audit_report_v017.md")))

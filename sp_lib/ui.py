@@ -46,6 +46,7 @@ from sp_lib.builders import (
     FASTENER_BUILDERS,
     BUILDER_REGISTRY,
     CAEHelper,
+    build_standalone_pretension_spec,
     get_flange_default_pipe_wall,
 )
 from sp_lib.preview import UITheme, PartPreviewRenderer
@@ -3253,13 +3254,22 @@ class StandardPartsForm(object):
                     options["wall_t1"] = float(self.num_wall_t1.Value)
 
                 sw = make_stopwatch()
-                built = BUILDER_REGISTRY[builder_key](LocalFrame.world(), row, options)
+                lf_world = LocalFrame.world()
+                built = BUILDER_REGISTRY[builder_key](lf_world, row, options)
                 t_build = sw.ElapsedMilliseconds
                 sw.Restart()
 
                 grp_name = make_part_group_name(builder_key, std_meta, row, options)
                 is_fastener = (builder_key in FASTENER_BUILDERS)
-                dbs = CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=is_fastener)
+                pt_spec = build_standalone_pretension_spec(builder_key, lf_world, row, options, built)
+                dbs = CAEHelper.commit_bodies(
+                    grp_name,
+                    built,
+                    create_component=True,
+                    create_ns=False,
+                    white_color=is_fastener,
+                    pretension_spec=pt_spec,
+                )
                 if builder_key == "standalone_gasket" and dbs:
                     CAEHelper._set_color(dbs, Drawing.Color.FromArgb(95, 108, 124))
                 print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))

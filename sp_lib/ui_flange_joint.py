@@ -491,7 +491,12 @@ class FlangeJointController(object):
             std_code,
         ).replace(u" ", u"_")
 
-        CAEHelper.commit_assembly(asm_name, res["main_items"], res["fastener_items"])
+        CAEHelper.commit_assembly(
+            asm_name,
+            res["main_items"],
+            res["fastener_items"],
+            pretension_spec=res.get("pretension_spec"),
+        )
         t_commit = sw.ElapsedMilliseconds
         print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, t_commit))
         return asm_name

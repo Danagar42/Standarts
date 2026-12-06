@@ -518,7 +518,14 @@ class FastenerKitController(object):
         t_build = sw.ElapsedMilliseconds
         sw.Restart()
 
-        CAEHelper.commit_bodies(res["group_name"], res["items"], create_component=True, create_ns=False, white_color=True)
+        CAEHelper.commit_bodies(
+            res["group_name"],
+            res["items"],
+            create_component=True,
+            create_ns=False,
+            white_color=True,
+            pretension_spec=res.get("pretension_spec"),
+        )
         t_commit = sw.ElapsedMilliseconds
         print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, t_commit))
         return res["group_name"]

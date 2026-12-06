@@ -316,15 +316,23 @@ class _FakeBody(object):
         return _FakeBody("loft", pts_m=pts_m, is_closed=is_closed)
 
 
-def _make_face(parent_db, geom_type="Plane", radius=0.0, axis=None):
+def _make_face(parent_db, geom_type="Plane", radius=0.0, axis=None, z_bounds_m=None):
     geom = types.SimpleNamespace(
         GetType=lambda: types.SimpleNamespace(Name=geom_type),
         Radius=float(radius),
         Axis=axis,
     )
+    shape_ns = types.SimpleNamespace(Geometry=geom)
+    if z_bounds_m is not None:
+        z0, z1 = float(z_bounds_m[0]), float(z_bounds_m[1])
+        box = types.SimpleNamespace(
+            MinCorner=types.SimpleNamespace(X=0.0, Y=0.0, Z=z0),
+            MaxCorner=types.SimpleNamespace(X=0.0, Y=0.0, Z=z1),
+        )
+        shape_ns.GetBoundingBox = lambda *args: box
     return types.SimpleNamespace(
         parent_db=parent_db,
-        Shape=types.SimpleNamespace(Geometry=geom),
+        Shape=shape_ns,
     )
 
 
@@ -351,6 +359,7 @@ class _FakeDesignBody(object):
 class _FakeRoot(object):
     def __init__(self):
         self.Bodies = _FakeList()
+        self.Groups = []
         self.Document = object()
 
 
@@ -529,6 +538,17 @@ def bind_mock_sc_api(builders_mod):
                     seen_dbs.add(id(pdb))
                     pdb.Shape.ops.append(("split_face", len(faces)))
 
+    class _FakeSelection(_FakeList):
+        def CreateAGroup(self, name):
+            root.Groups.append((name, list(self)))
+
+    def _make_sel(x):
+        if isinstance(x, _FakeSelection):
+            return x
+        if isinstance(x, (list, tuple)):
+            return _FakeSelection(x)
+        return _FakeSelection([x])
+
     sc_globals = {
         "Point": type("Pt", (), {"Create": staticmethod(lambda x, y, z: (float(x), float(y), float(z)))}),
         "Direction": type("Dir", (), {"Create": staticmethod(lambda x, y, z: (float(x), float(y), float(z)))}),
@@ -545,7 +565,10 @@ def bind_mock_sc_api(builders_mod):
         "ITrimmedCurve": object,
         "Profile": lambda pln, segs: (pln, list(segs)),
         "Body": _FakeBody,
-        "Matrix": type("Mat", (), {"CreateTranslation": staticmethod(lambda v: ("tr", v))}),
+        "Matrix": type("Mat", (), {
+            "CreateTranslation": staticmethod(lambda v: ("tr", v)),
+            "Identity": ("identity",),
+        }),
         "Vector": type("Vec", (), {"Create": staticmethod(lambda x, y, z: (float(x), float(y), float(z)))}),
         "GetRootPart": lambda: root,
         "DesignBody": _FakeDesignBody,
@@ -558,10 +581,10 @@ def bind_mock_sc_api(builders_mod):
         "Loft": _Loft,
         "LoftOptions": lambda: types.SimpleNamespace(IsRuled=True, GeometryCommandOptions=None),
         "GeometryCommandOptions": lambda: types.SimpleNamespace(ExtrudeType=None),
-        "FaceSelection": type("FS", (), {"Create": staticmethod(lambda x: x)}),
-        "BodySelection": type("BS", (), {"Create": staticmethod(lambda x: x)}),
-        "CurveSelection": type("CSel", (), {"Create": staticmethod(lambda x: x)}),
-        "Selection": type("Sel", (), {"Create": staticmethod(lambda x: x), "Empty": staticmethod(lambda: [])}),
+        "FaceSelection": type("FS", (), {"Create": staticmethod(_make_sel)}),
+        "BodySelection": type("BS", (), {"Create": staticmethod(_make_sel)}),
+        "CurveSelection": type("CSel", (), {"Create": staticmethod(_make_sel)}),
+        "Selection": type("Sel", (), {"Create": staticmethod(_make_sel), "Empty": staticmethod(lambda: _FakeSelection())}),
         "Delete": type("Del", (), {"Execute": staticmethod(_delete_execute)}),
         "SplitFace": type("SF", (), {"ByCutter": staticmethod(_split_face_by_cutter)}),
         "ProjectToSolid": type("PTS", (), {"Execute": staticmethod(lambda *a: None)}),

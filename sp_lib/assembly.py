@@ -837,6 +837,7 @@ def build_flange_joint(lf, dm, row, options):
     fastener_type = to_unicode(opts.get("fastener_type", u"stud")).strip().lower()
     has_washers = bool(opts.get("has_washers", True))
     fastener_items = []
+    pretension_spec = None
 
     if fastener_type != u"none":
         n_holes = req_int(row, u"n", min_val=1)
@@ -877,6 +878,8 @@ def build_flange_joint(lf, dm, row, options):
         f_sz = f_pack["size"]
 
         # 3a. Прототип та клонування болтів / шпильок (із розрізом стержня під Bolt Pretension)
+        rod_names = []
+        r_shank_mm = 0.5 * req_float(main_row, u"d")
         if fastener_type == u"bolt":
             z_bolt_0 = z_back_1 - t_w
             lf_bolt = LocalFrame(
@@ -893,7 +896,11 @@ def build_flange_joint(lf, dm, row, options):
             })[0][1]
             main_clones = GeoPrimitives.clone_body_circle(lf, proto_main, r_pitch, n_holes, half_step=True)
             for idx, b in enumerate(main_clones, start=1):
-                fastener_items.append((u"Болт_{0}x{1}_{2}".format(f_sz, int(round(f_len)), idx), b))
+                b_name = u"Болт_{0}x{1}_{2}".format(f_sz, int(round(f_len)), idx)
+                rod_names.append(b_name)
+                fastener_items.append((b_name, b))
+            el_tag = u"Болт"
+            pt_z_range = (z_bolt_0, z_back_2 + t_w)
         else:
             z_stud_0 = z_mid - 0.5 * f_len
             lf_stud = LocalFrame(
@@ -910,7 +917,19 @@ def build_flange_joint(lf, dm, row, options):
             })[0][1]
             main_clones = GeoPrimitives.clone_body_circle(lf, proto_main, r_pitch, n_holes, half_step=True)
             for idx, b in enumerate(main_clones, start=1):
-                fastener_items.append((u"Шпилька_{0}x{1}_{2}".format(f_sz, int(round(f_len)), idx), b))
+                b_name = u"Шпилька_{0}x{1}_{2}".format(f_sz, int(round(f_len)), idx)
+                rod_names.append(b_name)
+                fastener_items.append((b_name, b))
+            el_tag = u"Шпилька"
+            pt_z_range = (z_back_1 - t_w, z_back_2 + t_w)
+
+        pretension_spec = {
+            "ns_name": u"Bolt Pretension {0}_{1}x{2}".format(el_tag, f_sz, int(round(f_len))),
+            "body_names": rod_names,
+            "lf": lf,
+            "shank_radius_mm": r_shank_mm,
+            "z_range_mm": pt_z_range,
+        }
 
         # 3b. Прототип та клонування гайок
         proto_nut = build_hex_nut(lf, nut_row, {"lod": lod})[0][1]
@@ -961,6 +980,7 @@ def build_flange_joint(lf, dm, row, options):
         "gasket_spec": g_spec,
         "face_1": face_1,
         "face_2": face_2,
+        "pretension_spec": pretension_spec,
     }
 
 
@@ -1298,6 +1318,8 @@ def build_fastener_circle(lf, dm, options):
     items = []
 
     # 1. Стрижні (болти, гвинти або шпильки — із розрізом поверхні під Bolt Pretension)
+    rod_names = []
+    r_shank_mm = 0.5 * req_float(main_row, u"d")
     if ftype in (u"bolt", u"socket_screw"):
         z_bolt_0 = z_back_1 - t_w1
         lf_bolt = LocalFrame(
@@ -1321,7 +1343,10 @@ def build_fastener_circle(lf, dm, options):
             el_tag = u"Болт"
         clones = GeoPrimitives.clone_body_circle(lf, proto_main, r_pitch, n_count, half_step=half_step)
         for idx, b in enumerate(clones, start=1):
-            items.append((u"{0}_{1}x{2}_{3}".format(el_tag, f_sz, int(round(f_len)), idx), b))
+            b_name = u"{0}_{1}x{2}_{3}".format(el_tag, f_sz, int(round(f_len)), idx)
+            rod_names.append(b_name)
+            items.append((b_name, b))
+        pt_z_range = (z_bolt_0, (z_back_2 + t_w2) if has_nut2 else z_back_2)
     else:
         if has_nut2 and (not has_nut1):
             z_stud_0 = z_back_1 - t_w1
@@ -1343,7 +1368,22 @@ def build_fastener_circle(lf, dm, options):
         })[0][1]
         clones = GeoPrimitives.clone_body_circle(lf, proto_main, r_pitch, n_count, half_step=half_step)
         for idx, b in enumerate(clones, start=1):
-            items.append((u"Шпилька_{0}x{1}_{2}".format(f_sz, int(round(f_len)), idx), b))
+            b_name = u"Шпилька_{0}x{1}_{2}".format(f_sz, int(round(f_len)), idx)
+            rod_names.append(b_name)
+            items.append((b_name, b))
+        el_tag = u"Шпилька"
+        pt_z_range = (
+            (z_back_1 - t_w1) if has_nut1 else z_back_1,
+            (z_back_2 + t_w2) if has_nut2 else z_back_2,
+        )
+
+    pretension_spec = {
+        "ns_name": u"Bolt Pretension {0}_{1}x{2}".format(el_tag, f_sz, int(round(f_len))),
+        "body_names": rod_names,
+        "lf": lf,
+        "shank_radius_mm": r_shank_mm,
+        "z_range_mm": pt_z_range,
+    }
 
     # 2. Гайки
     if (has_nut1 or has_nut2) and nut_row is not None:
@@ -1403,4 +1443,5 @@ def build_fastener_circle(lf, dm, options):
         "items": items,
         "group_name": group_name,
         "length": f_len,
+        "pretension_spec": pretension_spec,
     }

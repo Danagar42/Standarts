@@ -29,6 +29,7 @@ from sp_lib.core import (
     opt_float,
     req_int,
     get_parsed_faces,
+    resolve_effective_length,
     make_stopwatch,
 )
 
@@ -2151,7 +2152,130 @@ class CAEHelper(object):
             CAEHelper._set_color(design_bodies, Drawing.Color.White)
 
     @staticmethod
-    def commit_bodies(group_name, body_items, create_component=True, create_ns=False, white_color=True):
+    def _face_center_world_mm(design_face):
+        """Повертає приблизний центр грані у світових координатах (мм) для вибору секції Bolt Pretension."""
+        mat_id = getattr(Matrix, "Identity", None) if "Matrix" in globals() else None
+        shape = getattr(design_face, "Shape", None)
+        if shape is not None and hasattr(shape, "GetBoundingBox"):
+            try:
+                box = shape.GetBoundingBox(mat_id) if mat_id is not None else shape.GetBoundingBox()
+                if box is not None:
+                    return (
+                        (box.MinCorner.X + box.MaxCorner.X) * 500.0,
+                        (box.MinCorner.Y + box.MaxCorner.Y) * 500.0,
+                        (box.MinCorner.Z + box.MaxCorner.Z) * 500.0,
+                    )
+            except Exception:
+                pass
+        if hasattr(design_face, "EvalMid"):
+            try:
+                ev = design_face.EvalMid()
+                pt = getattr(ev, "Point", None)
+                if pt is not None:
+                    return (pt.X * 1000.0, pt.Y * 1000.0, pt.Z * 1000.0)
+            except Exception:
+                pass
+        if hasattr(design_face, "GetBoundingBox"):
+            try:
+                box = design_face.GetBoundingBox(mat_id) if mat_id is not None else design_face.GetBoundingBox()
+                if box is not None:
+                    return (
+                        (box.MinCorner.X + box.MaxCorner.X) * 500.0,
+                        (box.MinCorner.Y + box.MaxCorner.Y) * 500.0,
+                        (box.MinCorner.Z + box.MaxCorner.Z) * 500.0,
+                    )
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def find_pretension_face(design_body, lf, shank_radius_mm, z_range_mm=None):
+        """Знаходить циліндричну грань стержня під Bolt Pretension у межах z_range_mm (локальна СК lf)."""
+        if design_body is None or lf is None or shank_radius_mm is None or float(shank_radius_mm) <= 0.0:
+            return None
+        r_target_m = float(shank_radius_mm) * MM
+        r_tol_m = max(0.05 * MM, 0.02 * r_target_m)
+        candidates = []
+        for f in getattr(design_body, "Faces", []) or []:
+            try:
+                geom = f.Shape.Geometry
+                if geom.GetType().Name != "Cylinder":
+                    continue
+                if abs(geom.Radius - r_target_m) > r_tol_m:
+                    continue
+                ax = getattr(geom, "Axis", None)
+                if ax is not None:
+                    d = getattr(ax, "Direction", None)
+                    if d is not None:
+                        dot = abs(d.X * lf.z[0] + d.Y * lf.z[1] + d.Z * lf.z[2])
+                        if dot < 0.99:
+                            continue
+                candidates.append(f)
+            except Exception:
+                pass
+
+        if not candidates:
+            return None
+        if len(candidates) == 1 or z_range_mm is None:
+            return candidates[0]
+
+        z_target = 0.5 * (float(z_range_mm[0]) + float(z_range_mm[1]))
+        best_face = None
+        best_dist = None
+        for f in candidates:
+            ctr = CAEHelper._face_center_world_mm(f)
+            if ctr is None:
+                continue
+            z_mm = (
+                (ctr[0] - lf.o[0]) * lf.z[0] +
+                (ctr[1] - lf.o[1]) * lf.z[1] +
+                (ctr[2] - lf.o[2]) * lf.z[2]
+            )
+            dist = abs(z_mm - z_target)
+            if best_dist is None or dist < best_dist:
+                best_dist = dist
+                best_face = f
+        return best_face if best_face is not None else candidates[0]
+
+    @staticmethod
+    def create_pretension_ns(design_bodies, pretension_spec):
+        """Створює Named Selection (групу граней) під Bolt Pretension для масиву або одиночного кріплення."""
+        if (
+            not design_bodies
+            or not pretension_spec
+            or "FaceSelection" not in globals()
+            or "IDesignFace" not in globals()
+            or List is None
+        ):
+            return 0
+
+        ns_name = to_unicode(pretension_spec.get("ns_name", u"")).strip()
+        lf = pretension_spec.get("lf")
+        r_mm = pretension_spec.get("shank_radius_mm")
+        z_range_mm = pretension_spec.get("z_range_mm")
+        body_names = pretension_spec.get("body_names")
+        if not ns_name or lf is None or r_mm is None or float(r_mm) <= 0.0:
+            return 0
+
+        name_set = set([to_unicode(n) for n in body_names]) if body_names is not None else None
+        pt_faces = List[IDesignFace]()
+        for db in design_bodies:
+            if name_set is not None and to_unicode(getattr(db, "Name", u"")) not in name_set:
+                continue
+            face = CAEHelper.find_pretension_face(db, lf, r_mm, z_range_mm=z_range_mm)
+            if face is not None:
+                pt_faces.Add(face)
+
+        if pt_faces.Count > 0:
+            try:
+                FaceSelection.Create(pt_faces).CreateAGroup(ns_name)
+            except Exception as ex:
+                print(u"[WARN] create_pretension_ns: " + exc_to_unicode(ex))
+                return 0
+        return pt_faces.Count
+
+    @staticmethod
+    def commit_bodies(group_name, body_items, create_component=True, create_ns=False, white_color=True, pretension_spec=None):
         """Додає список (name, Mod.Body) у дерево побудови SpaceClaim."""
         if not body_items:
             return []
@@ -2180,6 +2304,9 @@ class CAEHelper(object):
                     ns_list.Add(db)
                 BodySelection.Create(ns_list).CreateAGroup(u"NS_" + to_unicode(group_name))
 
+            if pretension_spec and created_dbs:
+                CAEHelper.create_pretension_ns(created_dbs, pretension_spec)
+
             return created_dbs
         except Exception:
             if created_comp is not None:
@@ -2198,7 +2325,7 @@ class CAEHelper(object):
             raise
 
     @staticmethod
-    def commit_assembly(asm_name, main_items, fastener_items):
+    def commit_assembly(asm_name, main_items, fastener_items, pretension_spec=None):
         """
         Створює ієрархічну збірку фланцевого з'єднання:
         - у кореневому компоненті asm_name: фланці, патрубки (стандартний колір) і прокладка (темно-сіра);
@@ -2230,6 +2357,9 @@ class CAEHelper(object):
                     created_fast.append(db)
                 CAEHelper._set_white_color(created_fast)
 
+            if pretension_spec and created_fast:
+                CAEHelper.create_pretension_ns(created_fast, pretension_spec)
+
             return created_main + created_fast
         except Exception:
             try:
@@ -2237,3 +2367,68 @@ class CAEHelper(object):
             except Exception:
                 pass
             raise
+
+
+_STANDALONE_PRETENSION_BUILDERS = (
+    "hex_bolt",
+    "socket_cap_screw",
+    "countersunk_screw",
+    "stud",
+    "power_stud",
+    "anchor_bolt",
+    "seismic_anchor",
+)
+
+
+def build_standalone_pretension_spec(builder_key, lf, row, options, built_items):
+    """Формує специфікацію Named Selection під Bolt Pretension для одиночного болта/шпильки/анкера."""
+    if not built_items or builder_key not in _STANDALONE_PRETENSION_BUILDERS:
+        return None
+
+    body_name = to_unicode(built_items[0][0])
+    ns_name = u"Bolt Pretension " + body_name
+    opts = options or {}
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
+    use_d_eff = bool(opts.get("use_d_eff", False))
+    d_nom = opt_float(row, u"d", 0.0, allow_zero=True)
+    if d_nom <= 0.0:
+        return None
+
+    shank_radius_mm = 0.0
+    z_range_mm = None
+
+    if builder_key in ("hex_bolt", "socket_cap_screw", "countersunk_screw", "stud"):
+        d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
+        d_sh = d_eff if (lod == "FEA" and use_d_eff) else d_nom
+        shank_radius_mm = 0.5 * d_sh
+        def_len = 80.0 if builder_key != "stud" else 140.0
+        length = resolve_effective_length(builder_key, row, opts.get("length", opt_float(row, u"def_len", def_len, allow_zero=False)))
+        z_range_mm = (0.0, length)
+    elif builder_key == "power_stud":
+        d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
+        d_waist = opt_float(row, u"d_waist", d_nom, allow_zero=False)
+        r_thr = 0.5 * (d_eff if (lod == "FEA" and use_d_eff) else d_nom)
+        shank_radius_mm = 0.5 * min(d_waist, 2.0 * r_thr)
+        variant = to_unicode(opts.get("variant", u"default")).strip().lower()
+        def_len = opt_float(row, u"def_len", 140.0, allow_zero=False)
+        length = resolve_effective_length("power_stud", row, opts.get("length", def_len), variant)
+        z_range_mm = (0.0, length)
+    elif builder_key == "anchor_bolt":
+        shank_radius_mm = 0.5 * d_nom
+        wash_t = opt_float(row, u"wash_t", 6.0, allow_zero=False)
+        z_range_mm = (0.0, wash_t)
+    elif builder_key == "seismic_anchor":
+        shank_radius_mm = 0.5 * d_nom
+        t_fix = opt_float(row, u"t_fix", 20.0, allow_zero=False)
+        z_range_mm = (2.0, t_fix)
+
+    if shank_radius_mm <= 0.0:
+        return None
+
+    return {
+        "ns_name": ns_name,
+        "body_names": [body_name],
+        "lf": lf,
+        "shank_radius_mm": shank_radius_mm,
+        "z_range_mm": z_range_mm,
+    }
