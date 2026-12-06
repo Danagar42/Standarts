@@ -461,11 +461,19 @@
           "has_length": false
         },
         {
-          "id": "gost-15180-86-bg",
-          "name": "ГОСТ 15180-86 (Вик. Б/В) — Плоскі (виступ-западина / шип-паз)",
+          "id": "gost-15180-86-b",
+          "name": "ГОСТ 15180-86 (Вик. Б) — Плоскі (виступ-западина, вик. 2/3)",
           "builder": "standalone_gasket",
           "gasket_shape": "flat",
-          "csv_file": "gaskets/gost-15180-86-bg.csv",
+          "csv_file": "gaskets/gost-15180-86-b.csv",
+          "has_length": false
+        },
+        {
+          "id": "gost-15180-86-v",
+          "name": "ГОСТ 15180-86 (Вик. В) — Плоскі (шип-паз, вик. 4/5)",
+          "builder": "standalone_gasket",
+          "gasket_shape": "flat",
+          "csv_file": "gaskets/gost-15180-86-v.csv",
           "has_length": false
         },
         {
@@ -478,7 +486,7 @@
         },
         {
           "id": "rtj-gost-12815-7",
-          "name": "РД 26-02-80 / ГОСТ 12815 (Вик. 7) — Овальні металеві (RTJ)",
+          "name": "ОСТ 26.260.461-99 / ГОСТ 12815 (Вик. 7) — Овальні металеві (RTJ)",
           "builder": "standalone_gasket",
           "gasket_shape": "oval",
           "csv_file": "gaskets/rtj-gost-12815-7.csv",
@@ -486,7 +494,7 @@
         },
         {
           "id": "lens-gost-10493",
-          "name": "ГОСТ 10493-81 (Вик. 6) — Прокладки лінзові (20°)",
+          "name": "ГОСТ 10493-81 (Тип Ж, PN 20–100) — Прокладки лінзові (20°)",
           "builder": "standalone_gasket",
           "gasket_shape": "lens",
           "csv_file": "gaskets/lens-gost-10493.csv",
@@ -866,12 +874,12 @@
       "category": "Бобишки та хомути",
       "standards": [
         {
-          "id": "atk-26-18-5-93",
-          "name": "АТК 26-18-5-93 / ОСТ 26-2040 — Бобишки під КВПіА",
+          "id": "ost-26-260-460-99",
+          "name": "ОСТ 26.260.460-99 — Бобишки приварні під КВПіА",
           "builder": "instrument_boss",
-          "csv_file": "equipment/atk-26-18-5-93.csv",
+          "csv_file": "equipment/ost-26-260-460-99.csv",
           "has_length": true,
-          "default_length": 60
+          "default_length": 70
         },
         {
           "id": "gost-24137-80",
@@ -888,7 +896,7 @@
       "standards": [
         {
           "id": "gost-13716-73",
-          "name": "ГОСТ 13716-73 / АТК 24.200.01-90 — Вушка стропові приварні",
+          "name": "ГОСТ 13716-73 (Тип 3) — Вушка стропові приварні",
           "builder": "lifting_lug",
           "csv_file": "equipment/gost-13716-73.csv",
           "has_length": false

@@ -1,138 +1,128 @@
 {
   "id": "lens-gost-10493",
-  "document": "ГОСТ 10493-81 (Вик. 6)",
-  "title": "ГОСТ 10493-81 (Вик. 6) — Прокладки лінзові (20°)",
+  "document": "ГОСТ 10493-81 (Тип Ж, вик. 1)",
+  "title": "ГОСТ 10493-81 (Тип Ж, PN 20–100) — Прокладки лінзові (20°)",
   "unit": "mm",
   "items": [
     {
       "dn": 10,
-      "pressure": 16.0,
-      "d_in": 10.0,
-      "d_out": 21.0,
-      "d_mid1": 18.0,
+      "pressure": 20.0,
+      "d_in": 11.0,
+      "d_out": 22.0,
+      "d_mid1": 13.7,
       "d_mid2": 0.0,
-      "t_default": 12.0,
-      "r_val": 0.0
+      "t_default": 10.0,
+      "r_val": 20.0
     },
     {
       "dn": 15,
-      "pressure": 16.0,
-      "d_in": 14.0,
-      "d_out": 28.0,
-      "d_mid1": 25.0,
+      "pressure": 20.0,
+      "d_in": 15.0,
+      "d_out": 30.0,
+      "d_mid1": 20.5,
       "d_mid2": 0.0,
-      "t_default": 14.0,
-      "r_val": 0.0
-    },
-    {
-      "dn": 20,
-      "pressure": 16.0,
-      "d_in": 20.0,
-      "d_out": 36.0,
-      "d_mid1": 32.0,
-      "d_mid2": 0.0,
-      "t_default": 16.0,
-      "r_val": 0.0
+      "t_default": 11.0,
+      "r_val": 30.0
     },
     {
       "dn": 25,
-      "pressure": 16.0,
+      "pressure": 20.0,
       "d_in": 25.0,
-      "d_out": 43.0,
-      "d_mid1": 39.0,
+      "d_out": 44.0,
+      "d_mid1": 30.8,
       "d_mid2": 0.0,
-      "t_default": 18.0,
-      "r_val": 0.0
+      "t_default": 14.0,
+      "r_val": 45.0
     },
     {
       "dn": 32,
-      "pressure": 16.0,
+      "pressure": 20.0,
       "d_in": 32.0,
-      "d_out": 55.0,
-      "d_mid1": 50.0,
+      "d_out": 60.0,
+      "d_mid1": 41.0,
       "d_mid2": 0.0,
-      "t_default": 20.0,
-      "r_val": 0.0
+      "t_default": 18.0,
+      "r_val": 60.0
     },
     {
       "dn": 40,
-      "pressure": 16.0,
+      "pressure": 20.0,
       "d_in": 40.0,
-      "d_out": 63.0,
-      "d_mid1": 58.0,
+      "d_out": 65.0,
+      "d_mid1": 49.9,
       "d_mid2": 0.0,
-      "t_default": 22.0,
-      "r_val": 0.0
+      "t_default": 19.0,
+      "r_val": 73.0
     },
     {
       "dn": 50,
-      "pressure": 16.0,
-      "d_in": 50.0,
-      "d_out": 78.0,
-      "d_mid1": 72.0,
+      "pressure": 20.0,
+      "d_in": 60.0,
+      "d_out": 82.0,
+      "d_mid1": 67.0,
       "d_mid2": 0.0,
-      "t_default": 24.0,
-      "r_val": 0.0
+      "t_default": 20.0,
+      "r_val": 98.0
     },
     {
       "dn": 65,
-      "pressure": 16.0,
-      "d_in": 65.0,
-      "d_out": 102.0,
-      "d_mid1": 92.0,
+      "pressure": 20.0,
+      "d_in": 70.0,
+      "d_out": 100.0,
+      "d_mid1": 78.7,
       "d_mid2": 0.0,
-      "t_default": 27.0,
-      "r_val": 0.0
+      "t_default": 25.0,
+      "r_val": 115.0
     },
     {
       "dn": 80,
-      "pressure": 16.0,
-      "d_in": 80.0,
-      "d_out": 116.0,
-      "d_mid1": 108.0,
+      "pressure": 20.0,
+      "d_in": 90.0,
+      "d_out": 125.0,
+      "d_mid1": 95.7,
       "d_mid2": 0.0,
       "t_default": 30.0,
-      "r_val": 0.0
+      "r_val": 140.0
     },
     {
       "dn": 100,
-      "pressure": 16.0,
+      "pressure": 20.0,
       "d_in": 100.0,
-      "d_out": 143.0,
-      "d_mid1": 134.0,
+      "d_out": 138.0,
+      "d_mid1": 109.4,
       "d_mid2": 0.0,
-      "t_default": 34.0,
-      "r_val": 0.0
+      "t_default": 32.0,
+      "r_val": 160.0
     },
     {
       "dn": 125,
-      "pressure": 16.0,
-      "d_in": 125.0,
-      "d_out": 174.0,
-      "d_mid1": 164.0,
+      "pressure": 20.0,
+      "d_in": 120.0,
+      "d_out": 175.0,
+      "d_mid1": 136.8,
       "d_mid2": 0.0,
-      "t_default": 38.0,
-      "r_val": 0.0
+      "t_default": 35.0,
+      "r_val": 200.0
     },
     {
       "dn": 150,
-      "pressure": 16.0,
-      "d_in": 150.0,
-      "d_out": 203.0,
-      "d_mid1": 192.0,
+      "pressure": 20.0,
+      "d_in": 155.0,
+      "d_out": 210.0,
+      "d_mid1": 166.2,
       "d_mid2": 0.0,
-      "t_default": 42.0,
-      "r_val": 0.0
+      "t_default": 40.0,
+      "r_val": 243.0
     },
     {
       "dn": 200,
-      "pressure": 16.0,
-      "d_in": 200.0,
-      "d_out": 260.0,
-      "d_mid1": 248.0,
+      "pressure": 20.0,
+      "d_in": 195.0,
+      "d_out": 270.0,
+      "d_mid1": 212.0,
       "d_mid2": 0.0,
-      "t_default": 48.0,
-      "r_val": 0.0
+      "t_default": 45.0,
+      "r_val": 310.0
     }
   ]
 }

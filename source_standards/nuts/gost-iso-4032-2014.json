@@ -95,6 +95,14 @@
     "33": {
       "heightMm": 28.7,
       "acrossFlatsMm": 50.0
+    },
+    "39": {
+      "acrossFlatsMm": 60.0,
+      "heightMm": 33.4
+    },
+    "45": {
+      "acrossFlatsMm": 70.0,
+      "heightMm": 36.0
     }
   }
 }

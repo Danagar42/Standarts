@@ -1,34 +1,124 @@
 {
-"id": "gost-9066-75",
-"document": "ГОСТ 9066-75",
-"title": "Шпильки для фланцевих з'єднань за температури середовища від 0 до 650 °C (Тип А)",
-"unit": "mm",
-"sizes": {
-"10": { "pitchMm": 1.5, "defaultLengthMm": 70 },
-"12": { "pitchMm": 1.75, "defaultLengthMm": 80 },
-"16": { "pitchMm": 2.0, "defaultLengthMm": 100 },
-"20": { "pitchMm": 2.5, "defaultLengthMm": 120 },
-"22": { "pitchMm": 2.5, "defaultLengthMm": 130 },
-"24": { "pitchMm": 3.0, "defaultLengthMm": 140 },
-"27": { "pitchMm": 3.0, "defaultLengthMm": 160 },
-"30": { "pitchMm": 3.5, "defaultLengthMm": 180 },
-"36": { "pitchMm": 4.0, "defaultLengthMm": 210 },
-"42": { "pitchMm": 4.5, "defaultLengthMm": 240 },
-"48": { "pitchMm": 3.0, "defaultLengthMm": 280 },
-"52": { "pitchMm": 3.0, "defaultLengthMm": 300 },
-"56": { "pitchMm": 4.0, "defaultLengthMm": 320 },
-"60": { "pitchMm": 4.0, "defaultLengthMm": 340 },
-"64": { "pitchMm": 4.0, "defaultLengthMm": 360 },
-"68": { "pitchMm": 4.0, "defaultLengthMm": 380 },
-"72": { "pitchMm": 4.0, "defaultLengthMm": 400 },
-"76": { "pitchMm": 4.0, "defaultLengthMm": 420 },
-"80": { "pitchMm": 4.0, "defaultLengthMm": 450 },
-"90": { "pitchMm": 4.0, "defaultLengthMm": 500 },
-"100": { "pitchMm": 4.0, "defaultLengthMm": 550 },
-"110": { "pitchMm": 4.0, "defaultLengthMm": 600 },
-"120": { "pitchMm": 4.0, "defaultLengthMm": 650 },
-"125": { "pitchMm": 4.0, "defaultLengthMm": 680 },
-"140": { "pitchMm": 4.0, "defaultLengthMm": 750 },
-"160": { "pitchMm": 4.0, "defaultLengthMm": 850 }
-}
+  "id": "gost-9066-75",
+  "document": "ГОСТ 9066-75",
+  "title": "Шпильки для фланцевих з'єднань за температури середовища від 0 до 650 °C (Тип А)",
+  "unit": "mm",
+  "sizes": {
+    "10": {
+      "pitchMm": 1.5,
+      "defaultLengthMm": 70
+    },
+    "12": {
+      "pitchMm": 1.75,
+      "defaultLengthMm": 80
+    },
+    "16": {
+      "pitchMm": 2.0,
+      "defaultLengthMm": 100
+    },
+    "20": {
+      "pitchMm": 2.5,
+      "defaultLengthMm": 120
+    },
+    "22": {
+      "pitchMm": 2.5,
+      "defaultLengthMm": 130
+    },
+    "24": {
+      "pitchMm": 3.0,
+      "defaultLengthMm": 140
+    },
+    "27": {
+      "pitchMm": 3.0,
+      "defaultLengthMm": 160
+    },
+    "30": {
+      "pitchMm": 3.5,
+      "defaultLengthMm": 180
+    },
+    "33": {
+      "pitchMm": 3.5,
+      "defaultLengthMm": 195
+    },
+    "36": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 210
+    },
+    "39": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 225
+    },
+    "42": {
+      "pitchMm": 4.5,
+      "defaultLengthMm": 240
+    },
+    "45": {
+      "pitchMm": 4.5,
+      "defaultLengthMm": 260
+    },
+    "48": {
+      "pitchMm": 3.0,
+      "defaultLengthMm": 280
+    },
+    "52": {
+      "pitchMm": 3.0,
+      "defaultLengthMm": 300
+    },
+    "56": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 320
+    },
+    "60": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 340
+    },
+    "64": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 360
+    },
+    "68": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 380
+    },
+    "72": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 400
+    },
+    "76": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 420
+    },
+    "80": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 450
+    },
+    "90": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 500
+    },
+    "100": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 550
+    },
+    "110": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 600
+    },
+    "120": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 650
+    },
+    "125": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 680
+    },
+    "140": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 750
+    },
+    "160": {
+      "pitchMm": 4.0,
+      "defaultLengthMm": 850
+    }
+  }
 }

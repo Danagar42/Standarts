@@ -92,8 +92,7 @@ class TestAuditRegressions(unittest.TestCase):
         rod = built[0][1]
         self.assertFalse(rod.has_disjoint_parts(tol_mm=1.0))
 
-    # Зняти @expectedFailure у Хвилі 1 (C4)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 1 (C4)
     def test_c4_flange_bolt_smaller_than_hole(self):
         flange_stds = self.dm.get_standards("Фланці")
         for std in flange_stds:
@@ -111,8 +110,7 @@ class TestAuditRegressions(unittest.TestCase):
                             "{0} {1}: bolt={2} >= d={3}".format(std["id"], row["size"], bolt_d, d_hole),
                         )
 
-    # Зняти @expectedFailure у Хвилі 1 (C5)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 1 (C5)
     def test_c5_gost_12821_collar_taper(self):
         rows = self._load_csv_rows("flanges/gost-12821-80.csv")
         for row in rows:
@@ -125,8 +123,7 @@ class TestAuditRegressions(unittest.TestCase):
             self.assertLessEqual(dn_end, dm, "{0}: Dn={1} > Dm={2}".format(row["size"], dn_end, dm))
             self.assertLess(dm, d1 - d_hole, row["size"])
 
-    # Зняти @expectedFailure у Хвилі 1 (C6)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 1 (C6)
     def test_c6_flange_sealing_faces_d3_d5_ge_bore(self):
         for fname in ("flanges/gost-12820-80.csv", "flanges/gost-12821-80.csv"):
             for row in self._load_csv_rows(fname):
@@ -137,8 +134,7 @@ class TestAuditRegressions(unittest.TestCase):
                 if "9" in faces and "D5" in faces["9"]:
                     self.assertGreaterEqual(float(faces["9"]["D5"]), bore, "{0} {1} face 9".format(fname, row["size"]))
 
-    # Зняти @expectedFailure у Хвилі 1 (C7)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 1 (C7)
     def test_c7_rtj_and_lens_gaskets_match_gost(self):
         flange_rows = self._load_csv_rows("flanges/gost-12821-80.csv")
         d8_by_dn_pn = {}
@@ -162,8 +158,7 @@ class TestAuditRegressions(unittest.TestCase):
         for lr in lens_rows:
             self.assertGreaterEqual(float(lr["pressure"]), 20.0, lr["size"])
 
-    # Зняти @expectedFailure у Хвилі 1 (C8)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 1 (C8)
     def test_c8_saddle_base_wider_than_chord(self):
         rows = self._load_csv_rows("equipment/ost-26-2091-93.csv")
         for row in rows:

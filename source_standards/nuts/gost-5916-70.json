@@ -1,80 +1,80 @@
 {
-  "title": "Гайки шестигранні низькі класу точності В", 
-  "unit": "mm", 
-  "id": "gost-5916-70", 
+  "title": "Гайки шестигранні низькі класу точності В",
+  "unit": "mm",
+  "id": "gost-5916-70",
   "sizes": {
     "36": {
-      "heightMm": 18.0, 
+      "heightMm": 18.0,
       "acrossFlatsMm": 55.0
-    }, 
+    },
     "14": {
-      "heightMm": 7.0, 
-      "acrossFlatsMm": 21.0
-    }, 
+      "heightMm": 7.0,
+      "acrossFlatsMm": 22.0
+    },
     "42": {
-      "heightMm": 21.0, 
+      "heightMm": 21.0,
       "acrossFlatsMm": 65.0
-    }, 
+    },
     "24": {
-      "heightMm": 12.0, 
+      "heightMm": 12.0,
       "acrossFlatsMm": 36.0
-    }, 
+    },
     "12": {
-      "heightMm": 6.0, 
-      "acrossFlatsMm": 18.0
-    }, 
+      "heightMm": 6.0,
+      "acrossFlatsMm": 19.0
+    },
     "27": {
-      "heightMm": 13.5, 
+      "heightMm": 13.5,
       "acrossFlatsMm": 41.0
-    }, 
+    },
     "5": {
-      "heightMm": 2.7, 
+      "heightMm": 2.7,
       "acrossFlatsMm": 8.0
-    }, 
+    },
     "4": {
-      "heightMm": 2.2, 
+      "heightMm": 2.2,
       "acrossFlatsMm": 7.0
-    }, 
+    },
     "18": {
-      "heightMm": 9.0, 
+      "heightMm": 9.0,
       "acrossFlatsMm": 27.0
-    }, 
+    },
     "6": {
-      "heightMm": 3.2, 
+      "heightMm": 3.2,
       "acrossFlatsMm": 10.0
-    }, 
+    },
     "10": {
-      "heightMm": 5.0, 
-      "acrossFlatsMm": 16.0
-    }, 
+      "heightMm": 5.0,
+      "acrossFlatsMm": 17.0
+    },
     "22": {
-      "heightMm": 11.0, 
-      "acrossFlatsMm": 34.0
-    }, 
+      "heightMm": 11.0,
+      "acrossFlatsMm": 32.0
+    },
     "3": {
-      "heightMm": 1.8, 
+      "heightMm": 1.8,
       "acrossFlatsMm": 5.5
-    }, 
+    },
     "20": {
-      "heightMm": 10.0, 
+      "heightMm": 10.0,
       "acrossFlatsMm": 30.0
-    }, 
+    },
     "30": {
-      "heightMm": 15.0, 
+      "heightMm": 15.0,
       "acrossFlatsMm": 46.0
-    }, 
+    },
     "48": {
-      "heightMm": 24.0, 
+      "heightMm": 24.0,
       "acrossFlatsMm": 75.0
-    }, 
+    },
     "8": {
-      "heightMm": 4.0, 
+      "heightMm": 4.0,
       "acrossFlatsMm": 13.0
-    }, 
+    },
     "16": {
-      "heightMm": 8.0, 
+      "heightMm": 8.0,
       "acrossFlatsMm": 24.0
     }
-  }, 
+  },
   "document": "ГОСТ 5916-70"
 }

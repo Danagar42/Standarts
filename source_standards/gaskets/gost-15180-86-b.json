@@ -1,0 +1,178 @@
+{
+  "id": "gost-15180-86-b",
+  "document": "ГОСТ 15180-86 (Вик. Б)",
+  "title": "ГОСТ 15180-86 (Вик. Б) — Плоскі (виступ-западина, вик. 2/3)",
+  "unit": "mm",
+  "items": [
+    {
+      "dn": 15,
+      "pressure": 4.0,
+      "d_in": 22.0,
+      "d_out": 39.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 20,
+      "pressure": 4.0,
+      "d_in": 28.0,
+      "d_out": 50.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 25,
+      "pressure": 4.0,
+      "d_in": 35.0,
+      "d_out": 57.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 32,
+      "pressure": 4.0,
+      "d_in": 43.0,
+      "d_out": 65.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 40,
+      "pressure": 4.0,
+      "d_in": 49.0,
+      "d_out": 75.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 50,
+      "pressure": 4.0,
+      "d_in": 61.0,
+      "d_out": 87.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 65,
+      "pressure": 4.0,
+      "d_in": 77.0,
+      "d_out": 109.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 80,
+      "pressure": 4.0,
+      "d_in": 90.0,
+      "d_out": 120.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 100,
+      "pressure": 4.0,
+      "d_in": 115.0,
+      "d_out": 149.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 125,
+      "pressure": 4.0,
+      "d_in": 141.0,
+      "d_out": 175.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 150,
+      "pressure": 4.0,
+      "d_in": 169.0,
+      "d_out": 203.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 200,
+      "pressure": 4.0,
+      "d_in": 220.0,
+      "d_out": 259.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 2.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 250,
+      "pressure": 4.0,
+      "d_in": 274.0,
+      "d_out": 312.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 300,
+      "pressure": 4.0,
+      "d_in": 325.0,
+      "d_out": 363.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 350,
+      "pressure": 4.0,
+      "d_in": 378.0,
+      "d_out": 421.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 400,
+      "pressure": 4.0,
+      "d_in": 428.0,
+      "d_out": 473.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    },
+    {
+      "dn": 500,
+      "pressure": 4.0,
+      "d_in": 532.0,
+      "d_out": 575.0,
+      "d_mid1": 0.0,
+      "d_mid2": 0.0,
+      "t_default": 3.0,
+      "r_val": 0.0
+    }
+  ]
+}

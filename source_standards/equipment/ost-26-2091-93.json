@@ -7,7 +7,7 @@
     {
       "D_vessel": 400.0,
       "H_center": 400.0,
-      "B_width": 340.0,
+      "B_width": 400.0,
       "L_base": 160.0,
       "s_base": 12.0,
       "s_web": 8.0,
@@ -15,12 +15,12 @@
       "s_pad": 6.0,
       "b_pad": 200.0,
       "d_bolt": 18.0,
-      "n_bolts": 2
+      "n_bolts": 4
     },
     {
       "D_vessel": 500.0,
       "H_center": 450.0,
-      "B_width": 420.0,
+      "B_width": 480.0,
       "L_base": 180.0,
       "s_base": 12.0,
       "s_web": 8.0,
@@ -28,12 +28,12 @@
       "s_pad": 6.0,
       "b_pad": 220.0,
       "d_bolt": 18.0,
-      "n_bolts": 2
+      "n_bolts": 4
     },
     {
       "D_vessel": 600.0,
       "H_center": 500.0,
-      "B_width": 510.0,
+      "B_width": 570.0,
       "L_base": 200.0,
       "s_base": 14.0,
       "s_web": 8.0,
@@ -41,12 +41,12 @@
       "s_pad": 8.0,
       "b_pad": 250.0,
       "d_bolt": 22.0,
-      "n_bolts": 2
+      "n_bolts": 4
     },
     {
       "D_vessel": 800.0,
       "H_center": 600.0,
-      "B_width": 680.0,
+      "B_width": 750.0,
       "L_base": 220.0,
       "s_base": 16.0,
       "s_web": 10.0,
@@ -59,7 +59,7 @@
     {
       "D_vessel": 1000.0,
       "H_center": 700.0,
-      "B_width": 850.0,
+      "B_width": 930.0,
       "L_base": 250.0,
       "s_base": 18.0,
       "s_web": 10.0,
@@ -72,7 +72,7 @@
     {
       "D_vessel": 1200.0,
       "H_center": 800.0,
-      "B_width": 1020.0,
+      "B_width": 1110.0,
       "L_base": 280.0,
       "s_base": 20.0,
       "s_web": 12.0,
@@ -85,7 +85,7 @@
     {
       "D_vessel": 1400.0,
       "H_center": 900.0,
-      "B_width": 1190.0,
+      "B_width": 1300.0,
       "L_base": 300.0,
       "s_base": 20.0,
       "s_web": 12.0,
@@ -98,7 +98,7 @@
     {
       "D_vessel": 1600.0,
       "H_center": 1000.0,
-      "B_width": 1360.0,
+      "B_width": 1480.0,
       "L_base": 320.0,
       "s_base": 22.0,
       "s_web": 14.0,
@@ -111,7 +111,7 @@
     {
       "D_vessel": 2000.0,
       "H_center": 1200.0,
-      "B_width": 1700.0,
+      "B_width": 1840.0,
       "L_base": 360.0,
       "s_base": 25.0,
       "s_web": 16.0,
@@ -124,7 +124,7 @@
     {
       "D_vessel": 2200.0,
       "H_center": 1300.0,
-      "B_width": 1870.0,
+      "B_width": 2020.0,
       "L_base": 380.0,
       "s_base": 25.0,
       "s_web": 16.0,
@@ -137,7 +137,7 @@
     {
       "D_vessel": 2400.0,
       "H_center": 1400.0,
-      "B_width": 2040.0,
+      "B_width": 2200.0,
       "L_base": 400.0,
       "s_base": 28.0,
       "s_web": 18.0,
