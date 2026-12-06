@@ -1,4 +1,4 @@
-# StandardParts_SC (v0.18.0)
+# StandardParts_SC (v0.19.0)
 
 Генератор стандартних виробів та інженерних вузлів для **Ansys SpaceClaim (API V252, IronPython 2.7)**.
 

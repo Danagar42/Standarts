@@ -337,6 +337,7 @@ def _pop_ui_modules():
         "ui",
         "ui_widgets",
         "ui_search",
+        "ui_table",
         "ui_flange_joint",
         "ui_fastener_kit",
     ):

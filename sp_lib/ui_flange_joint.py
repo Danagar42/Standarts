@@ -37,9 +37,12 @@ from sp_lib.ui_widgets import (
     WARN_COLOR,
     FontPool,
     create_card,
+    update_card_theme,
     style_secondary_btn,
     add_combo_row_pair,
+    apply_combo_theme,
     make_num_box,
+    make_checkbox,
     set_num_safe,
     fill_combo,
     wrap_param_tokens,
@@ -77,6 +80,13 @@ class FlangeJointController(object):
         if self._disposed:
             return
         self._disposed = True
+        for attr in ("num_g_din", "num_g_dout", "num_g_t", "num_fast_len"):
+            ctrl = getattr(self, attr, None)
+            if ctrl is not None and hasattr(ctrl, "dispose"):
+                try:
+                    ctrl.dispose()
+                except Exception:
+                    pass
         if self._owns_fonts:
             self._fonts.dispose()
 
@@ -93,15 +103,12 @@ class FlangeJointController(object):
         self.card.Controls.Add(self.lbl_mate_badge)
         self.lbl_mate_badge.BringToFront()
 
-        self.chk_gasket = WinForms.CheckBox()
-        self.chk_gasket.Text = u"Прокладка між фланцями"
-        self.chk_gasket.Checked = bool(saved_state.get("joint_has_gasket", True))
-        self.chk_gasket.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_gasket.Font = self._fonts.get("Segoe UI", 9.0, Drawing.FontStyle.Bold)
-        self.chk_gasket.Location = Drawing.Point(14, 43)
-        self.chk_gasket.AutoSize = True
+        self.chk_gasket = make_checkbox(
+            self.card, u"Прокладка між фланцями", 14, 43,
+            checked=bool(saved_state.get("joint_has_gasket", True)),
+            font_pool=self._fonts, bold=True
+        )
         self.chk_gasket.CheckedChanged += self._on_ctrl_changed
-        self.card.Controls.Add(self.chk_gasket)
 
         self.btn_gasket_auto = WinForms.Button()
         self.btn_gasket_auto.Text = u"Скинути (Авто)"
@@ -119,27 +126,27 @@ class FlangeJointController(object):
         self.lbl_g_din.AutoSize = True
         self.card.Controls.Add(self.lbl_g_din)
 
-        self.num_g_din = make_num_box(self.card, 60, 72, 82, 1, 5000, 1, 1)
+        self.num_g_din = make_num_box(self.card, 56, 72, 88, 1, 5000, 1, 1, font_pool=self._fonts)
         self.num_g_din.ValueChanged += self._on_ctrl_changed
 
         self.lbl_g_dout = WinForms.Label()
         self.lbl_g_dout.Text = u"d зовн:"
         self.lbl_g_dout.ForeColor = UITheme.TEXT_SECONDARY
-        self.lbl_g_dout.Location = Drawing.Point(152, 75)
+        self.lbl_g_dout.Location = Drawing.Point(154, 75)
         self.lbl_g_dout.AutoSize = True
         self.card.Controls.Add(self.lbl_g_dout)
 
-        self.num_g_dout = make_num_box(self.card, 214, 72, 82, 2, 5000, 1, 1)
+        self.num_g_dout = make_num_box(self.card, 210, 72, 88, 2, 5000, 1, 1, font_pool=self._fonts)
         self.num_g_dout.ValueChanged += self._on_ctrl_changed
 
         self.lbl_g_t = WinForms.Label()
         self.lbl_g_t.Text = u"t (мм):"
         self.lbl_g_t.ForeColor = UITheme.TEXT_SECONDARY
-        self.lbl_g_t.Location = Drawing.Point(306, 75)
+        self.lbl_g_t.Location = Drawing.Point(308, 75)
         self.lbl_g_t.AutoSize = True
         self.card.Controls.Add(self.lbl_g_t)
 
-        self.num_g_t = make_num_box(self.card, 414, 72, 88, 0.5, 100, 1, 0.5)
+        self.num_g_t = make_num_box(self.card, 410, 72, 92, 0.5, 100, 1, 0.5, font_pool=self._fonts)
         self.num_g_t.ValueChanged += self._on_ctrl_changed
 
         self.lbl_gasket_hint = WinForms.Label()
@@ -150,11 +157,11 @@ class FlangeJointController(object):
         self.lbl_gasket_hint.AutoEllipsis = True
         self.card.Controls.Add(self.lbl_gasket_hint)
 
-        div_j = WinForms.Panel()
-        div_j.BackColor = UITheme.DIVIDER
-        div_j.Location = Drawing.Point(14, 138)
-        div_j.Size = Drawing.Size(488, 1)
-        self.card.Controls.Add(div_j)
+        self.div_j = WinForms.Panel()
+        self.div_j.BackColor = UITheme.DIVIDER
+        self.div_j.Location = Drawing.Point(14, 138)
+        self.div_j.Size = Drawing.Size(488, 1)
+        self.card.Controls.Add(self.div_j)
 
         self.lbl_fast_type, self.cb_fastener_type = add_combo_row_pair(self.card, u"Кріплення:", 148)
         fill_combo(self.cb_fastener_type, [disp for _, disp in FASTENER_MODE_ITEMS])
@@ -167,34 +174,30 @@ class FlangeJointController(object):
         self.cb_fastener_type.SelectedIndex = ft_idx
         self.cb_fastener_type.SelectedIndexChanged += self._on_ctrl_changed
 
-        self.chk_washers = WinForms.CheckBox()
-        self.chk_washers.Text = u"Шайби під кріплення"
-        self.chk_washers.Checked = bool(saved_state.get("joint_has_washers", True))
-        self.chk_washers.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_washers.Location = Drawing.Point(14, 184)
-        self.chk_washers.AutoSize = True
+        self.chk_washers = make_checkbox(
+            self.card, u"Шайби під кріплення", 14, 184,
+            checked=bool(saved_state.get("joint_has_washers", True)),
+            font_pool=self._fonts
+        )
         self.chk_washers.CheckedChanged += self._on_ctrl_changed
-        self.card.Controls.Add(self.chk_washers)
 
         self.lbl_fast_len = WinForms.Label()
         self.lbl_fast_len.Text = u"L (мм):"
         self.lbl_fast_len.ForeColor = UITheme.TEXT_PRIMARY
-        self.lbl_fast_len.Location = Drawing.Point(210, 185)
+        self.lbl_fast_len.Location = Drawing.Point(216, 185)
         self.lbl_fast_len.AutoSize = True
         self.card.Controls.Add(self.lbl_fast_len)
 
-        self.num_fast_len = make_num_box(self.card, 274, 182, 88, 20, 2000, 0, 5)
+        self.num_fast_len = make_num_box(self.card, 274, 182, 94, 20, 2000, 0, 5, font_pool=self._fonts)
         set_num_safe(self.num_fast_len, float(saved_state.get("joint_fastener_len", 100.0)))
         self.num_fast_len.ValueChanged += self._on_ctrl_changed
 
-        self.chk_fast_len_auto = WinForms.CheckBox()
-        self.chk_fast_len_auto.Text = u"Авто L"
-        self.chk_fast_len_auto.Checked = bool(saved_state.get("joint_len_auto", True))
-        self.chk_fast_len_auto.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_fast_len_auto.Location = Drawing.Point(376, 184)
-        self.chk_fast_len_auto.AutoSize = True
+        self.chk_fast_len_auto = make_checkbox(
+            self.card, u"Авто L", 380, 184,
+            checked=bool(saved_state.get("joint_len_auto", True)),
+            font_pool=self._fonts
+        )
         self.chk_fast_len_auto.CheckedChanged += self._on_ctrl_changed
-        self.card.Controls.Add(self.chk_fast_len_auto)
 
         self.card.ResumeLayout(False)
 
@@ -208,6 +211,22 @@ class FlangeJointController(object):
 
     def set_visible(self, visible):
         self.card.Visible = bool(visible)
+
+    def apply_theme(self):
+        update_card_theme(self.card)
+        self.div_j.BackColor = UITheme.DIVIDER
+        style_secondary_btn(self.btn_gasket_auto)
+        apply_combo_theme(self.cb_fastener_type)
+        for lbl in (self.lbl_g_din, self.lbl_g_dout, self.lbl_g_t, self.lbl_gasket_hint):
+            lbl.ForeColor = UITheme.TEXT_SECONDARY
+        for lbl in (self.lbl_fast_type, self.lbl_fast_len):
+            lbl.ForeColor = UITheme.TEXT_PRIMARY
+        for ctrl in (self.num_g_din, self.num_g_dout, self.num_g_t, self.num_fast_len,
+                     self.chk_gasket, self.chk_washers, self.chk_fast_len_auto):
+            if hasattr(ctrl, "apply_theme"):
+                ctrl.apply_theme()
+            else:
+                ctrl.ForeColor = UITheme.TEXT_PRIMARY
 
     def selected_fastener_code(self):
         idx = self.cb_fastener_type.SelectedIndex
@@ -277,7 +296,7 @@ class FlangeJointController(object):
                 if vres["level"] == "err":
                     hint_col = UITheme.STATUS_ERR
                 elif vres["level"] == "warn":
-                    hint_col = WARN_COLOR
+                    hint_col = UITheme.STATUS_WARN
                 else:
                     hint_col = UITheme.STATUS_OK
 
@@ -323,9 +342,9 @@ class FlangeJointController(object):
                     joint_ok = False
                     hint_msg = u"✖ " + len_err
                     hint_col = UITheme.STATUS_ERR
-                elif joint_ok and f_pack.get("warnings") and hint_col != WARN_COLOR:
+                elif joint_ok and f_pack.get("warnings") and hint_col != UITheme.STATUS_WARN:
                     hint_msg = u"⚠ " + f_pack["warnings"][0]
-                    hint_col = WARN_COLOR
+                    hint_col = UITheme.STATUS_WARN
 
             tip_txt = hint_msg
             if f_pack and f_pack.get("warnings"):

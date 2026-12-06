@@ -27,7 +27,7 @@ except Exception:
 
 
 MM = 0.001
-APP_VERSION = u"0.18.0"
+APP_VERSION = u"0.19.0"
 APP_TITLE = u"StandardParts SC (v" + APP_VERSION + u")"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 CODE_NEEDS_RELOAD = False

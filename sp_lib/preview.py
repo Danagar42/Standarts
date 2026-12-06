@@ -32,7 +32,10 @@ from sp_lib.assembly import compute_joint_stackup
 
 
 class UITheme(object):
-    """Палітра кольорів і шрифтів у стилі сучасних CAD-інструментів."""
+    """Палітра кольорів і шрифтів у стилі сучасних CAD-інструментів (Світла / Темна / Класична)."""
+    CURRENT_THEME = "light"
+    UI_STYLE = "modern"
+
     BG_APP = Drawing.Color.FromArgb(242, 245, 249)
     BG_HEADER = Drawing.Color.FromArgb(26, 36, 51)
     BG_HEADER_BTN = Drawing.Color.FromArgb(40, 54, 74)
@@ -42,6 +45,11 @@ class UITheme(object):
     CARD_BG = Drawing.Color.White
     CARD_BORDER = Drawing.Color.FromArgb(216, 223, 232)
     DIVIDER = Drawing.Color.FromArgb(228, 233, 240)
+    SURFACE_ALT = Drawing.Color.FromArgb(248, 250, 252)
+    INPUT_BG = Drawing.Color.White
+    INPUT_BORDER = Drawing.Color.FromArgb(196, 206, 219)
+    CHIP_BG = Drawing.Color.FromArgb(241, 245, 249)
+    CHIP_BORDER = Drawing.Color.FromArgb(203, 213, 225)
 
     ACCENT = Drawing.Color.FromArgb(0, 114, 206)
     ACCENT_HOVER = Drawing.Color.FromArgb(0, 94, 174)
@@ -57,7 +65,9 @@ class UITheme(object):
 
     STATUS_OK = Drawing.Color.FromArgb(22, 128, 61)
     STATUS_ERR = Drawing.Color.FromArgb(185, 28, 28)
+    STATUS_WARN = Drawing.Color.FromArgb(180, 95, 0)
     STATUS_INFO = Drawing.Color.FromArgb(3, 105, 161)
+    FAV_STAR = Drawing.Color.FromArgb(217, 119, 6)
 
     PREVIEW_BG = Drawing.Color.FromArgb(250, 252, 255)
     PREVIEW_GRID = Drawing.Color.FromArgb(236, 241, 247)
@@ -66,10 +76,151 @@ class UITheme(object):
     PREVIEW_LINE = Drawing.Color.FromArgb(35, 53, 74)
     PREVIEW_AXIS = Drawing.Color.FromArgb(210, 82, 82)
     PREVIEW_DIM = Drawing.Color.FromArgb(0, 102, 184)
+    PREVIEW_THIN = Drawing.Color.FromArgb(100, 118, 140)
+    PREVIEW_HIDDEN = Drawing.Color.FromArgb(120, 136, 156)
+    PREVIEW_HATCH = Drawing.Color.FromArgb(152, 178, 206)
+    PREVIEW_HIGHLIGHT = Drawing.Color.FromArgb(234, 88, 12)
+
+    @classmethod
+    def apply(cls, theme="light", ui_style="modern"):
+        """Перемикає активну палітру UITheme (light / dark / classic)."""
+        c_rgb = Drawing.Color.FromArgb
+        style_norm = "classic" if str(ui_style).lower() == "classic" else "modern"
+        cls.UI_STYLE = style_norm
+        if style_norm == "classic":
+            theme_norm = "light"
+        else:
+            theme_norm = "dark" if str(theme).lower() == "dark" else "light"
+
+        cls.CURRENT_THEME = theme_norm
+
+        if theme_norm == "dark":
+            cls.BG_APP = c_rgb(30, 36, 43)
+            cls.BG_HEADER = c_rgb(19, 24, 30)
+            cls.BG_HEADER_BTN = c_rgb(35, 44, 55)
+            cls.BG_HEADER_BTN_HOVER = c_rgb(49, 61, 76)
+            cls.BORDER_HEADER_BTN = c_rgb(65, 80, 99)
+
+            cls.CARD_BG = c_rgb(37, 45, 55)
+            cls.CARD_BORDER = c_rgb(54, 65, 80)
+            cls.DIVIDER = c_rgb(51, 62, 76)
+            cls.SURFACE_ALT = c_rgb(43, 52, 64)
+            cls.INPUT_BG = c_rgb(27, 33, 41)
+            cls.INPUT_BORDER = c_rgb(61, 75, 92)
+            cls.CHIP_BG = c_rgb(29, 36, 45)
+            cls.CHIP_BORDER = c_rgb(61, 75, 92)
+
+            cls.ACCENT = c_rgb(14, 165, 233)
+            cls.ACCENT_HOVER = c_rgb(2, 132, 199)
+            cls.ACCENT_SOFT = c_rgb(28, 54, 74)
+
+            cls.BTN_SEC_BG = c_rgb(44, 53, 66)
+            cls.BTN_SEC_HOVER = c_rgb(55, 67, 83)
+            cls.BTN_SEC_BORDER = c_rgb(68, 82, 102)
+
+            cls.TEXT_PRIMARY = c_rgb(232, 238, 245)
+            cls.TEXT_SECONDARY = c_rgb(154, 168, 186)
+            cls.TEXT_HEADER_SUB = c_rgb(148, 163, 184)
+
+            cls.STATUS_OK = c_rgb(74, 222, 128)
+            cls.STATUS_ERR = c_rgb(248, 113, 113)
+            cls.STATUS_WARN = c_rgb(245, 158, 11)
+            cls.STATUS_INFO = c_rgb(56, 189, 248)
+            cls.FAV_STAR = c_rgb(245, 158, 11)
+
+            cls.PREVIEW_BG = c_rgb(22, 27, 34)
+            cls.PREVIEW_GRID = c_rgb(33, 40, 50)
+            cls.PREVIEW_FILL = c_rgb(38, 53, 71)
+            cls.PREVIEW_FILL_ALT = c_rgb(46, 64, 86)
+            cls.PREVIEW_LINE = c_rgb(208, 226, 245)
+            cls.PREVIEW_AXIS = c_rgb(248, 113, 113)
+            cls.PREVIEW_DIM = c_rgb(56, 189, 248)
+            cls.PREVIEW_THIN = c_rgb(118, 144, 172)
+            cls.PREVIEW_HIDDEN = c_rgb(128, 150, 176)
+            cls.PREVIEW_HATCH = c_rgb(74, 104, 138)
+            cls.PREVIEW_HIGHLIGHT = c_rgb(245, 158, 11)
+        else:
+            cls.BG_APP = c_rgb(242, 245, 249)
+            cls.BG_HEADER = c_rgb(26, 36, 51)
+            cls.BG_HEADER_BTN = c_rgb(40, 54, 74)
+            cls.BG_HEADER_BTN_HOVER = c_rgb(56, 74, 100)
+            cls.BORDER_HEADER_BTN = c_rgb(78, 97, 124)
+
+            cls.CARD_BG = Drawing.Color.White
+            cls.CARD_BORDER = c_rgb(216, 223, 232)
+            cls.DIVIDER = c_rgb(228, 233, 240)
+            cls.SURFACE_ALT = c_rgb(248, 250, 252)
+            cls.INPUT_BG = Drawing.Color.White
+            cls.INPUT_BORDER = c_rgb(196, 206, 219)
+            cls.CHIP_BG = c_rgb(241, 245, 249)
+            cls.CHIP_BORDER = c_rgb(203, 213, 225)
+
+            cls.ACCENT = c_rgb(0, 114, 206)
+            cls.ACCENT_HOVER = c_rgb(0, 94, 174)
+            cls.ACCENT_SOFT = c_rgb(232, 243, 252)
+
+            cls.BTN_SEC_BG = c_rgb(245, 247, 250)
+            cls.BTN_SEC_HOVER = c_rgb(231, 237, 244)
+            cls.BTN_SEC_BORDER = c_rgb(202, 211, 222)
+
+            cls.TEXT_PRIMARY = c_rgb(28, 37, 48)
+            cls.TEXT_SECONDARY = c_rgb(95, 109, 126)
+            cls.TEXT_HEADER_SUB = c_rgb(164, 180, 200)
+
+            cls.STATUS_OK = c_rgb(22, 128, 61)
+            cls.STATUS_ERR = c_rgb(185, 28, 28)
+            cls.STATUS_WARN = c_rgb(180, 95, 0)
+            cls.STATUS_INFO = c_rgb(3, 105, 161)
+            cls.FAV_STAR = c_rgb(217, 119, 6)
+
+            cls.PREVIEW_BG = c_rgb(250, 252, 255)
+            cls.PREVIEW_GRID = c_rgb(236, 241, 247)
+            cls.PREVIEW_FILL = c_rgb(223, 234, 246)
+            cls.PREVIEW_FILL_ALT = c_rgb(238, 244, 250)
+            cls.PREVIEW_LINE = c_rgb(35, 53, 74)
+            cls.PREVIEW_AXIS = c_rgb(210, 82, 82)
+            cls.PREVIEW_DIM = c_rgb(0, 102, 184)
+            cls.PREVIEW_THIN = c_rgb(100, 118, 140)
+            cls.PREVIEW_HIDDEN = c_rgb(120, 136, 156)
+            cls.PREVIEW_HATCH = c_rgb(152, 178, 206)
+            cls.PREVIEW_HIGHLIGHT = c_rgb(234, 88, 12)
 
 
 class PartPreviewRenderer(object):
     """Малює інженерний 2D-ескіз обраної деталі з розмірними лініями та штриховкою засобами GDI+."""
+
+    _ACTIVE_HIGHLIGHT_DIM = None
+
+    @staticmethod
+    def _dim_matches_highlight(text, hl_key):
+        if not hl_key or not text:
+            return False
+        t = to_unicode(text)
+        if hl_key == "length":
+            for tok in (u"L=", u"L =", u"H=", u"H =", u"l=", u"l ="):
+                if tok in t:
+                    return True
+            return False
+        if hl_key == "wall_t1":
+            for tok in (u"T₁", u"T1", u"t₁", u"t1"):
+                if tok in t:
+                    return True
+            return False
+        if hl_key == "wall_t":
+            if u"T₁" in t or u"T1" in t or u"t₁" in t or u"t1" in t:
+                return False
+            for tok in (u"T=", u"T =", u"s=", u"s =", u"t=", u"t ="):
+                if tok in t:
+                    return True
+            return False
+        if hl_key == "angle":
+            return (u"θ" in t) or (u"°" in t)
+        if hl_key == "size":
+            for tok in (u"Ø", u"D=", u"D =", u"M", u"h=", u"b=", u"DN", u"B=", u"A="):
+                if tok in t:
+                    return True
+            return False
+        return False
 
     @staticmethod
     def _pts(coords):
@@ -108,23 +259,46 @@ class PartPreviewRenderer(object):
             x1, x2 = x2, x1
             y_ref1, y_ref2 = y_ref2, y_ref1
 
-        for rx, ry in ((x1, y_ref1), (x2, y_ref2)):
-            sgn = -1.0 if y_dim < ry else 1.0
-            g.DrawLine(pen_dim, rx, ry + sgn * 1.5, rx, y_dim + sgn * 3.5)
+        is_hl = PartPreviewRenderer._dim_matches_highlight(text, PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM)
+        hl_pen = None
+        hl_brush = None
+        use_pen = pen_dim
+        use_brush = brush_dim
+        try:
+            if is_hl:
+                hl_pen = Drawing.Pen(UITheme.PREVIEW_HIGHLIGHT, 2.0)
+                hl_brush = Drawing.SolidBrush(UITheme.PREVIEW_HIGHLIGHT)
+                use_pen = hl_pen
+                use_brush = hl_brush
 
-        if (x2 - x1) >= 22.0:
-            g.DrawLine(pen_dim, x1, y_dim, x2, y_dim)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x1, y_dim, -1.0, 0.0)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x2, y_dim, 1.0, 0.0)
-        else:
-            ext = 9.0
-            g.DrawLine(pen_dim, x1 - ext, y_dim, x2 + ext, y_dim)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x1, y_dim, 1.0, 0.0)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x2, y_dim, -1.0, 0.0)
+            for rx, ry in ((x1, y_ref1), (x2, y_ref2)):
+                sgn = -1.0 if y_dim < ry else 1.0
+                g.DrawLine(use_pen, rx, ry + sgn * 1.5, rx, y_dim + sgn * 3.5)
 
-        cx = 0.5 * (x1 + x2)
-        ty = (y_dim - 15.0) if text_above else (y_dim + 3.0)
-        g.DrawString(text, font_dim, brush_dim, Drawing.PointF(cx, ty), sf_center)
+            if (x2 - x1) >= 22.0:
+                g.DrawLine(use_pen, x1, y_dim, x2, y_dim)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x1, y_dim, -1.0, 0.0)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x2, y_dim, 1.0, 0.0)
+            else:
+                ext = 9.0
+                g.DrawLine(use_pen, x1 - ext, y_dim, x2 + ext, y_dim)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x1, y_dim, 1.0, 0.0)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x2, y_dim, -1.0, 0.0)
+
+            cx = 0.5 * (x1 + x2)
+            ty = (y_dim - 15.0) if text_above else (y_dim + 3.0)
+            g.DrawString(text, font_dim, use_brush, Drawing.PointF(cx, ty), sf_center)
+        finally:
+            if hl_pen is not None:
+                try:
+                    hl_pen.Dispose()
+                except Exception:
+                    pass
+            if hl_brush is not None:
+                try:
+                    hl_brush.Dispose()
+                except Exception:
+                    pass
 
     @staticmethod
     def _draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_text,
@@ -135,23 +309,46 @@ class PartPreviewRenderer(object):
             y1, y2 = y2, y1
             x_ref1, x_ref2 = x_ref2, x_ref1
 
-        for rx, ry in ((x_ref1, y1), (x_ref2, y2)):
-            sgn = -1.0 if x_dim < rx else 1.0
-            g.DrawLine(pen_dim, rx + sgn * 1.5, ry, x_dim + sgn * 3.5, ry)
+        is_hl = PartPreviewRenderer._dim_matches_highlight(text, PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM)
+        hl_pen = None
+        hl_brush = None
+        use_pen = pen_dim
+        use_brush = brush_dim
+        try:
+            if is_hl:
+                hl_pen = Drawing.Pen(UITheme.PREVIEW_HIGHLIGHT, 2.0)
+                hl_brush = Drawing.SolidBrush(UITheme.PREVIEW_HIGHLIGHT)
+                use_pen = hl_pen
+                use_brush = hl_brush
 
-        if (y2 - y1) >= 22.0:
-            g.DrawLine(pen_dim, x_dim, y1, x_dim, y2)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y1, 0.0, -1.0)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y2, 0.0, 1.0)
-        else:
-            ext = 9.0
-            g.DrawLine(pen_dim, x_dim, y1 - ext, x_dim, y2 + ext)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y1, 0.0, 1.0)
-            PartPreviewRenderer._draw_arrow(g, brush_dim, x_dim, y2, 0.0, -1.0)
+            for rx, ry in ((x_ref1, y1), (x_ref2, y2)):
+                sgn = -1.0 if x_dim < rx else 1.0
+                g.DrawLine(use_pen, rx + sgn * 1.5, ry, x_dim + sgn * 3.5, ry)
 
-        cy = 0.5 * (y1 + y2)
-        tx = (x_dim - 3.5) if text_left else (x_dim + 3.5)
-        g.DrawString(text, font_dim, brush_dim, Drawing.PointF(tx, cy - 6.5), sf_text)
+            if (y2 - y1) >= 22.0:
+                g.DrawLine(use_pen, x_dim, y1, x_dim, y2)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x_dim, y1, 0.0, -1.0)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x_dim, y2, 0.0, 1.0)
+            else:
+                ext = 9.0
+                g.DrawLine(use_pen, x_dim, y1 - ext, x_dim, y2 + ext)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x_dim, y1, 0.0, 1.0)
+                PartPreviewRenderer._draw_arrow(g, use_brush, x_dim, y2, 0.0, -1.0)
+
+            cy = 0.5 * (y1 + y2)
+            tx = (x_dim - 3.5) if text_left else (x_dim + 3.5)
+            g.DrawString(text, font_dim, use_brush, Drawing.PointF(tx, cy - 6.5), sf_text)
+        finally:
+            if hl_pen is not None:
+                try:
+                    hl_pen.Dispose()
+                except Exception:
+                    pass
+            if hl_brush is not None:
+                try:
+                    hl_brush.Dispose()
+                except Exception:
+                    pass
 
     @staticmethod
     def render(g, width, height, builder_key, row, lod, length_val, extra=None):
@@ -162,8 +359,8 @@ class PartPreviewRenderer(object):
 
         pen_grid = Drawing.Pen(UITheme.PREVIEW_GRID, 1.0)
         pen_main = Drawing.Pen(UITheme.PREVIEW_LINE, 1.5)
-        pen_thin_geo = Drawing.Pen(Drawing.Color.FromArgb(100, 118, 140), 0.9)
-        pen_hidden = Drawing.Pen(Drawing.Color.FromArgb(120, 136, 156), 0.95)
+        pen_thin_geo = Drawing.Pen(UITheme.PREVIEW_THIN, 0.9)
+        pen_hidden = Drawing.Pen(UITheme.PREVIEW_HIDDEN, 0.95)
         pen_hidden.DashStyle = Drawing2D.DashStyle.Dash
         pen_dim = Drawing.Pen(UITheme.PREVIEW_DIM, 0.95)
         pen_axis = Drawing.Pen(UITheme.PREVIEW_AXIS, 0.95)
@@ -173,7 +370,7 @@ class PartPreviewRenderer(object):
         brush_fill_alt = Drawing.SolidBrush(UITheme.PREVIEW_FILL_ALT)
         brush_hatch = Drawing2D.HatchBrush(
             Drawing2D.HatchStyle.BackwardDiagonal,
-            Drawing.Color.FromArgb(152, 178, 206),
+            UITheme.PREVIEW_HATCH,
             UITheme.PREVIEW_FILL
         )
         brush_dim = Drawing.SolidBrush(UITheme.PREVIEW_DIM)
@@ -183,6 +380,9 @@ class PartPreviewRenderer(object):
         sf_center = Drawing.StringFormat()
         sf_center.Alignment = Drawing.StringAlignment.Center
         sf_center.LineAlignment = Drawing.StringAlignment.Near
+
+        hl_key = extra.get("highlight_dim") if isinstance(extra, dict) else None
+        PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM = hl_key
 
         res_ctx = {
             "pen_main": pen_main,
@@ -280,6 +480,7 @@ class PartPreviewRenderer(object):
                 Drawing.PointF(width * 0.5, height * 0.45), sf_center
             )
         finally:
+            PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM = None
             for obj in (
                 pen_grid, pen_main, pen_thin_geo, pen_hidden, pen_dim, pen_axis,
                 brush_fill, brush_fill_alt, brush_hatch, brush_dim, brush_muted,
@@ -698,7 +899,7 @@ class PartPreviewRenderer(object):
                 u"l=" + PartPreviewRenderer._fmt(l_val), text_left=True
             )
             g.DrawString(
-                u"M{0} • Øвн={1}".format(PartPreviewRenderer._fmt(d_val), PartPreviewRenderer._fmt(d2_val)),
+                u"M{0}; Øвн={1}".format(PartPreviewRenderer._fmt(d_val), PartPreviewRenderer._fmt(d2_val)),
                 font_dim, brush_dim, Drawing.PointF(cx, float(h) - 18.0), sf
             )
         finally:
@@ -779,7 +980,7 @@ class PartPreviewRenderer(object):
         x_shank_lbl = min(x_shank_lbl, float(w) - 58.0)
         g.DrawString(u"Ø" + PartPreviewRenderer._fmt(dk_val), font_dim, brush_dim, Drawing.PointF(x_head_lbl, float(h) - 27.0), sf)
         g.DrawString(
-            u"M{0} • S={1}".format(PartPreviewRenderer._fmt(d_val), PartPreviewRenderer._fmt(s_val)),
+            u"M{0}; S={1}".format(PartPreviewRenderer._fmt(d_val), PartPreviewRenderer._fmt(s_val)),
             font_sub, brush_muted, Drawing.PointF(x_shank_lbl, float(h) - 26.0), sf
         )
 
@@ -951,7 +1152,7 @@ class PartPreviewRenderer(object):
             ph = max(2.0, r_p_out_px - r_p_in_px)
             brush_stub = Drawing2D.HatchBrush(
                 Drawing2D.HatchStyle.ForwardDiagonal,
-                Drawing.Color.FromArgb(148, 174, 200),
+                UITheme.PREVIEW_HATCH,
                 UITheme.PREVIEW_FILL_ALT
             )
             try:
@@ -1012,7 +1213,7 @@ class PartPreviewRenderer(object):
             if n_val > 0.0 and d_hole > 0.0:
                 holes_lbl = u"{0}×Ø{1}".format(int(round(n_val)), PartPreviewRenderer._fmt(d_hole))
                 if has_stub:
-                    holes_lbl += u"  •  s={0}".format(PartPreviewRenderer._fmt(stub_s))
+                    holes_lbl += u"; s={0}".format(PartPreviewRenderer._fmt(stub_s))
                 g.DrawString(holes_lbl, font_sub, brush_muted, Drawing.PointF(x_center, float(h) - 18.0), sf)
         finally:
             for sf_obj in (sf_left, sf_right):
@@ -1116,7 +1317,7 @@ class PartPreviewRenderer(object):
             ph = max(2.0, r_po_px - r_pi_px)
             brush_stub = Drawing2D.HatchBrush(
                 Drawing2D.HatchStyle.ForwardDiagonal,
-                Drawing.Color.FromArgb(148, 174, 200),
+                UITheme.PREVIEW_HATCH,
                 UITheme.PREVIEW_FILL_ALT
             )
             try:
@@ -1135,7 +1336,7 @@ class PartPreviewRenderer(object):
 
         brush_hatch_2 = Drawing2D.HatchBrush(
             Drawing2D.HatchStyle.ForwardDiagonal,
-            Drawing.Color.FromArgb(148, 174, 200),
+            UITheme.PREVIEW_HATCH,
             UITheme.PREVIEW_FILL_ALT
         )
         try:
@@ -1176,7 +1377,7 @@ class PartPreviewRenderer(object):
             r_nut_px = max(r_sh_px + 2.2, min(11.0, 0.5 * (nut_s * 1.15) * scale_r))
             r_w_px = max(r_nut_px + 1.0, min(12.5, 0.5 * w_dout * scale_r))
             pen_fast = Drawing.Pen(UITheme.PREVIEW_LINE, 1.15)
-            brush_fast = Drawing.SolidBrush(Drawing.Color.FromArgb(245, 248, 252))
+            brush_fast = Drawing.SolidBrush(UITheme.PREVIEW_FILL)
             try:
                 for y_c in (cy - r_d1_px, cy + r_d1_px):
                     if ftype == u"bolt":
@@ -1238,7 +1439,7 @@ class PartPreviewRenderer(object):
                 z_to_x(z_back_1), z_to_x(z_back_2), float(h) - 44.0, cy + r_max_px, cy + r_max_px,
                 u"H=" + PartPreviewRenderer._fmt(stack["clamp_len"]), text_above=False
             )
-            sub_txt = u"Вик. {0} ↔ {1}  •  {2}×M{3}".format(
+            sub_txt = u"Вик. {0} ↔ {1}; {2}×M{3}".format(
                 face_1, face_2, int(round(n_val)), PartPreviewRenderer._fmt(bolt_d)
             )
             g.DrawString(sub_txt, font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, float(h) - 18.0), sf)
@@ -1318,7 +1519,7 @@ class PartPreviewRenderer(object):
         xh0, xh1 = z_to_x(z_back_1), z_to_x(z_back_2)
         pack_top = (cy - r_d1_px - 22.0) if show_pair else (cy - 34.0)
         pack_bot = (cy + r_d1_px + 22.0) if show_pair else (cy + 34.0)
-        brush_pkg = Drawing.SolidBrush(Drawing.Color.FromArgb(240, 244, 249))
+        brush_pkg = Drawing.SolidBrush(UITheme.PREVIEW_FILL_ALT)
         try:
             g.FillRectangle(brush_pkg, xh0, pack_top, max(2.0, xh1 - xh0), pack_bot - pack_top)
             g.DrawRectangle(pen_hidden, xh0, pack_top, max(2.0, xh1 - xh0), pack_bot - pack_top)
@@ -1476,12 +1677,19 @@ class PartPreviewRenderer(object):
             font_dim, brush_dim, Drawing.PointF(0.5 * (cx_px + mx_px) + 6.0, 0.5 * (cy_px + my_px) - 6.0), sf
         )
 
-        top_lbl = u"Ø{0} × {1}  •  θ={2}°".format(
+        top_lbl = u"Ø{0} × {1}; θ={2}°".format(
             PartPreviewRenderer._fmt(d_out), PartPreviewRenderer._fmt(t_wall), PartPreviewRenderer._fmt(ang_deg)
         )
-        g.DrawString(top_lbl, font_dim, brush_dim, Drawing.PointF(float(w) * 0.5, 8.0), sf)
+        if PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM in ("angle", "wall_t", "size"):
+            hl_top_brush = Drawing.SolidBrush(UITheme.PREVIEW_HIGHLIGHT)
+            try:
+                g.DrawString(top_lbl, font_dim, hl_top_brush, Drawing.PointF(float(w) * 0.5, 8.0), sf)
+            finally:
+                hl_top_brush.Dispose()
+        else:
+            g.DrawString(top_lbl, font_dim, brush_dim, Drawing.PointF(float(w) * 0.5, 8.0), sf)
         g.DrawString(
-            u"DN {0}  •  R≈1,5·DN".format(PartPreviewRenderer._fmt(PartPreviewRenderer._safe_num(row, u"dn", 100.0))),
+            u"DN {0}; R≈1,5·DN".format(PartPreviewRenderer._fmt(PartPreviewRenderer._safe_num(row, u"dn", 100.0))),
             font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, float(h) - 20.0), sf
         )
 
@@ -1730,7 +1938,7 @@ class PartPreviewRenderer(object):
                 to_px(r_br, h_br)[0], to_px(f_half, 0.0)[0],
                 u"H=" + PartPreviewRenderer._fmt(h_br), text_left=False
             )
-            top_lbl = u"ØD₁={0}  •  T={1} / T₁={2}".format(
+            top_lbl = u"ØD₁={0}; T={1} / T₁={2}".format(
                 PartPreviewRenderer._fmt(d_br), PartPreviewRenderer._fmt(t_run), PartPreviewRenderer._fmt(t_br)
             )
             g.DrawString(top_lbl, font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, 6.0), sf)
@@ -1885,7 +2093,7 @@ class PartPreviewRenderer(object):
                 u"D=" + PartPreviewRenderer._fmt(d_outer), text_left=False
             )
             g.DrawString(
-                u"{0}×Ø{1}  •  D₂={2}".format(
+                u"{0}×Ø{1}; D₂={2}".format(
                     int(round(n_val)), PartPreviewRenderer._fmt(d_hole), PartPreviewRenderer._fmt(d2_val)
                 ),
                 font_sub, brush_muted, Drawing.PointF(xc, float(h) - 20.0), sf
@@ -2081,11 +2289,11 @@ class PartPreviewRenderer(object):
             )
 
             if kind in ("angle", "rect_tube"):
-                sub = u"t={0}  •  L={1} мм".format(
+                sub = u"t={0}; L={1} мм".format(
                     PartPreviewRenderer._fmt(t_mm), PartPreviewRenderer._fmt(length_val)
                 )
             else:
-                sub = u"s={0}  •  t={1}  •  L={2} мм".format(
+                sub = u"s={0}; t={1}; L={2} мм".format(
                     PartPreviewRenderer._fmt(s_mm),
                     PartPreviewRenderer._fmt(t_mm),
                     PartPreviewRenderer._fmt(length_val),

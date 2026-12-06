@@ -3,4 +3,4 @@
 Пакет StandardParts_SC для Ansys SpaceClaim (API V252).
 """
 
-__version__ = "0.18.0"
+__version__ = "0.19.0"

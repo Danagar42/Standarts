@@ -14,6 +14,7 @@ import System
 import System.Drawing as Drawing
 
 from sp_lib.core import to_unicode
+from sp_lib.preview import UITheme
 from sp_lib.builders import (
     sample_contour_2d,
     compute_steel_bent_channel_contour,
@@ -118,7 +119,7 @@ def _draw_eccentric_reducer(R, g, w, h, row, extra, ctx):
             u"right": u"Вид XZ (+X)",
             u"left": u"Вид XZ (-X)",
         }.get(align, u"Вид YZ (-Y)")
-        g.DrawString(u"{0} • e={1} мм".format(align_lbl, R._fmt(ecc)), ctx["font_sub"], ctx["brush_muted"],
+        g.DrawString(u"{0}; e={1} мм".format(align_lbl, R._fmt(ecc)), ctx["font_sub"], ctx["brush_muted"],
                      Drawing.PointF(float(w) * 0.5, float(h) - 21.0), ctx["sf_center"])
     finally:
         sf_r.Dispose()
@@ -138,7 +139,7 @@ def _draw_gasket(R, g, w, h, row, lod, extra, ctx):
 
     g.FillEllipse(ctx["brush_fill"], cx1 - ro_px, cy - ro_px, 2.0 * ro_px, 2.0 * ro_px)
     g.DrawEllipse(ctx["pen_main"], cx1 - ro_px, cy - ro_px, 2.0 * ro_px, 2.0 * ro_px)
-    bg_b = Drawing.SolidBrush(Drawing.Color.FromArgb(250, 252, 255))
+    bg_b = Drawing.SolidBrush(UITheme.PREVIEW_BG)
     try:
         g.FillEllipse(bg_b, cx1 - ri_px, cy - ri_px, 2.0 * ri_px, 2.0 * ri_px)
     finally:
@@ -203,7 +204,7 @@ def _draw_bent_channel(R, g, w, h, row, lod, length_val, ctx):
                       xl, xr, 24.0, yt, yt, u"b=" + R._fmt(R._safe_num(row, u"b", 50.0)), text_above=True)
         R._draw_dim_v(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], sf_r,
                       yt, yb, xl - 12.0, xl, xl, u"h=" + R._fmt(R._safe_num(row, u"h", 100.0)), text_left=True)
-        g.DrawString(u"s={0} • R={1} • L={2}".format(
+        g.DrawString(u"s={0}; R={1}; L={2}".format(
             R._fmt(R._safe_num(row, u"s", 4.0)), R._fmt(R._safe_num(row, u"R", 6.0)), R._fmt(length_val)
         ), ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(float(w) * 0.5, float(h) - 21.0), ctx["sf_center"])
     finally:
@@ -250,7 +251,7 @@ def _draw_anchor_bolt(R, g, w, h, row, length_val, extra, ctx):
                       y_top, y_bot, cx - 34.0, cx - rw, cx - rw, u"L=" + R._fmt(length_val), text_left=True)
     finally:
         sf_r.Dispose()
-    g.DrawString(u"M{0} • {1}".format(R._fmt(d_nom), {u"hook": u"Тип 1.1", u"plate": u"Тип 2.1", u"straight": u"Тип 5"}.get(btype, u"")),
+    g.DrawString(u"M{0}; {1}".format(R._fmt(d_nom), {u"hook": u"Тип 1.1", u"plate": u"Тип 2.1", u"straight": u"Тип 5"}.get(btype, u"")),
                  ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(float(w) * 0.5, float(h) - 20.0), ctx["sf_center"])
 
 
@@ -279,16 +280,16 @@ def _draw_extra_screw_or_bolt(R, g, w, h, bkey, row, lod, length_val, ctx):
         tip = to_unicode(row.get(u"tip", u"flat")).strip().lower()
         if tip == u"cone":
             poly = R._pts([(x_l, cy), (x_l + 18.0, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_l + 18.0, cy + rh)])
-            sub_lbl = u"M{0} • конічний".format(R._fmt(d_nom))
+            sub_lbl = u"M{0}; конічний".format(R._fmt(d_nom))
         elif tip == u"cup":
             poly = R._pts([
                 (x_l, cy - rh * 0.68), (x_l + 5.0, cy - rh), (x_r, cy - rh),
                 (x_r, cy + rh), (x_l + 5.0, cy + rh), (x_l, cy + rh * 0.68), (x_l + 9.0, cy),
             ])
-            sub_lbl = u"M{0} • кратерний".format(R._fmt(d_nom))
+            sub_lbl = u"M{0}; кратерний".format(R._fmt(d_nom))
         else:
             poly = R._pts([(x_l, cy - rh * 0.75), (x_l + 6.0, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_l + 6.0, cy + rh), (x_l, cy + rh * 0.75)])
-            sub_lbl = u"M{0} • плоский".format(R._fmt(d_nom))
+            sub_lbl = u"M{0}; плоский".format(R._fmt(d_nom))
         g.FillPolygon(ctx["brush_fill"], poly)
         g.DrawPolygon(ctx["pen_main"], poly)
     g.DrawLine(ctx["pen_axis"], x_l - 10.0, cy, x_r + 10.0, cy)
@@ -333,17 +334,17 @@ def _draw_shaft_part(R, g, w, h, bkey, row, lod, length_val, extra, ctx):
         ri = ro * 0.70
         g.FillEllipse(ctx["brush_fill"], cx - ro, cy - ro, 2.0 * ro, 2.0 * ro)
         g.DrawEllipse(ctx["pen_main"], cx - ro, cy - ro, 2.0 * ro, 2.0 * ro)
-        bg = Drawing.SolidBrush(Drawing.Color.FromArgb(250, 252, 255))
+        bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
         try:
             g.FillEllipse(bg, cx - ri, cy - ri, 2.0 * ri, 2.0 * ri)
             g.FillRectangle(bg, cx - 8.0, cy - ro - 4.0, 16.0, ro - ri + 12.0)
             g.DrawEllipse(ctx["pen_main"], cx - ri, cy - ri, 2.0 * ri, 2.0 * ri)
             if rkind == u"external":
                 r_lc, r_lug, r_h = ro + 2.5, 5.5, 2.0
-                kind_lbl = u"Вал Ø{0} • s={1} мм (зовн.)"
+                kind_lbl = u"Вал Ø{0}; s={1} мм (зовн.)"
             else:
                 r_lc, r_lug, r_h = max(8.0, ri - 3.0), 5.0, 1.8
-                kind_lbl = u"Отвір Ø{0} • s={1} мм (внутр.)"
+                kind_lbl = u"Отвір Ø{0}; s={1} мм (внутр.)"
             for sgn in (-1.0, 1.0):
                 ang = -0.5 * math.pi + sgn * 0.38
                 lx = cx + r_lc * math.cos(ang)
@@ -383,7 +384,7 @@ def _draw_shaft_part(R, g, w, h, bkey, row, lod, length_val, extra, ctx):
         g.DrawLine(ctx["pen_axis"], x_l - 8.0, cy, x_r + 8.0, cy)
         R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
                       x_l, x_r, 28.0, cy - ry, cy - ry, u"L=" + R._fmt(length_val), text_above=True)
-        g.DrawString(u"b×h = {0}×{1} мм • {2}".format(R._fmt(b_v), R._fmt(h_v), var_tag),
+        g.DrawString(u"b×h = {0}×{1} мм; {2}".format(R._fmt(b_v), R._fmt(h_v), var_tag),
                      ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 22.0), ctx["sf_center"])
     else:
         d_v = R._safe_num(row, u"d", 10.0)
@@ -441,7 +442,7 @@ def _draw_bearing(R, g, w, h, row, extra, ctx):
                       cy - ro, cy + ro, xr + 12.0, xr, xr, u"D=" + R._fmt(d_out), text_left=False)
     finally:
         sf_l.Dispose()
-    g.DrawString(u"d={0} • D={1} • B={2}".format(R._fmt(d_in), R._fmt(d_out), R._fmt(b_w)),
+    g.DrawString(u"d={0}; D={1}; B={2}".format(R._fmt(d_in), R._fmt(d_out), R._fmt(b_w)),
                  ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 21.0), ctx["sf_center"])
 
 
@@ -461,7 +462,7 @@ def _draw_boss(R, g, w, h, row, length_val, extra, ctx):
         def _yb(x):
             return cy + rh - cut * (x - (cx - rw)) / (2.0 * rw)
 
-        bg = Drawing.SolidBrush(Drawing.Color.FromArgb(250, 252, 255))
+        bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
         try:
             g.FillRectangle(bg, cx - 16.0, cy - rh, 32.0, 40.0)
             bore_poly = R._pts([
@@ -480,7 +481,7 @@ def _draw_boss(R, g, w, h, row, length_val, extra, ctx):
     else:
         g.FillRectangle(ctx["brush_hatch"], cx - rw, cy - rh, 2.0 * rw, 2.0 * rh)
         g.DrawRectangle(ctx["pen_main"], cx - rw, cy - rh, 2.0 * rw, 2.0 * rh)
-        bg = Drawing.SolidBrush(Drawing.Color.FromArgb(250, 252, 255))
+        bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
         try:
             g.FillRectangle(bg, cx - 16.0, cy - rh, 32.0, 40.0)
             g.FillRectangle(bg, cx - 9.0, cy - rh + 40.0, 18.0, 2.0 * rh - 40.0)
@@ -492,7 +493,7 @@ def _draw_boss(R, g, w, h, row, length_val, extra, ctx):
     g.DrawLine(ctx["pen_axis"], cx, cy - rh - 8.0, cx, cy + rh + 8.0)
     R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
                   cx - rw, cx + rw, 22.0, cy - rh, cy - rh, u"Ø" + R._fmt(R._safe_num(row, u"D_out", 34.0)), text_above=True)
-    g.DrawString(u"{0} • H={1} мм • {2}".format(to_unicode(row.get(u"thread_lbl", u"M20")), R._fmt(length_val), ang_tag),
+    g.DrawString(u"{0}; H={1} мм; {2}".format(to_unicode(row.get(u"thread_lbl", u"M20")), R._fmt(length_val), ang_tag),
                  ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 20.0), ctx["sf_center"])
 
 
@@ -514,7 +515,7 @@ def _draw_pipe_clamp(R, g, w, h, row, extra, ctx):
                 g.DrawRectangle(ctx["pen_main"], lx - 6.5, yn, 13.0, 6.0)
     g.DrawLine(ctx["pen_axis"], cx - rp - 16.0, cy, cx + rp + 16.0, cy)
     g.DrawLine(ctx["pen_axis"], cx, cy - rp - 14.0, cx, cy + 62.0)
-    g.DrawString(u"Труба Ø{0} • M{1}".format(R._fmt(R._safe_num(row, u"D_pipe", 114.3)), R._fmt(R._safe_num(row, u"d_rod", 12.0))),
+    g.DrawString(u"Труба Ø{0}; M{1}".format(R._fmt(R._safe_num(row, u"D_pipe", 114.3)), R._fmt(R._safe_num(row, u"d_rod", 12.0))),
                  ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 20.0), ctx["sf_center"])
 
 
@@ -526,7 +527,7 @@ def _draw_lifting_lug(R, g, w, h, row, extra, ctx):
     poly = R._pts([(cx - hb, y_base), (cx + hb, y_base), (cx + rt, yc), (cx, yc - rt), (cx - rt, yc)])
     g.FillPolygon(ctx["brush_fill"], poly)
     g.DrawPolygon(ctx["pen_main"], poly)
-    bg = Drawing.SolidBrush(Drawing.Color.FromArgb(250, 252, 255))
+    bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
     try:
         g.FillEllipse(bg, cx - 14.0, yc - 14.0, 28.0, 28.0)
     finally:
@@ -536,7 +537,7 @@ def _draw_lifting_lug(R, g, w, h, row, extra, ctx):
         g.FillRectangle(ctx["brush_hatch"], cx - hb - 12.0, y_base, 2.0 * (hb + 12.0), 8.0)
         g.DrawRectangle(ctx["pen_main"], cx - hb - 12.0, y_base, 2.0 * (hb + 12.0), 8.0)
     g.DrawLine(ctx["pen_axis"], cx, yc - rt - 8.0, cx, y_base + 14.0)
-    g.DrawString(u"Q={0} т • Ø{1} • S={2}".format(
+    g.DrawString(u"Q={0} т; Ø{1}; S={2}".format(
         R._fmt(R._safe_num(row, u"q_ton", 4.0)), R._fmt(R._safe_num(row, u"d_eye", 50.0)), R._fmt(R._safe_num(row, u"S_thick", 24.0))
     ), ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 20.0), ctx["sf_center"])
 
@@ -553,7 +554,7 @@ def _draw_vessel_lug(R, g, w, h, row, extra, ctx):
     g.DrawPolygon(ctx["pen_main"], poly)
     g.FillRectangle(ctx["brush_fill_alt"], x0, y_bot - 10.0, l_px, 10.0)
     g.DrawRectangle(ctx["pen_main"], x0, y_bot - 10.0, l_px, 10.0)
-    g.DrawString(u"Q={0} кН • H={1} • L={2}".format(
+    g.DrawString(u"Q={0} кН; H={1}; L={2}".format(
         R._fmt(R._safe_num(row, u"load_kn", 25.0)), R._fmt(R._safe_num(row, u"H", 365.0)), R._fmt(R._safe_num(row, u"L_out", 200.0))
     ), ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(float(w) * 0.5, float(h) - 20.0), ctx["sf_center"])
 
@@ -567,7 +568,7 @@ def _draw_saddle_support(R, g, w, h, row, extra, ctx):
     # Опорна плита та стінка
     g.FillRectangle(ctx["brush_fill"], cx - 0.5 * bw, yc + 0.48 * rv, bw, y_bot - (yc + 0.48 * rv))
     g.DrawRectangle(ctx["pen_main"], cx - 0.5 * bw, yc + 0.48 * rv, bw, y_bot - (yc + 0.48 * rv))
-    bg = Drawing.SolidBrush(Drawing.Color.FromArgb(250, 252, 255))
+    bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
     try:
         g.FillEllipse(bg, cx - rv, yc - rv, 2.0 * rv, 2.0 * rv)
     finally:
@@ -592,6 +593,6 @@ def _draw_saddle_support(R, g, w, h, row, extra, ctx):
     g.FillRectangle(ctx["brush_hatch"], cx - 0.5 * bw - 4.0, y_bot - 8.0, bw + 8.0, 8.0)
     g.DrawRectangle(ctx["pen_main"], cx - 0.5 * bw - 4.0, y_bot - 8.0, bw + 8.0, 8.0)
     g.DrawLine(ctx["pen_axis"], cx, yc - rv - 6.0, cx, y_bot + 6.0)
-    g.DrawString(u"Ø{0} • H={1} • 120°{2}".format(
+    g.DrawString(u"Ø{0}; H={1}; 120°{2}".format(
         R._fmt(R._safe_num(row, u"D_vessel", 1000.0)), R._fmt(R._safe_num(row, u"H_center", 700.0)), lbl_pad
     ), ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 20.0), ctx["sf_center"])

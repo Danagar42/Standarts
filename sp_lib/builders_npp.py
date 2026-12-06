@@ -79,7 +79,7 @@ def build_power_stud(lf, row, options):
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     variant = to_unicode(opts.get("variant", u"default")).strip().lower()
     use_d_eff = bool(opts.get("use_d_eff", False))
-    do_split = bool(opts.get("aux_opt1", False))
+    do_split = True
 
     d_nom = req_float(row, u"d")
     d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
@@ -137,7 +137,7 @@ def build_seismic_anchor(lf, row, options):
     opts = options or {}
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     with_kit = bool(opts.get("aux_opt1", True))
-    do_split = bool(opts.get("aux_opt2", False))
+    do_split = True
 
     d_nom = req_float(row, u"d")
     d_drill = opt_float(row, u"d_drill", d_nom, allow_zero=False)

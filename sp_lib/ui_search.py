@@ -55,7 +55,7 @@ class SearchBarController(object):
     def _build_ui(self, host_panel):
         # Контейнер поля пошуку праворуч у панелі розділів
         self.pnl_box = WinForms.Panel()
-        self.pnl_box.BackColor = Drawing.Color.White
+        self.pnl_box.BackColor = UITheme.INPUT_BG
         self.pnl_box.Location = Drawing.Point(578, 7)
         self.pnl_box.Size = Drawing.Size(276, 28)
         self.pnl_box.Paint += self._paint_box_border
@@ -65,7 +65,7 @@ class SearchBarController(object):
         self.txt_query.BorderStyle = getattr(WinForms.BorderStyle, "None")
         self.txt_query.Font = self._fonts.get("Segoe UI", 8.8)
         self.txt_query.ForeColor = UITheme.TEXT_PRIMARY
-        self.txt_query.BackColor = Drawing.Color.White
+        self.txt_query.BackColor = UITheme.INPUT_BG
         self.txt_query.Location = Drawing.Point(8, 6)
         self.txt_query.Size = Drawing.Size(242, 18)
         self.txt_query.TextChanged += self._on_text_changed
@@ -77,8 +77,8 @@ class SearchBarController(object):
         self.lbl_placeholder = WinForms.Label()
         self.lbl_placeholder.Text = u"Пошук: ГОСТ, М20, DN100… (Ctrl+F)"
         self.lbl_placeholder.Font = self._fonts.get("Segoe UI", 8.3)
-        self.lbl_placeholder.ForeColor = Drawing.Color.FromArgb(142, 155, 172)
-        self.lbl_placeholder.BackColor = Drawing.Color.White
+        self.lbl_placeholder.ForeColor = UITheme.TEXT_SECONDARY
+        self.lbl_placeholder.BackColor = UITheme.INPUT_BG
         self.lbl_placeholder.Location = Drawing.Point(8, 6)
         self.lbl_placeholder.Size = Drawing.Size(242, 18)
         self.lbl_placeholder.Cursor = WinForms.Cursors.IBeam
@@ -90,7 +90,7 @@ class SearchBarController(object):
         self.btn_clear.Text = u"×"
         self.btn_clear.Font = self._fonts.get("Segoe UI", 9.5, Drawing.FontStyle.Bold)
         self.btn_clear.ForeColor = UITheme.TEXT_SECONDARY
-        self.btn_clear.BackColor = Drawing.Color.White
+        self.btn_clear.BackColor = UITheme.INPUT_BG
         self.btn_clear.FlatStyle = WinForms.FlatStyle.Flat
         self.btn_clear.FlatAppearance.BorderSize = 0
         self.btn_clear.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
@@ -105,7 +105,7 @@ class SearchBarController(object):
 
         # Спливаюча панель результатів пошуку (поверх усіх карток форми)
         self.pnl_popup = WinForms.Panel()
-        self.pnl_popup.BackColor = Drawing.Color.White
+        self.pnl_popup.BackColor = UITheme.CARD_BG
         self.pnl_popup.Location = Drawing.Point(352, 100)
         self.pnl_popup.Size = Drawing.Size(460, 260)
         self.pnl_popup.Visible = False
@@ -119,7 +119,7 @@ class SearchBarController(object):
         self.lst_results.IntegralHeight = False
         self.lst_results.Location = Drawing.Point(1, 1)
         self.lst_results.Size = Drawing.Size(458, 258)
-        self.lst_results.BackColor = Drawing.Color.White
+        self.lst_results.BackColor = UITheme.CARD_BG
         self.lst_results.DrawItem += self._on_draw_item
         self.lst_results.MouseClick += self._on_list_click
         self.lst_results.MouseMove += self._on_list_mousemove
@@ -154,6 +154,21 @@ class SearchBarController(object):
         self.btn_clear.Size = Drawing.Size(_sx(22), _sy(23))
         self.pnl_popup.Location = Drawing.Point(int(client_w) - _sx(476), _sy(100))
         self.lst_results.ItemHeight = _sy(38)
+
+    def apply_theme(self):
+        self.pnl_box.BackColor = UITheme.INPUT_BG
+        self.txt_query.BackColor = UITheme.INPUT_BG
+        self.txt_query.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_placeholder.BackColor = UITheme.INPUT_BG
+        self.lbl_placeholder.ForeColor = UITheme.TEXT_SECONDARY
+        self.btn_clear.BackColor = UITheme.INPUT_BG
+        self.btn_clear.ForeColor = UITheme.TEXT_SECONDARY
+        self.btn_clear.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
+        self.pnl_popup.BackColor = UITheme.CARD_BG
+        self.lst_results.BackColor = UITheme.CARD_BG
+        self.pnl_box.Invalidate()
+        self.pnl_popup.Invalidate()
+        self.lst_results.Invalidate()
 
     def bring_popup_to_front(self):
         self.pnl_popup.BringToFront()
@@ -386,7 +401,7 @@ class SearchBarController(object):
         b = args.Bounds
         is_sel = ((int(args.State) & int(WinForms.DrawItemState.Selected)) != 0) and (len(self._results) > 0)
 
-        bg_br = Drawing.SolidBrush(UITheme.ACCENT_SOFT if is_sel else Drawing.Color.White)
+        bg_br = Drawing.SolidBrush(UITheme.ACCENT_SOFT if is_sel else UITheme.CARD_BG)
         try:
             g.FillRectangle(bg_br, b)
         finally:
@@ -408,11 +423,11 @@ class SearchBarController(object):
             badge_w = min(130, tw + 12)
             bx = b.Right - badge_w - 8
             by = b.Y + 5
-            pill_col = UITheme.ACCENT if is_sel else Drawing.Color.FromArgb(236, 241, 248)
+            pill_col = UITheme.ACCENT if is_sel else UITheme.CHIP_BG
             txt_col = Drawing.Color.White if is_sel else UITheme.TEXT_SECONDARY
             if (not is_sel) and entry.get("_quick_kind") == "favorite":
-                pill_col = Drawing.Color.FromArgb(255, 244, 214)
-                txt_col = Drawing.Color.FromArgb(166, 98, 0)
+                pill_col = Drawing.Color.FromArgb(66, 48, 16) if UITheme.CURRENT_THEME == "dark" else Drawing.Color.FromArgb(255, 244, 214)
+                txt_col = UITheme.FAV_STAR if UITheme.CURRENT_THEME == "dark" else Drawing.Color.FromArgb(166, 98, 0)
             p_br = Drawing.SolidBrush(pill_col)
             t_br = Drawing.SolidBrush(txt_col)
             sf_c = Drawing.StringFormat()

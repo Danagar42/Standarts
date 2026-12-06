@@ -52,15 +52,20 @@ from sp_lib.preview import UITheme, PartPreviewRenderer
 from sp_lib.ui_widgets import (
     FontPool,
     create_card,
+    update_card_theme,
+    draw_group_icon,
     style_secondary_btn,
     style_header_btn,
     style_toggle_pair,
     add_combo_row_pair,
+    apply_combo_theme,
     make_num_box,
+    make_checkbox,
     set_num_safe,
     fill_combo,
     wrap_param_tokens,
 )
+from sp_lib.ui_table import StandardTableDialog
 from sp_lib.ui_flange_joint import FlangeJointController
 from sp_lib.ui_fastener_kit import FASTENER_KIT_CATEGORY, FastenerKitController
 from sp_lib.ui_search import SearchBarController
@@ -80,6 +85,25 @@ from sp_lib.search import (
 _SESSION_DM = None
 _SESSION_CACHE_DIR = None
 _SESSION_DATA_SIG = None
+_ACTIVE_MODELESS_FORM = None
+
+
+def _run_sc_write(action_fn):
+    """Виконує побудову в SpaceClaim WriteBlock (для немодального режиму), або напряму."""
+    wb = globals().get("WriteBlock", None)
+    if wb is None:
+        try:
+            import __main__ as _main_mod
+            wb = getattr(_main_mod, "WriteBlock", None)
+        except Exception:
+            wb = None
+    if wb is not None and hasattr(wb, "ExecuteTask") and hasattr(System, "Action"):
+        try:
+            wb.ExecuteTask(u"StandardParts_SC", System.Action(action_fn))
+            return
+        except Exception:
+            pass
+    action_fn()
 
 
 def _compute_data_signature(data_base_dir):
@@ -183,13 +207,12 @@ VARIANT_OPTIONS_BY_BUILDER = {
 }
 
 AUX_CHECKBOX_BY_BUILDER = {
-    "anchor_bolt": (u"Комплект гайок і шайби", u"Розріз під Bolt Pretension"),
+    "anchor_bolt": (u"Комплект гайок і шайби", None),
     "pipe_clamp": (u"Комплект гайок і шайб", None),
     "lifting_lug": (u"Підкладний лист", None),
     "vessel_lug": (u"Підкладний лист на корпус", None),
     "saddle_support": (u"Підкладний лист на обичайку", None),
-    "power_stud": (u"Розріз під Bolt Pretension", None),
-    "seismic_anchor": (u"Шайба і гайка", u"Розріз під Bolt Pretension"),
+    "seismic_anchor": (u"Шайба і гайка", None),
     "branch_nozzle": (u"Підрізка сідла під магістраль", None),
     "anchor_plate": (u"Косинки жорсткості", u"Закладні анкери (-Z)"),
     "tubular_leg_support": (u"Ребра жорсткості", u"Верхня підкладка"),
@@ -471,8 +494,6 @@ def format_standard_part_params(bkey, std_meta, row, opts, wrap_fn, headers=None
         d_h = opt_float(row, u"d_hole", 0.0, allow_zero=True)
         if variant.lower() == u"hollow" or (variant.lower() != u"solid" and d_h > 0.0):
             tokens.append(u"Ø отв. = {0}".format(fmt_num_ua(d_h if d_h > 0.0 else max(4.0, 0.25 * opt_float(row, u"d", 24.0)))))
-        if aux1:
-            extra_lines.append(u"Розріз під Bolt Pretension увімкнено")
 
     elif bkey == "seismic_anchor":
         tokens = [
@@ -513,7 +534,7 @@ def format_standard_part_params(bkey, std_meta, row, opts, wrap_fn, headers=None
             u"крок {0}×{1}".format(_fmt_opt(row, u"a_x"), _fmt_opt(row, u"a_y")),
             u"Ø отв. = {0}".format(_fmt_opt(row, u"d_hole")),
         ]
-        extra_lines.append(u"Отвори: {0} шт.".format(variant or u"4") + (u" • з косинками" if aux1 else u"") + (u" • з анкерами" if bool(opts.get("aux_opt2", False)) else u""))
+        extra_lines.append(u"Отвори: {0} шт.".format(variant or u"4") + (u"; з косинками" if aux1 else u"") + (u"; з анкерами" if bool(opts.get("aux_opt2", False)) else u""))
 
     elif bkey == "tubular_leg_support":
         tokens = [
@@ -641,6 +662,22 @@ class StandardPartsForm(object):
         self.flange_joint_mode = bool(self.saved_state.get("flange_joint_mode", False))
         self.fastener_kit_mode = False
         self.lod = "FULL" if self.saved_state.get("lod") == "FULL" else "FEA"
+        self.ui_style = "classic" if self.saved_state.get("ui_style") == "classic" else "modern"
+        self.theme_name = "dark" if (self.ui_style == "modern" and self.saved_state.get("theme") == "dark") else "light"
+        self.modeless_mode = bool(self.saved_state.get("modeless_mode", False)) and (self.ui_style == "modern")
+        self.topmost_pinned = bool(self.saved_state.get("topmost_pinned", True))
+        self._saved_win_w = opt_float(self.saved_state, "win_width", 0.0, allow_zero=True)
+        self._saved_win_h = opt_float(self.saved_state, "win_height", 0.0, allow_zero=True)
+        self._reopen_requested = False
+        self._highlight_dim = None
+        self._fav_chip_buttons = []
+        self._in_layout = False
+        self._last_content_h = 390
+        self._custom_client_w = int(round(self._saved_win_w)) if (self.ui_style == "modern" and self._saved_win_w >= 868.0) else 0
+        self._custom_client_h = int(round(self._saved_win_h)) if (self.ui_style == "modern" and self._saved_win_h >= 546.0) else 0
+
+        UITheme.apply(theme=self.theme_name, ui_style=self.ui_style)
+
         self._is_loading = True
         self._initial_populated = False
         self._has_validation_err = False
@@ -689,9 +726,10 @@ class StandardPartsForm(object):
                 self.tooltip.Dispose()
         except Exception:
             pass
-        for ctrl_attr in ("search_ctrl", "joint_ctrl", "fkit_ctrl"):
+        for ctrl_attr in ("search_ctrl", "joint_ctrl", "fkit_ctrl",
+                          "num_length", "num_wall_t", "num_wall_t1", "num_fl_pipe_s", "num_fl_pipe_l"):
             ctrl = getattr(self, ctrl_attr, None)
-            if ctrl is not None:
+            if ctrl is not None and hasattr(ctrl, "dispose"):
                 try:
                     ctrl.dispose()
                 except Exception:
@@ -756,9 +794,16 @@ class StandardPartsForm(object):
         f.AutoScaleMode = WinForms.AutoScaleMode.Dpi
         f.ClientSize = Drawing.Size(868, 546)
         f.BackColor = UITheme.BG_APP
-        f.FormBorderStyle = WinForms.FormBorderStyle.FixedDialog
-        f.MaximizeBox = False
-        f.MinimizeBox = False
+        if self.ui_style == "modern":
+            f.FormBorderStyle = getattr(WinForms.FormBorderStyle, "Sizable", WinForms.FormBorderStyle.FixedDialog)
+            f.MaximizeBox = True
+            f.MinimizeBox = True
+            if hasattr(f, "Resize"):
+                f.Resize += self._on_form_resize
+        else:
+            f.FormBorderStyle = WinForms.FormBorderStyle.FixedDialog
+            f.MaximizeBox = False
+            f.MinimizeBox = False
         f.StartPosition = WinForms.FormStartPosition.CenterScreen
         f.Font = self._fonts.get("Segoe UI", 9.0)
         f.KeyPreview = True
@@ -781,21 +826,53 @@ class StandardPartsForm(object):
         self.pnl_hdr.Size = Drawing.Size(868, 58)
         f.Controls.Add(self.pnl_hdr)
 
-        lbl_brand = WinForms.Label()
-        lbl_brand.Text = u"StandardParts SC"
-        lbl_brand.Font = self._fonts.get("Segoe UI", 12.5, Drawing.FontStyle.Bold)
-        lbl_brand.ForeColor = Drawing.Color.White
-        lbl_brand.Location = Drawing.Point(16, 8)
-        lbl_brand.AutoSize = True
-        self.pnl_hdr.Controls.Add(lbl_brand)
+        self.lbl_brand = WinForms.Label()
+        self.lbl_brand.Text = u"StandardParts SC"
+        self.lbl_brand.Font = self._fonts.get("Segoe UI", 12.5, Drawing.FontStyle.Bold)
+        self.lbl_brand.ForeColor = Drawing.Color.White
+        self.lbl_brand.Location = Drawing.Point(16, 8)
+        self.lbl_brand.AutoSize = True
+        self.pnl_hdr.Controls.Add(self.lbl_brand)
 
-        lbl_sub = WinForms.Label()
-        lbl_sub.Text = u"Генератор стандартних виробів для Ansys SpaceClaim"
-        lbl_sub.Font = self._fonts.get("Segoe UI", 8.2)
-        lbl_sub.ForeColor = UITheme.TEXT_HEADER_SUB
-        lbl_sub.Location = Drawing.Point(17, 34)
-        lbl_sub.AutoSize = True
-        self.pnl_hdr.Controls.Add(lbl_sub)
+        self.lbl_sub = WinForms.Label()
+        self.lbl_sub.Text = u"Генератор стандартних виробів для Ansys SpaceClaim"
+        self.lbl_sub.Font = self._fonts.get("Segoe UI", 8.2)
+        self.lbl_sub.ForeColor = UITheme.TEXT_HEADER_SUB
+        self.lbl_sub.Location = Drawing.Point(17, 34)
+        self.lbl_sub.AutoSize = True
+        self.pnl_hdr.Controls.Add(self.lbl_sub)
+
+        is_modern = (self.ui_style == "modern")
+
+        self.btn_ui_style = WinForms.Button()
+        self.btn_ui_style.Text = u"Класичний UI" if is_modern else u"Новий UI"
+        self.btn_ui_style.Location = Drawing.Point(442, 15)
+        self.btn_ui_style.Size = Drawing.Size(102, 28)
+        style_header_btn(self.btn_ui_style, font_pool=self._fonts)
+        self.tooltip.SetToolTip(self.btn_ui_style, u"Перемкнутися між новим інтерфейсом і класичним v0.18.0")
+        self.btn_ui_style.Click += self._on_ui_style_toggle
+        self.pnl_hdr.Controls.Add(self.btn_ui_style)
+
+        self.btn_theme = WinForms.Button()
+        self.btn_theme.Text = u"☀" if self.theme_name == "dark" else u"🌙"
+        self.btn_theme.Location = Drawing.Point(550, 15)
+        self.btn_theme.Size = Drawing.Size(34, 28)
+        style_header_btn(self.btn_theme, font_pool=self._fonts)
+        self.btn_theme.Visible = is_modern
+        self.tooltip.SetToolTip(self.btn_theme, u"Перемкнути Світлу / Темну CAD-тему")
+        self.btn_theme.Click += self._on_theme_toggle
+        self.pnl_hdr.Controls.Add(self.btn_theme)
+
+        self.btn_pin = WinForms.Button()
+        self.btn_pin.Text = u"📌"
+        self.btn_pin.Location = Drawing.Point(590, 15)
+        self.btn_pin.Size = Drawing.Size(34, 28)
+        style_header_btn(self.btn_pin, font_pool=self._fonts)
+        self.btn_pin.Visible = is_modern
+        self.tooltip.SetToolTip(self.btn_pin, u"Немодальний режим (поверх вікон SpaceClaim, без блокування)")
+        self.btn_pin.Click += self._on_pin_toggle
+        self.pnl_hdr.Controls.Add(self.btn_pin)
+        self._update_pin_button_style()
 
         self.btn_browse = WinForms.Button()
         self.btn_browse.Text = u"Папка бази..."
@@ -823,7 +900,7 @@ class StandardPartsForm(object):
         # --- 1b. Панель розділів (Кріплення / Трубопроводи та фланці / Металопрокат / Обладнання) + Пошук ---
         self.pnl_groups = WinForms.Panel()
         self.pnl_groups.SuspendLayout()
-        self.pnl_groups.BackColor = Drawing.Color.White
+        self.pnl_groups.BackColor = UITheme.CARD_BG
         self.pnl_groups.Location = Drawing.Point(0, 61)
         self.pnl_groups.Size = Drawing.Size(868, 42)
         f.Controls.Add(self.pnl_groups)
@@ -839,7 +916,7 @@ class StandardPartsForm(object):
         self.flp_groups.WrapContents = False
         self.flp_groups.Location = Drawing.Point(12, 5)
         self.flp_groups.Size = Drawing.Size(560, 34)
-        self.flp_groups.BackColor = Drawing.Color.White
+        self.flp_groups.BackColor = UITheme.CARD_BG
         self.pnl_groups.Controls.Add(self.flp_groups)
 
         # Контролер глобального пошуку праворуч у панелі розділів (Ctrl+F)
@@ -850,6 +927,38 @@ class StandardPartsForm(object):
             get_empty_suggestions_cb=self._get_empty_search_suggestions
         )
         self.pnl_groups.ResumeLayout(False)
+
+        # --- 1c. Стрічка швидкого доступу «★ Обране» (лише Modern UI) ---
+        self.pnl_favorites = WinForms.Panel()
+        self.pnl_favorites.SuspendLayout()
+        self.pnl_favorites.BackColor = UITheme.SURFACE_ALT
+        self.pnl_favorites.Location = Drawing.Point(0, 103)
+        self.pnl_favorites.Size = Drawing.Size(868, 32)
+        self.pnl_favorites.Visible = False
+        f.Controls.Add(self.pnl_favorites)
+
+        self.fav_bot = WinForms.Panel()
+        self.fav_bot.BackColor = UITheme.CARD_BORDER
+        self.fav_bot.Location = Drawing.Point(0, 31)
+        self.fav_bot.Size = Drawing.Size(868, 1)
+        self.pnl_favorites.Controls.Add(self.fav_bot)
+
+        self.lbl_fav_strip = WinForms.Label()
+        self.lbl_fav_strip.Text = u"★ Обране:"
+        self.lbl_fav_strip.Font = self._fonts.get("Segoe UI", 8.0, Drawing.FontStyle.Bold)
+        self.lbl_fav_strip.ForeColor = UITheme.FAV_STAR
+        self.lbl_fav_strip.Location = Drawing.Point(14, 8)
+        self.lbl_fav_strip.AutoSize = True
+        self.pnl_favorites.Controls.Add(self.lbl_fav_strip)
+
+        self.flp_favorites = WinForms.FlowLayoutPanel()
+        self.flp_favorites.FlowDirection = WinForms.FlowDirection.LeftToRight
+        self.flp_favorites.WrapContents = False
+        self.flp_favorites.Location = Drawing.Point(86, 4)
+        self.flp_favorites.Size = Drawing.Size(768, 24)
+        self.flp_favorites.BackColor = UITheme.SURFACE_ALT
+        self.pnl_favorites.Controls.Add(self.flp_favorites)
+        self.pnl_favorites.ResumeLayout(False)
 
         # --- 2. Прокручувана центральна область (під 125–150% DPI) ---
         self.pnl_scroll = WinForms.Panel()
@@ -901,7 +1010,19 @@ class StandardPartsForm(object):
 
         self.lbl_category, self.cb_category = add_combo_row_pair(self.card_part, u"Категорія:", 46)
         self.lbl_standard, self.cb_standard = add_combo_row_pair(self.card_part, u"Стандарт:", 84)
-        self.lbl_size, self.cb_size = add_combo_row_pair(self.card_part, u"Типорозмір:", 122)
+        size_cb_w = 286 if is_modern else 374
+        self.lbl_size, self.cb_size = add_combo_row_pair(self.card_part, u"Типорозмір:", 122, cb_w=size_cb_w)
+
+        self.btn_table = WinForms.Button()
+        self.btn_table.Text = u"⊞ Таблиця"
+        self.btn_table.Font = self._fonts.get("Segoe UI", 8.2)
+        self.btn_table.Location = Drawing.Point(420, 121)
+        self.btn_table.Size = Drawing.Size(82, 25)
+        style_secondary_btn(self.btn_table)
+        self.btn_table.Visible = is_modern
+        self.tooltip.SetToolTip(self.btn_table, u"Таблиця всіх розмірів стандарту (Ctrl+T)")
+        self.btn_table.Click += self._on_open_table_click
+        self.card_part.Controls.Add(self.btn_table)
 
         # Довжина (для болтів, гвинтів, шпильок, труб, металопрокату)
         self.lbl_len = WinForms.Label()
@@ -911,9 +1032,10 @@ class StandardPartsForm(object):
         self.lbl_len.AutoSize = True
         self.card_part.Controls.Add(self.lbl_len)
 
-        self.num_length = make_num_box(self.card_part, 154, 160, 124, 3, 20000, 1, 5)
+        self.num_length = make_num_box(self.card_part, 154, 160, 124, 3, 20000, 1, 5, font_pool=self._fonts)
         set_num_safe(self.num_length, 80.0)
         self.num_length.ValueChanged += self._on_length_changed
+        self._bind_dim_highlight(self.num_length, "length")
 
         # Параметри відводів / труб / переходів / трійників / заглушок / днищ
         self.lbl_elbow_ang = WinForms.Label()
@@ -925,7 +1047,8 @@ class StandardPartsForm(object):
 
         self.cb_elbow_angle = WinForms.ComboBox()
         self.cb_elbow_angle.DropDownStyle = WinForms.ComboBoxStyle.DropDownList
-        self.cb_elbow_angle.FlatStyle = WinForms.FlatStyle.System
+        from sp_lib.ui_widgets import style_flat_combo
+        style_flat_combo(self.cb_elbow_angle)
         self.cb_elbow_angle.Location = Drawing.Point(122, 160)
         self.cb_elbow_angle.Size = Drawing.Size(112, 24)
         fill_combo(self.cb_elbow_angle, [disp for _, disp in ELBOW_ANGLE_ITEMS])
@@ -937,6 +1060,7 @@ class StandardPartsForm(object):
                 break
         self.cb_elbow_angle.SelectedIndex = ang_idx
         self.cb_elbow_angle.SelectedIndexChanged += self._on_fitting_param_changed
+        self._bind_dim_highlight(self.cb_elbow_angle, "angle")
         self.card_part.Controls.Add(self.cb_elbow_angle)
 
         self.lbl_wall_t = WinForms.Label()
@@ -946,9 +1070,10 @@ class StandardPartsForm(object):
         self.lbl_wall_t.AutoSize = True
         self.card_part.Controls.Add(self.lbl_wall_t)
 
-        self.num_wall_t = make_num_box(self.card_part, 366, 160, 88, 0.5, 100, 1, 0.5)
+        self.num_wall_t = make_num_box(self.card_part, 366, 160, 96, 0.5, 100, 1, 0.5, font_pool=self._fonts)
         set_num_safe(self.num_wall_t, 4.0)
         self.num_wall_t.ValueChanged += self._on_fitting_param_changed
+        self._bind_dim_highlight(self.num_wall_t, "wall_t")
 
         self.lbl_wall_t1 = WinForms.Label()
         self.lbl_wall_t1.Text = u"Стінка T₁ (мм):"
@@ -957,9 +1082,10 @@ class StandardPartsForm(object):
         self.lbl_wall_t1.AutoSize = True
         self.card_part.Controls.Add(self.lbl_wall_t1)
 
-        self.num_wall_t1 = make_num_box(self.card_part, 374, 160, 88, 0.5, 100, 1, 0.5)
+        self.num_wall_t1 = make_num_box(self.card_part, 374, 160, 96, 0.5, 100, 1, 0.5, font_pool=self._fonts)
         set_num_safe(self.num_wall_t1, 3.5)
         self.num_wall_t1.ValueChanged += self._on_fitting_param_changed
+        self._bind_dim_highlight(self.num_wall_t1, "wall_t1")
 
         self.lbl_wall_hint = WinForms.Label()
         self.lbl_wall_hint.Font = self._fonts.get("Segoe UI", 8.0)
@@ -974,36 +1100,23 @@ class StandardPartsForm(object):
         self.cb_variant.SelectedIndexChanged += self._on_fitting_param_changed
         self._current_variant_items = []
 
-        # Універсальні прапорці (комплект гайок/шайб, Bolt Pretension, підкладний лист)
-        self.chk_aux1 = WinForms.CheckBox()
-        self.chk_aux1.Checked = True
-        self.chk_aux1.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_aux1.Location = Drawing.Point(14, 198)
-        self.chk_aux1.AutoSize = True
+        # Універсальні прапорці / тумблери
+        self.chk_aux1 = make_checkbox(self.card_part, u"", 14, 198, checked=True, font_pool=self._fonts)
         self.chk_aux1.CheckedChanged += self._on_fitting_param_changed
-        self.card_part.Controls.Add(self.chk_aux1)
 
-        self.chk_aux2 = WinForms.CheckBox()
-        self.chk_aux2.Checked = True
-        self.chk_aux2.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_aux2.Location = Drawing.Point(242, 198)
-        self.chk_aux2.AutoSize = True
+        self.chk_aux2 = make_checkbox(self.card_part, u"", 242, 198, checked=True, font_pool=self._fonts)
         self.chk_aux2.CheckedChanged += self._on_fitting_param_changed
-        self.card_part.Controls.Add(self.chk_aux2)
 
         # Контроли фланців (Труба/DN, Тиск/болти, Виконання, Патрубок)
-        self.lbl_flange_pipe, self.cb_flange_pipe = add_combo_row_pair(self.card_part, u"Труба / DN:", 122)
+        self.lbl_flange_pipe, self.cb_flange_pipe = add_combo_row_pair(self.card_part, u"Труба / DN:", 122, cb_w=size_cb_w)
         self.lbl_flange_pn, self.cb_flange_pn = add_combo_row_pair(self.card_part, u"Тиск / болти:", 160)
         self.lbl_flange_face, self.cb_flange_face = add_combo_row_pair(self.card_part, u"Виконання:", 198)
 
-        self.chk_fl_pipe = WinForms.CheckBox()
-        self.chk_fl_pipe.Text = u"Патрубок"
-        self.chk_fl_pipe.Checked = bool(self.saved_state.get("flange_has_pipe_stub", False))
-        self.chk_fl_pipe.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_fl_pipe.Location = Drawing.Point(14, 236)
-        self.chk_fl_pipe.AutoSize = True
+        self.chk_fl_pipe = make_checkbox(
+            self.card_part, u"Патрубок", 14, 236,
+            checked=bool(self.saved_state.get("flange_has_pipe_stub", False)), font_pool=self._fonts
+        )
         self.chk_fl_pipe.CheckedChanged += self._on_flange_pipe_stub_changed
-        self.card_part.Controls.Add(self.chk_fl_pipe)
 
         self.lbl_fl_pipe_s = WinForms.Label()
         self.lbl_fl_pipe_s.Text = u"s (мм):"
@@ -1012,23 +1125,28 @@ class StandardPartsForm(object):
         self.lbl_fl_pipe_s.AutoSize = True
         self.card_part.Controls.Add(self.lbl_fl_pipe_s)
 
-        self.num_fl_pipe_s = make_num_box(self.card_part, 192, 234, 74, 0.5, 100, 1, 0.5)
+        self.num_fl_pipe_s = make_num_box(self.card_part, 188, 234, 88, 0.5, 100, 1, 0.5, font_pool=self._fonts)
         set_num_safe(self.num_fl_pipe_s, float(self.saved_state.get("flange_pipe_wall", 4.0)))
         self.num_fl_pipe_s.ValueChanged += self._on_flange_pipe_stub_changed
+        self._bind_dim_highlight(self.num_fl_pipe_s, "wall_t")
 
         self.lbl_fl_pipe_l = WinForms.Label()
         self.lbl_fl_pipe_l.Text = u"L (мм):"
         self.lbl_fl_pipe_l.ForeColor = UITheme.TEXT_SECONDARY
-        self.lbl_fl_pipe_l.Location = Drawing.Point(282, 237)
+        self.lbl_fl_pipe_l.Location = Drawing.Point(290, 237)
         self.lbl_fl_pipe_l.AutoSize = True
         self.card_part.Controls.Add(self.lbl_fl_pipe_l)
 
-        self.num_fl_pipe_l = make_num_box(self.card_part, 340, 234, 86, 5, 5000, 0, 10)
+        self.num_fl_pipe_l = make_num_box(self.card_part, 348, 234, 96, 5, 5000, 0, 10, font_pool=self._fonts)
         set_num_safe(self.num_fl_pipe_l, float(self.saved_state.get("flange_pipe_len", 100.0)))
         self.num_fl_pipe_l.ValueChanged += self._on_flange_pipe_stub_changed
+        self._bind_dim_highlight(self.num_fl_pipe_l, "length")
 
         self.num_fl_pipe_s.Enabled = bool(self.chk_fl_pipe.Checked)
         self.num_fl_pipe_l.Enabled = bool(self.chk_fl_pipe.Checked)
+
+        self._bind_dim_highlight(self.cb_size, "size")
+        self._bind_dim_highlight(self.cb_flange_pipe, "size")
 
         # Підмодуль кругового кріплення (додає верхні контроли в card_part і нижню картку)
         self.fkit_ctrl = FastenerKitController(
@@ -1114,7 +1232,7 @@ class StandardPartsForm(object):
         # --- 5. Нижня панель дій (Footer — завжди закріплена внизу вікна) ---
         self.pnl_foot = WinForms.Panel()
         self.pnl_foot.SuspendLayout()
-        self.pnl_foot.BackColor = Drawing.Color.White
+        self.pnl_foot.BackColor = UITheme.CARD_BG
         self.pnl_foot.Location = Drawing.Point(0, 488)
         self.pnl_foot.Size = Drawing.Size(868, 58)
         f.Controls.Add(self.pnl_foot)
@@ -1167,6 +1285,11 @@ class StandardPartsForm(object):
         f.ResumeLayout(False)
         f.PerformLayout()
         self._dpi_x, self._dpi_y = _detect_dpi_scale(f)
+        if self.ui_style == "modern":
+            try:
+                f.MinimumSize = Drawing.Size(self._sx(868), self._sy(546))
+            except Exception:
+                pass
         self._apply_mode_visibility(is_flange=False, is_fkit=False, has_len=False)
 
     # ==========================================================================
@@ -1186,6 +1309,7 @@ class StandardPartsForm(object):
 
     def _rebuild_group_tabs(self, groups, active_group):
         self.flp_groups.SuspendLayout()
+        is_modern = (self.ui_style == "modern")
         try:
             self.flp_groups.Controls.Clear()
             self._group_buttons = []
@@ -1195,18 +1319,27 @@ class StandardPartsForm(object):
                 btn.Tag = grp
                 btn.FlatStyle = WinForms.FlatStyle.Flat
                 btn.FlatAppearance.BorderSize = 1
-                btn.Padding = WinForms.Padding(0)
-                btn.TextAlign = Drawing.ContentAlignment.MiddleCenter
+                btn.Padding = WinForms.Padding(self._sx(20), 0, self._sx(4), 0) if is_modern else WinForms.Padding(0)
+                btn.TextAlign = Drawing.ContentAlignment.MiddleRight if (is_modern and hasattr(Drawing.ContentAlignment, "MiddleRight")) else Drawing.ContentAlignment.MiddleCenter
                 btn.Cursor = WinForms.Cursors.Hand
                 btn.Margin = WinForms.Padding(0, 0, 5, 0)
                 tw = WinForms.TextRenderer.MeasureText(grp, self._font_grp_bold).Width
-                btn.Size = Drawing.Size(max(self._sx(84), tw + self._sx(18)), self._sy(31))
+                extra_w = self._sx(34) if is_modern else self._sx(18)
+                btn.Size = Drawing.Size(max(self._sx(84), tw + extra_w), self._sy(31))
+                if is_modern:
+                    btn.Paint += self._on_group_btn_paint
                 btn.Click += self._on_group_btn_click
                 self.flp_groups.Controls.Add(btn)
                 self._group_buttons.append(btn)
             self._style_group_buttons(active_group)
         finally:
             self.flp_groups.ResumeLayout(True)
+
+    def _on_group_btn_paint(self, sender, args):
+        grp = to_unicode(sender.Tag)
+        active = (grp == to_unicode(self.current_group))
+        col = Drawing.Color.White if active else UITheme.TEXT_PRIMARY
+        draw_group_icon(args.Graphics, grp, self._sx(6), self._sy(8), self._sx(15), col)
 
     def _style_group_buttons(self, active_group):
         for btn in self._group_buttons:
@@ -1223,6 +1356,216 @@ class StandardPartsForm(object):
                 btn.Font = self._font_grp_normal
                 btn.FlatAppearance.BorderColor = UITheme.BTN_SEC_BORDER
                 btn.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
+            btn.Invalidate()
+
+    def _bind_dim_highlight(self, ctrl, dim_key):
+        if ctrl is None:
+            return
+        if hasattr(ctrl, "bind_highlight"):
+            ctrl.bind_highlight(lambda active: self._set_highlight_dim(dim_key if active else None))
+            return
+        if hasattr(ctrl, "MouseEnter"):
+            ctrl.MouseEnter += lambda s, a: self._set_highlight_dim(dim_key)
+        if hasattr(ctrl, "MouseLeave"):
+            ctrl.MouseLeave += lambda s, a: self._set_highlight_dim(None)
+        if hasattr(ctrl, "Enter"):
+            ctrl.Enter += lambda s, a: self._set_highlight_dim(dim_key)
+        if hasattr(ctrl, "Leave"):
+            ctrl.Leave += lambda s, a: self._set_highlight_dim(None)
+
+    def _set_highlight_dim(self, dim_key):
+        if self.ui_style != "modern":
+            dim_key = None
+        if self._highlight_dim != dim_key:
+            self._highlight_dim = dim_key
+            self.pb_preview.Invalidate()
+
+    def _update_pin_button_style(self):
+        if not hasattr(self, "btn_pin"):
+            return
+        style_header_btn(self.btn_pin, font_pool=self._fonts)
+        if self.modeless_mode:
+            self.btn_pin.BackColor = UITheme.ACCENT
+            self.btn_pin.FlatAppearance.BorderColor = UITheme.ACCENT
+            self.btn_pin.FlatAppearance.MouseOverBackColor = UITheme.ACCENT_HOVER
+
+    def _rebuild_favorites_strip(self):
+        if not hasattr(self, "pnl_favorites"):
+            return
+        show_strip = (self.ui_style == "modern") and (len(self._favorite_items) > 0)
+        self.pnl_favorites.Visible = show_strip
+        if not show_strip:
+            return
+        self.flp_favorites.SuspendLayout()
+        try:
+            self.flp_favorites.Controls.Clear()
+            self._fav_chip_buttons = []
+            for entry in self._favorite_items[:10]:
+                btn = WinForms.Button()
+                short_title = to_unicode(entry.get("title", u""))
+                if len(short_title) > 26:
+                    short_title = short_title[:24] + u"…"
+                btn.Text = u"★ " + short_title
+                btn.Tag = entry
+                btn.Font = self._fonts.get("Segoe UI", 7.8)
+                btn.FlatStyle = WinForms.FlatStyle.Flat
+                btn.FlatAppearance.BorderSize = 1
+                btn.BackColor = UITheme.CARD_BG
+                btn.ForeColor = UITheme.TEXT_PRIMARY
+                btn.FlatAppearance.BorderColor = UITheme.BTN_SEC_BORDER
+                btn.FlatAppearance.MouseOverBackColor = UITheme.ACCENT_SOFT
+                btn.Padding = WinForms.Padding(self._sx(4), 0, self._sx(4), 0)
+                btn.Margin = WinForms.Padding(0, 0, 5, 0)
+                btn.Cursor = WinForms.Cursors.Hand
+                tw = WinForms.TextRenderer.MeasureText(btn.Text, btn.Font).Width
+                btn.Size = Drawing.Size(max(self._sx(68), tw + self._sx(14)), self._sy(22))
+                btn.Click += self._on_fav_chip_click
+                self.tooltip.SetToolTip(btn, to_unicode(entry.get("title", u"")) + u"\n" + to_unicode(entry.get("subtitle", u"")))
+                self.flp_favorites.Controls.Add(btn)
+                self._fav_chip_buttons.append(btn)
+        finally:
+            self.flp_favorites.ResumeLayout(True)
+
+    def _on_fav_chip_click(self, sender, args):
+        entry = getattr(sender, "Tag", None)
+        if isinstance(entry, dict):
+            self._apply_search_result(entry)
+
+    def _on_theme_toggle(self, sender, args):
+        if self.ui_style != "modern":
+            return
+        self.theme_name = "light" if self.theme_name == "dark" else "dark"
+        UITheme.apply(theme=self.theme_name, ui_style=self.ui_style)
+        self.btn_theme.Text = u"☀" if self.theme_name == "dark" else u"🌙"
+        self._apply_theme_colors()
+        self._save_current_state()
+
+    def _on_ui_style_toggle(self, sender, args):
+        self.ui_style = "classic" if self.ui_style == "modern" else "modern"
+        self._reopen_requested = True
+        self._save_current_state()
+        self.form.Close()
+
+    def _on_pin_toggle(self, sender, args):
+        if self.ui_style != "modern":
+            return
+        self.modeless_mode = not self.modeless_mode
+        self._reopen_requested = True
+        self._save_current_state()
+        self.form.Close()
+
+    def _apply_theme_colors(self):
+        self.form.BackColor = UITheme.BG_APP
+        self.pnl_scroll.BackColor = UITheme.BG_APP
+        self.pnl_hdr.BackColor = UITheme.BG_HEADER
+        self.lbl_sub.ForeColor = UITheme.TEXT_HEADER_SUB
+        self.accent_bar.BackColor = UITheme.ACCENT
+
+        for hb in (self.btn_ui_style, self.btn_theme, self.btn_pin, self.btn_browse, self.btn_reload):
+            style_header_btn(hb, font_pool=self._fonts)
+        self._update_pin_button_style()
+
+        self.pnl_groups.BackColor = UITheme.CARD_BG
+        self.flp_groups.BackColor = UITheme.CARD_BG
+        self.grp_bot.BackColor = UITheme.CARD_BORDER
+        self._style_group_buttons(self.current_group)
+
+        self.pnl_favorites.BackColor = UITheme.SURFACE_ALT
+        self.flp_favorites.BackColor = UITheme.SURFACE_ALT
+        self.fav_bot.BackColor = UITheme.CARD_BORDER
+        self.lbl_fav_strip.ForeColor = UITheme.FAV_STAR
+        self._rebuild_favorites_strip()
+
+        update_card_theme(self.card_part)
+        update_card_theme(self.card_view)
+        update_card_theme(self.card_prev, self.card_prev.Width - self._sx(28))
+
+        for lbl in (self.lbl_category, self.lbl_standard, self.lbl_size, self.lbl_len,
+                    self.lbl_elbow_ang, self.lbl_wall_t, self.lbl_wall_t1, self.lbl_variant,
+                    self.lbl_flange_pipe, self.lbl_flange_pn, self.lbl_flange_face, self.lbl_params_info):
+            lbl.ForeColor = UITheme.TEXT_PRIMARY
+        for lbl in (self.lbl_wall_hint, self.lbl_fl_pipe_s, self.lbl_fl_pipe_l, self.lbl_base_path):
+            lbl.ForeColor = UITheme.TEXT_SECONDARY
+
+        for cb in (self.cb_category, self.cb_standard, self.cb_size, self.cb_elbow_angle,
+                   self.cb_variant, self.cb_flange_pipe, self.cb_flange_pn, self.cb_flange_face):
+            apply_combo_theme(cb)
+
+        for ctrl in (self.num_length, self.num_wall_t, self.num_wall_t1, self.num_fl_pipe_s, self.num_fl_pipe_l,
+                     self.chk_aux1, self.chk_aux2, self.chk_fl_pipe):
+            if hasattr(ctrl, "apply_theme"):
+                ctrl.apply_theme()
+            else:
+                ctrl.ForeColor = UITheme.TEXT_PRIMARY
+
+        style_secondary_btn(self.btn_table)
+        style_secondary_btn(self.btn_close)
+        self.btn_build.BackColor = UITheme.ACCENT
+        self.btn_build.FlatAppearance.MouseOverBackColor = UITheme.ACCENT_HOVER
+        self._update_lod_buttons()
+        self._update_flange_mode_buttons()
+        self._update_favorite_button()
+
+        self.pnl_foot.BackColor = UITheme.CARD_BG
+        self.foot_top.BackColor = UITheme.CARD_BORDER
+        self.lbl_status.ForeColor = UITheme.STATUS_ERR if self._has_validation_err else UITheme.TEXT_SECONDARY
+        self.pb_preview.BackColor = UITheme.PREVIEW_BG
+        self.pb_preview.Invalidate()
+
+        self.search_ctrl.apply_theme()
+        self.joint_ctrl.apply_theme()
+        self.fkit_ctrl.apply_theme()
+
+    def _on_open_table_click(self, sender, args):
+        std_idx = self.cb_standard.SelectedIndex
+        if std_idx < 0 or std_idx >= len(self.current_standards):
+            return
+        std_meta = self.current_standards[std_idx]
+        bkey = str(std_meta.get("builder", ""))
+        title = to_unicode(std_meta.get("name", std_meta.get("id", u"")))
+
+        if bkey == "flange":
+            rows, err = self.dm.load_standard_rows(std_meta)
+            if err or not rows:
+                return
+            headers = self.dm.get_standard_headers(std_meta)
+            cur_idx = rows.index(self.current_flange_row) if self.current_flange_row in rows else 0
+            dlg = StandardTableDialog(title, rows, headers=headers, current_index=cur_idx, dpi_x=self._dpi_x, dpi_y=self._dpi_y)
+            try:
+                if dlg.show_dialog(self.form) == WinForms.DialogResult.OK and 0 <= dlg.selected_index < len(rows):
+                    picked = rows[dlg.selected_index]
+                    p_lbl = self.dm._format_flange_pipe_label(picked)
+                    if p_lbl in self.current_flange_pipes:
+                        self._is_loading = True
+                        try:
+                            p_i = self.current_flange_pipes.index(p_lbl)
+                            self.cb_flange_pipe.SelectedIndex = p_i
+                            self._load_flange_pns(p_lbl, restore_state=False)
+                            for pn_i, (_, pn_row) in enumerate(self.current_flange_pn_options):
+                                if pn_row is picked or (
+                                    to_unicode(pn_row.get(u"pressure", u"")) == to_unicode(picked.get(u"pressure", u""))
+                                    and to_unicode(pn_row.get(u"bolt", u"")) == to_unicode(picked.get(u"bolt", u""))
+                                ):
+                                    self.cb_flange_pn.SelectedIndex = pn_i
+                                    self._load_flange_faces(pn_row, restore_state=False)
+                                    break
+                        finally:
+                            self._is_loading = False
+                        self.pb_preview.Invalidate()
+            finally:
+                dlg.dispose()
+            return
+
+        if not self.current_rows:
+            return
+        headers = self.dm.get_standard_headers(std_meta)
+        cur_idx = self.cb_size.SelectedIndex
+        dlg = StandardTableDialog(title, self.current_rows, headers=headers, current_index=cur_idx, dpi_x=self._dpi_x, dpi_y=self._dpi_y)
+        try:
+            if dlg.show_dialog(self.form) == WinForms.DialogResult.OK and 0 <= dlg.selected_index < len(self.current_rows):
+                self.cb_size.SelectedIndex = dlg.selected_index
+        finally:
+            dlg.dispose()
 
     def _selected_variant_code(self):
         idx = self.cb_variant.SelectedIndex
@@ -1253,6 +1596,9 @@ class StandardPartsForm(object):
 
         self.lbl_size.Visible = show_std_part
         self.cb_size.Visible = show_std_part
+        if hasattr(self, "btn_table"):
+            self.btn_table.Visible = (self.ui_style == "modern") and (show_std_part or is_flange)
+            self.btn_table.BringToFront()
 
         self.lbl_len.Visible = show_std_part and bool(has_len)
         self.num_length.Visible = show_std_part and bool(has_len)
@@ -1366,7 +1712,7 @@ class StandardPartsForm(object):
                 self.card_part.Size = Drawing.Size(self._sx(516), self._sy(324))
                 self.lbl_base_path.Location = Drawing.Point(self._sx(14), self._sy(296))
                 self.joint_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(346))
-            elif is_flange or has_row5:
+            elif is_flange or is_fkit or has_row5:
                 self.card_part.Size = Drawing.Size(self._sx(516), self._sy(294))
                 self.lbl_base_path.Location = Drawing.Point(self._sx(14), self._sy(266))
                 self.joint_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(316))
@@ -1388,6 +1734,14 @@ class StandardPartsForm(object):
                 self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(260))
                 self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(150))
                 content_h = 444
+            elif is_fkit:
+                self.fkit_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(316))
+                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(532))
+                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(606))
+                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(322))
+                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(372))
+                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(222))
+                content_h = 630
             elif is_flange or has_row5:
                 self.card_view.Location = Drawing.Point(self._sx(16), self._sy(316))
                 self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(390))
@@ -1395,14 +1749,6 @@ class StandardPartsForm(object):
                 self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(260))
                 self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(120))
                 content_h = 414
-            elif is_fkit:
-                self.fkit_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(292))
-                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(508))
-                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(582))
-                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(310))
-                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(360))
-                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(210))
-                content_h = 606
             else:
                 self.card_view.Location = Drawing.Point(self._sx(16), self._sy(292))
                 self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(366))
@@ -1411,40 +1757,28 @@ class StandardPartsForm(object):
                 self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(114))
                 content_h = 390
 
+            self._last_content_h = content_h
+
             # Адаптація висоти під WorkingArea (захист кнопок футера на 1366x768 і 125–150% DPI)
             wa = WinForms.Screen.FromControl(self.form).WorkingArea
             chrome_h = max(self._sy(32), self.form.Height - self.form.ClientSize.Height) if self.form.IsHandleCreated else self._sy(42)
             max_client_h = max(self._sy(380), wa.Height - chrome_h - self._sy(16))
             content_h_px = self._sy(content_h)
-            top_h_px = self._sy(103)
+            fav_h_px = self._sy(32) if (self.ui_style == "modern" and len(self._favorite_items) > 0) else 0
+            top_h_px = self._sy(103) + fav_h_px
             foot_h_px = self._sy(58)
             desired_client_h = top_h_px + content_h_px + foot_h_px
-            need_scroll = (desired_client_h > max_client_h)
-            client_h = min(desired_client_h, max_client_h)
-            scroll_pad = WinForms.SystemInformation.VerticalScrollBarWidth if need_scroll else 0
-            client_w = self._sx(868) + scroll_pad
+            min_w = self._sx(868)
+            if self.ui_style == "modern" and self._custom_client_w >= min_w:
+                client_w = max(min_w, self._custom_client_w)
+                client_h = max(self._sy(500), min(max_client_h, self._custom_client_h or desired_client_h))
+            else:
+                need_scroll = (desired_client_h > max_client_h)
+                client_h = min(desired_client_h, max_client_h)
+                scroll_pad = WinForms.SystemInformation.VerticalScrollBarWidth if need_scroll else 0
+                client_w = min_w + scroll_pad
 
-            self.pnl_hdr.Size = Drawing.Size(client_w, self._sy(58))
-            self.btn_reload.Location = Drawing.Point(client_w - self._sx(110), self._sy(15))
-            self.btn_browse.Location = Drawing.Point(client_w - self._sx(236), self._sy(15))
-            self.accent_bar.Size = Drawing.Size(client_w, self._sy(3))
-            self.pnl_groups.Size = Drawing.Size(client_w, self._sy(42))
-            self.grp_bot.Size = Drawing.Size(client_w, 1)
-            self.flp_groups.Size = Drawing.Size(client_w - self._sx(304), self._sy(34))
-            self.search_ctrl.layout(client_w, self._dpi_x, self._dpi_y)
-
-            self.pnl_scroll.Location = Drawing.Point(0, top_h_px)
-            self.pnl_scroll.Size = Drawing.Size(client_w, client_h - top_h_px - foot_h_px)
-            self.pnl_scroll.AutoScrollMinSize = Drawing.Size(0, content_h_px if need_scroll else 0)
-
-            self.pnl_foot.Location = Drawing.Point(0, client_h - foot_h_px)
-            self.pnl_foot.Size = Drawing.Size(client_w, foot_h_px)
-            self.foot_top.Size = Drawing.Size(client_w, 1)
-            self.btn_build.Location = Drawing.Point(client_w - self._sx(160), self._sy(13))
-            self.btn_close.Location = Drawing.Point(client_w - self._sx(274), self._sy(13))
-            self.lbl_status.Size = Drawing.Size(client_w - self._sx(304), self._sy(22))
-
-            self.form.ClientSize = Drawing.Size(client_w, client_h)
+            self._layout_window(client_w, client_h, content_h_px, set_client_size=True)
             if self.form.IsHandleCreated and (self.form.Top + self.form.Height > wa.Bottom):
                 self.form.Top = max(wa.Top, wa.Bottom - self.form.Height)
 
@@ -1453,6 +1787,92 @@ class StandardPartsForm(object):
         finally:
             self.pnl_scroll.ResumeLayout(True)
             self.form.ResumeLayout(True)
+
+    def _layout_window(self, client_w, client_h, content_h_px=None, set_client_size=False):
+        if self._in_layout:
+            return
+        self._in_layout = True
+        try:
+            if content_h_px is None:
+                content_h_px = self._sy(self._last_content_h)
+            fav_on = (self.ui_style == "modern") and (len(self._favorite_items) > 0)
+            fav_h_px = self._sy(32) if fav_on else 0
+            top_h_px = self._sy(103) + fav_h_px
+            foot_h_px = self._sy(58)
+
+            avail_scroll_h = max(self._sy(220), int(client_h) - top_h_px - foot_h_px)
+            need_scroll = (int(content_h_px) > avail_scroll_h)
+            scroll_pad = WinForms.SystemInformation.VerticalScrollBarWidth if need_scroll else 0
+
+            self.pnl_hdr.Size = Drawing.Size(client_w, self._sy(58))
+            self.btn_reload.Location = Drawing.Point(client_w - self._sx(110), self._sy(15))
+            self.btn_browse.Location = Drawing.Point(client_w - self._sx(236), self._sy(15))
+            if self.ui_style == "modern":
+                self.btn_pin.Location = Drawing.Point(client_w - self._sx(276), self._sy(15))
+                self.btn_theme.Location = Drawing.Point(client_w - self._sx(316), self._sy(15))
+                self.btn_ui_style.Location = Drawing.Point(client_w - self._sx(424), self._sy(15))
+            else:
+                self.btn_ui_style.Location = Drawing.Point(client_w - self._sx(344), self._sy(15))
+
+            self.accent_bar.Size = Drawing.Size(client_w, self._sy(3))
+            self.pnl_groups.Size = Drawing.Size(client_w, self._sy(42))
+            self.grp_bot.Size = Drawing.Size(client_w, 1)
+            self.flp_groups.Size = Drawing.Size(max(self._sx(220), client_w - self._sx(304)), self._sy(34))
+            self.search_ctrl.layout(client_w, self._dpi_x, self._dpi_y)
+
+            self.pnl_favorites.Visible = fav_on
+            if fav_on:
+                self.pnl_favorites.Location = Drawing.Point(0, self._sy(103))
+                self.pnl_favorites.Size = Drawing.Size(client_w, fav_h_px)
+                self.fav_bot.Size = Drawing.Size(client_w, 1)
+                self.flp_favorites.Size = Drawing.Size(max(self._sx(160), client_w - self._sx(100)), self._sy(24))
+
+            self.pnl_scroll.Location = Drawing.Point(0, top_h_px)
+            self.pnl_scroll.Size = Drawing.Size(client_w, avail_scroll_h)
+            self.pnl_scroll.AutoScrollMinSize = Drawing.Size(0, int(content_h_px) if need_scroll else 0)
+
+            # Гумова права картка ескізу при розтягуванні вікна
+            prev_x = self._sx(544)
+            prev_w = max(self._sx(308), int(client_w) - scroll_pad - prev_x - self._sx(16))
+            base_prev_h = max(self._sy(366), int(content_h_px) - self._sy(24))
+            prev_h = max(base_prev_h, avail_scroll_h - self._sy(24))
+            inner_w = max(self._sx(260), prev_w - self._sx(24))
+            info_h = max(self._sy(110), min(self._sy(220), int(prev_h * 0.30)))
+            pb_h = max(self._sy(170), prev_h - info_h - self._sy(60))
+
+            self.card_prev.Location = Drawing.Point(prev_x, self._sy(12))
+            self.card_prev.Size = Drawing.Size(prev_w, prev_h)
+            update_card_theme(self.card_prev, prev_w - self._sx(28))
+            self.pb_preview.Location = Drawing.Point(self._sx(12), self._sy(42))
+            self.pb_preview.Size = Drawing.Size(inner_w, pb_h)
+            self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(48) + pb_h)
+            self.lbl_params_info.Size = Drawing.Size(inner_w, prev_h - pb_h - self._sy(56))
+
+            self.pnl_foot.Location = Drawing.Point(0, int(client_h) - foot_h_px)
+            self.pnl_foot.Size = Drawing.Size(client_w, foot_h_px)
+            self.foot_top.Size = Drawing.Size(client_w, 1)
+            self.btn_build.Location = Drawing.Point(client_w - self._sx(160), self._sy(13))
+            self.btn_close.Location = Drawing.Point(client_w - self._sx(274), self._sy(13))
+            self.lbl_status.Size = Drawing.Size(max(self._sx(160), client_w - self._sx(304)), self._sy(22))
+
+            if set_client_size:
+                self.form.ClientSize = Drawing.Size(client_w, client_h)
+        finally:
+            self._in_layout = False
+
+    def _on_form_resize(self, sender, args):
+        if self.ui_style != "modern" or self._in_layout or self._is_loading:
+            return
+        cs = self.form.ClientSize
+        cw = int(cs.Width) if hasattr(cs, "Width") else int(cs[0])
+        ch = int(cs.Height) if hasattr(cs, "Height") else int(cs[1])
+        if cw < self._sx(700) or ch < self._sy(400):
+            return
+        self._custom_client_w = int(cw)
+        self._custom_client_h = int(ch)
+        self._layout_window(cw, ch, set_client_size=False)
+        self._update_params_label(self.cb_size.SelectedIndex)
+        self.pb_preview.Invalidate()
 
     # ==========================================================================
     # ВАЛІДАЦІЯ СТІНОК ТА АВТОПІДСТАНОВКА ДЕФОЛТІВ
@@ -1472,7 +1892,7 @@ class StandardPartsForm(object):
             self.lbl_wall_hint.Text = u"Стандартний діапазон стінок T: {0} .. {1} мм".format(t_min, t_max)
         elif builder_key == "standalone_gasket":
             set_num_safe(self.num_wall_t, opt_float(row, u"t_default", 3.0, allow_zero=False))
-            self.lbl_wall_hint.Text = u"Ø вн = {0} мм  •  Ø зовн = {1} мм".format(
+            self.lbl_wall_hint.Text = u"Ø вн = {0} мм; Ø зовн = {1} мм".format(
                 fmt_str_ua(row.get(u"d_in", u"")), fmt_str_ua(row.get(u"d_out", u""))
             )
         elif builder_key in ("concentric_reducer", "eccentric_reducer"):
@@ -1490,7 +1910,7 @@ class StandardPartsForm(object):
             h_val = opt_float(row, u"H", 45.0, allow_zero=False)
             set_num_safe(self.num_wall_t, t_def)
             set_num_safe(self.num_wall_t1, t1_def)
-            self.lbl_wall_hint.Text = u"Довжина 2F = {0} мм  •  Висота відводу H = {1} мм".format(
+            self.lbl_wall_hint.Text = u"Довжина 2F = {0} мм; Висота відводу H = {1} мм".format(
                 fmt_num_ua(2.0 * f_val), fmt_num_ua(h_val)
             )
 
@@ -1561,6 +1981,7 @@ class StandardPartsForm(object):
         h = sender.ClientSize.Height
         if self.fastener_kit_mode:
             extra = self.fkit_ctrl.get_preview_extra()
+            extra["highlight_dim"] = self._highlight_dim
             PartPreviewRenderer.render(args.Graphics, w, h, "fastener_circle", None, self.lod, 0.0, extra=extra)
             return
 
@@ -1586,6 +2007,7 @@ class StandardPartsForm(object):
                     "pipe_wall_t": stub_opts["pipe_wall_t"],
                     "pipe_length": stub_opts["pipe_length"],
                 }
+            extra["highlight_dim"] = self._highlight_dim
             PartPreviewRenderer.render(args.Graphics, w, h, "flange", row, self.lod, 0.0, extra=extra)
             return
 
@@ -1595,6 +2017,7 @@ class StandardPartsForm(object):
             "variant": self._selected_variant_code(),
             "aux_opt1": bool(self.chk_aux1.Checked),
             "aux_opt2": bool(self.chk_aux2.Checked),
+            "highlight_dim": self._highlight_dim,
         }
         if bkey == "pipe_elbow":
             extra["angle_deg"] = self._selected_elbow_angle()
@@ -1673,8 +2096,6 @@ class StandardPartsForm(object):
             t_v = float(self.num_wall_t.Value)
             l_v = float(self.num_length.Value)
             d_in = max(0.0, d_out - 2.0 * t_v)
-            m_pm = math.pi * max(0.0, d_out - t_v) * t_v * 0.00785 if d_out > 2.0 * t_v else 0.0
-            m_tot = m_pm * (l_v / 1000.0)
             tokens = [
                 u"DN = {0}".format(fmt_str_ua(row.get(u"dn", u""))),
                 u"ØD = {0}".format(fmt_num_ua(d_out)),
@@ -1682,12 +2103,7 @@ class StandardPartsForm(object):
                 u"Ø вн = {0}".format(fmt_num_ua(d_in)),
                 u"L = {0}".format(fmt_num_ua(l_v)),
             ]
-            txt = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
-            if m_pm > 0.0:
-                txt += u"\nМаса: {0}\u00a0кг/м  (≈\u00a0{1}\u00a0кг)".format(
-                    fmt_num_ua(m_pm, 2), fmt_num_ua(m_tot, 2)
-                )
-            self.lbl_params_info.Text = txt
+            self.lbl_params_info.Text = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
             return
 
         # 3. Відводи, переходи, трійники, заглушки, днища
@@ -1732,20 +2148,13 @@ class StandardPartsForm(object):
             d_out = opt_float(row, u"D", 0.0, allow_zero=True)
             k_v = opt_float(row, u"K", 0.0, allow_zero=True)
             t_v = float(self.num_wall_t.Value)
-            d_mid = max(1.0, d_out - t_v)
-            h_sk = max(0.0, k_v - 0.25 * d_out)
-            area_mm2 = 1.084 * d_mid * d_mid + math.pi * d_mid * h_sk
-            mass_kg = area_mm2 * t_v * 7.85e-6
             tokens = [
                 u"DN = {0}".format(fmt_str_ua(row.get(u"dn", u""))),
                 u"ØD = {0}".format(fmt_num_ua(d_out)),
                 u"K = {0}".format(fmt_num_ua(k_v)),
                 u"T = {0}".format(fmt_num_ua(t_v)),
             ]
-            self.lbl_params_info.Text = (
-                u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
-                + u"\nМаса: ≈\u00a0{0}\u00a0кг".format(fmt_num_ua(mass_kg, 2))
-            )
+            self.lbl_params_info.Text = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
             return
 
         if bkey == "elliptical_head":
@@ -1753,9 +2162,6 @@ class StandardPartsForm(object):
             hv = opt_float(row, u"H_v", 0.0, allow_zero=True)
             h1 = opt_float(row, u"h1", 0.0, allow_zero=True)
             t_v = float(self.num_wall_t.Value)
-            d_mid = d_in + t_v
-            area_mm2 = 1.084 * d_mid * d_mid + math.pi * d_mid * h1
-            mass_kg = area_mm2 * t_v * 7.85e-6
             tokens = [
                 u"Dв = {0}".format(fmt_num_ua(d_in)),
                 u"Hв = {0}".format(fmt_num_ua(hv)),
@@ -1763,10 +2169,7 @@ class StandardPartsForm(object):
                 u"T = {0}".format(fmt_num_ua(t_v)),
                 u"H = {0}".format(fmt_num_ua(h1 + hv + t_v)),
             ]
-            self.lbl_params_info.Text = (
-                u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
-                + u"\nМаса: ≈\u00a0{0}\u00a0кг".format(fmt_num_ua(mass_kg, 1))
-            )
+            self.lbl_params_info.Text = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
             return
 
         if bkey == "flange_blind":
@@ -1787,7 +2190,6 @@ class StandardPartsForm(object):
         # 4. Металопрокат (швелери, двотаври, кутики, профільні труби, сортовий прокат)
         if bkey in ROLLED_BUILDERS:
             l_v = float(self.num_length.Value)
-            mass_pm = opt_float(row, u"mass_kg_m", 0.0, allow_zero=True)
             if bkey == "steel_bar":
                 shp = to_unicode(row.get(u"shape", u"round")).strip().lower()
                 if shp == u"flat":
@@ -1841,13 +2243,7 @@ class StandardPartsForm(object):
                     u"R = {0}".format(fmt_str_ua(row.get(u"R", u""))),
                     u"L = {0}".format(fmt_num_ua(l_v)),
                 ]
-            txt = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
-            if mass_pm > 0.0:
-                m_tot = mass_pm * (l_v / 1000.0)
-                txt += u"\nМаса: {0}\u00a0кг/м  (≈\u00a0{1}\u00a0кг)".format(
-                    fmt_num_ua(mass_pm, 2), fmt_num_ua(m_tot, 2)
-                )
-            self.lbl_params_info.Text = txt
+            self.lbl_params_info.Text = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
             return
 
         # 5. Стандартне кріплення, прокладки та деталі обладнання (форматування через format_standard_part_params)
@@ -1937,6 +2333,7 @@ class StandardPartsForm(object):
                     target_group = saved_grp
 
             self.current_group = target_group
+            self._rebuild_favorites_strip()
             self._rebuild_group_tabs(groups, target_group)
             self._load_group_categories(target_group, restore_state=restore_state)
             self.pb_preview.Invalidate()
@@ -2187,6 +2584,11 @@ class StandardPartsForm(object):
             self.search_ctrl.focus()
             args.Handled = True
             args.SuppressKeyPress = True
+        elif args.Control and args.KeyCode == WinForms.Keys.T:
+            if self.ui_style == "modern" and hasattr(self, "btn_table") and self.btn_table.Visible and self.btn_table.Enabled:
+                self._on_open_table_click(sender, args)
+                args.Handled = True
+                args.SuppressKeyPress = True
 
     def _build_current_quick_entry(self):
         if not self.dm.is_loaded:
@@ -2281,10 +2683,16 @@ class StandardPartsForm(object):
         starred = is_favorite_item(self._favorite_items, key)
         if starred:
             self.btn_fav.Text = u"★"
-            self.btn_fav.ForeColor = Drawing.Color.FromArgb(204, 122, 0)
-            self.btn_fav.BackColor = Drawing.Color.FromArgb(255, 248, 225)
-            self.btn_fav.FlatAppearance.BorderColor = Drawing.Color.FromArgb(230, 184, 76)
-            self.btn_fav.FlatAppearance.MouseOverBackColor = Drawing.Color.FromArgb(255, 240, 200)
+            if UITheme.CURRENT_THEME == "dark" and self.ui_style == "modern":
+                self.btn_fav.ForeColor = UITheme.FAV_STAR
+                self.btn_fav.BackColor = Drawing.Color.FromArgb(66, 48, 16)
+                self.btn_fav.FlatAppearance.BorderColor = Drawing.Color.FromArgb(146, 100, 24)
+                self.btn_fav.FlatAppearance.MouseOverBackColor = Drawing.Color.FromArgb(84, 61, 20)
+            else:
+                self.btn_fav.ForeColor = Drawing.Color.FromArgb(204, 122, 0)
+                self.btn_fav.BackColor = Drawing.Color.FromArgb(255, 248, 225)
+                self.btn_fav.FlatAppearance.BorderColor = Drawing.Color.FromArgb(230, 184, 76)
+                self.btn_fav.FlatAppearance.MouseOverBackColor = Drawing.Color.FromArgb(255, 240, 200)
             self.tooltip.SetToolTip(self.btn_fav, u"Прибрати з Обраних (Ctrl+F)")
         else:
             self.btn_fav.Text = u"☆"
@@ -2298,8 +2706,18 @@ class StandardPartsForm(object):
         entry = self._build_current_quick_entry()
         if entry is None:
             return
+        was_empty = (len(self._favorite_items) == 0)
         self._favorite_items, added = toggle_favorite_item(self._favorite_items, entry)
+        is_empty = (len(self._favorite_items) == 0)
         self._update_favorite_button()
+        self._rebuild_favorites_strip()
+        if self.ui_style == "modern" and (was_empty != is_empty):
+            cs = self.form.ClientSize
+            cs_w = int(cs.Width) if hasattr(cs, "Width") else int(cs[0])
+            cs_h = int(cs.Height) if hasattr(cs, "Height") else int(cs[1])
+            cw = self._custom_client_w if self._custom_client_w >= self._sx(868) else cs_w
+            ch = self._custom_client_h if self._custom_client_h >= self._sy(500) else cs_h
+            self._layout_window(cw, ch, set_client_size=False)
         self._save_current_state()
         if added:
             self._set_status(u"Додано в Обрані: " + entry["title"], UITheme.STATUS_OK)
@@ -2653,6 +3071,12 @@ class StandardPartsForm(object):
             "elbow_angle": self._selected_elbow_angle(),
             "recent_items": list(self._recent_items),
             "favorite_items": list(self._favorite_items),
+            "ui_style": self.ui_style,
+            "theme": self.theme_name,
+            "modeless_mode": bool(self.modeless_mode),
+            "topmost_pinned": bool(self.topmost_pinned),
+            "win_width": float(self._custom_client_w) if self._custom_client_w >= self._sx(868) else 0.0,
+            "win_height": float(self._custom_client_h) if self._custom_client_h >= self._sy(500) else 0.0,
         }
         state.update(self.joint_ctrl.collect_state())
         state.update(self.fkit_ctrl.collect_state(self.saved_state))
@@ -2741,105 +3165,111 @@ class StandardPartsForm(object):
         try:
             self.form.Cursor = WinForms.Cursors.WaitCursor
 
-            # 1. Автономне кругове кріплення без фланців
-            if self.fastener_kit_mode:
-                grp_name = self.fkit_ctrl.build_and_commit(self.dm, self.lod)
-                self._record_recent_current()
-                self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
-                return
-
-            std_idx = self.cb_standard.SelectedIndex
-            if std_idx < 0 or std_idx >= len(self.current_standards):
-                self._set_status(u"Оберіть стандарт.", UITheme.STATUS_ERR)
-                return
-
-            std_meta = self.current_standards[std_idx]
-            builder_key = str(std_meta.get("builder", ""))
-
-            # 2. Фланці (одиночний або повне з'єднання)
-            if builder_key == "flange":
-                row = self.current_flange_row
-                if row is None:
-                    self._set_status(u"Оберіть типорозмір фланця.", UITheme.STATUS_ERR)
-                    return
-                face_id = self._current_flange_face_id()
-                stub_opts = self._get_flange_pipe_stub_opts()
-
-                if self.flange_joint_mode:
-                    asm_name = self.joint_ctrl.build_and_commit(
-                        self.dm, std_meta, row, face_id, self.lod, pipe_stub_opts=stub_opts
-                    )
+            def _do_build():
+                # 1. Автономне кругове кріплення без фланців
+                if self.fastener_kit_mode:
+                    grp_name = self.fkit_ctrl.build_and_commit(self.dm, self.lod)
                     self._record_recent_current()
-                    self._set_status(u"Готово! Побудовано: {0}".format(asm_name), UITheme.STATUS_OK)
+                    self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
                     return
+
+                std_idx = self.cb_standard.SelectedIndex
+                if std_idx < 0 or std_idx >= len(self.current_standards):
+                    self._set_status(u"Оберіть стандарт.", UITheme.STATUS_ERR)
+                    return
+
+                std_meta = self.current_standards[std_idx]
+                builder_key = str(std_meta.get("builder", ""))
+
+                # 2. Фланці (одиночний або повне з'єднання)
+                if builder_key == "flange":
+                    row = self.current_flange_row
+                    if row is None:
+                        self._set_status(u"Оберіть типорозмір фланця.", UITheme.STATUS_ERR)
+                        return
+                    face_id = self._current_flange_face_id()
+                    stub_opts = self._get_flange_pipe_stub_opts()
+
+                    if self.flange_joint_mode:
+                        asm_name = self.joint_ctrl.build_and_commit(
+                            self.dm, std_meta, row, face_id, self.lod, pipe_stub_opts=stub_opts
+                        )
+                        self._record_recent_current()
+                        self._set_status(u"Готово! Побудовано: {0}".format(asm_name), UITheme.STATUS_OK)
+                        return
+
+                    sw = make_stopwatch()
+                    opts = {
+                        "lod": self.lod,
+                        "face": face_id,
+                        "flange_type": to_unicode(std_meta.get("flange_type", u"flat")),
+                        "has_pipe_stub": stub_opts["has_pipe_stub"],
+                        "pipe_wall_t": stub_opts["pipe_wall_t"],
+                        "pipe_length": stub_opts["pipe_length"],
+                    }
+                    built = BUILDER_REGISTRY["flange"](LocalFrame.world(), row, opts)
+                    t_build = sw.ElapsedMilliseconds
+                    sw.Restart()
+                    grp_name = make_part_group_name("flange", std_meta, row, opts)
+                    CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=False)
+                    print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
+                    self._record_recent_current()
+                    self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
+                    return
+
+                # 3. Усі інші одиночні вироби (кріплення, труби, відводи, переходи, трійники, заглушки, днища, прокат)
+                size_idx = self.cb_size.SelectedIndex
+                if size_idx < 0 or size_idx >= len(self.current_rows):
+                    self._set_status(u"Оберіть типорозмір.", UITheme.STATUS_ERR)
+                    return
+
+                if builder_key not in BUILDER_REGISTRY:
+                    WinForms.MessageBox.Show(
+                        u"Будівельник '{0}' ще не реалізований.".format(to_unicode(builder_key)),
+                        APP_TITLE
+                    )
+                    return
+
+                row = self.current_rows[size_idx]
+                variant_code = self._selected_variant_code()
+                length_val = resolve_effective_length(
+                    builder_key, row, float(self.num_length.Value), variant_code
+                )
+                options = {
+                    "length": length_val,
+                    "lod": self.lod,
+                    "use_d_eff": False,
+                    "variant": variant_code,
+                    "aux_opt1": bool(self.chk_aux1.Checked),
+                    "aux_opt2": bool(self.chk_aux2.Checked),
+                }
+                if builder_key == "pipe_elbow":
+                    options["angle_deg"] = self._selected_elbow_angle()
+                    options["wall_t"] = float(self.num_wall_t.Value)
+                elif builder_key in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate", "skirt_support"):
+                    options["wall_t"] = float(self.num_wall_t.Value)
+                elif builder_key in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
+                    options["wall_t"] = float(self.num_wall_t.Value)
+                    options["wall_t1"] = float(self.num_wall_t1.Value)
 
                 sw = make_stopwatch()
-                opts = {
-                    "lod": self.lod,
-                    "face": face_id,
-                    "flange_type": to_unicode(std_meta.get("flange_type", u"flat")),
-                    "has_pipe_stub": stub_opts["has_pipe_stub"],
-                    "pipe_wall_t": stub_opts["pipe_wall_t"],
-                    "pipe_length": stub_opts["pipe_length"],
-                }
-                built = BUILDER_REGISTRY["flange"](LocalFrame.world(), row, opts)
+                built = BUILDER_REGISTRY[builder_key](LocalFrame.world(), row, options)
                 t_build = sw.ElapsedMilliseconds
                 sw.Restart()
-                grp_name = make_part_group_name("flange", std_meta, row, opts)
-                CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=False)
+
+                grp_name = make_part_group_name(builder_key, std_meta, row, options)
+                is_fastener = (builder_key in FASTENER_BUILDERS)
+                dbs = CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=is_fastener)
+                if builder_key == "standalone_gasket" and dbs:
+                    CAEHelper._set_color(dbs, Drawing.Color.FromArgb(95, 108, 124))
                 print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
                 self._record_recent_current()
                 self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
-                return
 
-            # 3. Усі інші одиночні вироби (кріплення, труби, відводи, переходи, трійники, заглушки, днища, прокат)
-            size_idx = self.cb_size.SelectedIndex
-            if size_idx < 0 or size_idx >= len(self.current_rows):
-                self._set_status(u"Оберіть типорозмір.", UITheme.STATUS_ERR)
-                return
-
-            if builder_key not in BUILDER_REGISTRY:
-                WinForms.MessageBox.Show(
-                    u"Будівельник '{0}' ще не реалізований.".format(to_unicode(builder_key)),
-                    APP_TITLE
-                )
-                return
-
-            row = self.current_rows[size_idx]
-            variant_code = self._selected_variant_code()
-            length_val = resolve_effective_length(
-                builder_key, row, float(self.num_length.Value), variant_code
-            )
-            options = {
-                "length": length_val,
-                "lod": self.lod,
-                "use_d_eff": False,
-                "variant": variant_code,
-                "aux_opt1": bool(self.chk_aux1.Checked),
-                "aux_opt2": bool(self.chk_aux2.Checked),
-            }
-            if builder_key == "pipe_elbow":
-                options["angle_deg"] = self._selected_elbow_angle()
-                options["wall_t"] = float(self.num_wall_t.Value)
-            elif builder_key in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate", "skirt_support"):
-                options["wall_t"] = float(self.num_wall_t.Value)
-            elif builder_key in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
-                options["wall_t"] = float(self.num_wall_t.Value)
-                options["wall_t1"] = float(self.num_wall_t1.Value)
-
-            sw = make_stopwatch()
-            built = BUILDER_REGISTRY[builder_key](LocalFrame.world(), row, options)
-            t_build = sw.ElapsedMilliseconds
-            sw.Restart()
-
-            grp_name = make_part_group_name(builder_key, std_meta, row, options)
-            is_fastener = (builder_key in FASTENER_BUILDERS)
-            dbs = CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=is_fastener)
-            if builder_key == "standalone_gasket" and dbs:
-                CAEHelper._set_color(dbs, Drawing.Color.FromArgb(95, 108, 124))
-            print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
-            self._record_recent_current()
-            self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
+            if self.modeless_mode:
+                _run_sc_write(_do_build)
+            else:
+                _do_build()
         except Exception as ex:
             self._set_status(u"Помилка побудови (див. консоль).", UITheme.STATUS_ERR)
             print("=== StandardParts_SC Error ===")
@@ -2859,7 +3289,18 @@ class StandardPartsForm(object):
 # ТОЧКА ВХОДУ СЕСІЇ
 # ==============================================================================
 def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
-    global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG
+    global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG, _ACTIVE_MODELESS_FORM
+
+    if _ACTIVE_MODELESS_FORM is not None and not getattr(_ACTIVE_MODELESS_FORM, "_disposed", True):
+        try:
+            f_act = _ACTIVE_MODELESS_FORM.form
+            if hasattr(f_act, "Activate"):
+                f_act.Activate()
+            if hasattr(f_act, "BringToFront"):
+                f_act.BringToFront()
+            return 0
+        except Exception:
+            _ACTIVE_MODELESS_FORM = None
 
     saved_state = StateManager.load()
     startup_mark("State load")
@@ -2940,10 +3381,40 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
         _update_session_dm_cache(dm, active_data_base)
         startup_mark("DataManager / catalog load")
 
-    form = StandardPartsForm(
-        dm, source_base, saved_state, init_warning=init_warning, is_local_mode=is_local_mode
-    )
-    try:
-        return form.show_dialog()
-    finally:
-        form.dispose()
+    while True:
+        form = StandardPartsForm(
+            dm, source_base, saved_state, init_warning=init_warning, is_local_mode=is_local_mode
+        )
+        if form.modeless_mode and hasattr(form.form, "Show"):
+            _ACTIVE_MODELESS_FORM = form
+            try:
+                form.form.TopMost = bool(form.topmost_pinned)
+            except Exception:
+                pass
+
+            def _on_modeless_closed(sender, args):
+                global _ACTIVE_MODELESS_FORM
+                reopen = bool(getattr(form, "_reopen_requested", False))
+                next_state = form._collect_state() if reopen else None
+                _ACTIVE_MODELESS_FORM = None
+                form.dispose()
+                if reopen and next_state is not None:
+                    # Повторне відкриття у новому режимі (Classic <-> Modern або Modal)
+                    StateManager.save(next_state)
+                    run_app(default_base_dir=default_base_dir, local_base_dir=local_base_dir)
+
+            if hasattr(form.form, "FormClosed"):
+                form.form.FormClosed += _on_modeless_closed
+            form.form.Show()
+            return 0
+
+        reopen_req = False
+        try:
+            res = form.show_dialog()
+            reopen_req = bool(getattr(form, "_reopen_requested", False))
+            if reopen_req:
+                saved_state = form._collect_state()
+        finally:
+            form.dispose()
+        if not reopen_req:
+            return res

@@ -466,7 +466,7 @@ def build_anchor_bolt(lf, row, options):
     l_tot = resolve_effective_length("anchor_bolt", row, raw_len)
     l_thr = opt_float(row, u"l_thread", 150.0, allow_zero=False)
     with_kit = bool(opts.get("aux_opt1", True))
-    split_pt = bool(opts.get("aux_opt2", True))
+    split_pt = True
 
     Geo = _b.GeoPrimitives
     LF = _b.LocalFrame

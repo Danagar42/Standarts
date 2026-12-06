@@ -11,6 +11,7 @@ clr.AddReference("System.Drawing")
 import System.Drawing as Drawing
 
 from sp_lib.core import to_unicode, fmt_num_ua, resolve_effective_length
+from sp_lib.preview import UITheme
 
 
 def _draw_badge(g, ctx, text, x_pt, y_pt):
@@ -70,7 +71,6 @@ def _draw_power_stud(R, g, w, h, row, length_val, extra, ctx):
     d_hole = R._safe_num(row, u"d_hole", 0.0)
     b_thr = R._safe_num(row, u"b_thr", 2.0 * d_nom)
     variant = to_unicode(extra.get("variant", u"default")).strip().lower()
-    do_split = bool(extra.get("aux_opt1", False))
     eff_l = resolve_effective_length("power_stud", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 140.0), variant)
 
     if variant == u"solid":
@@ -114,13 +114,6 @@ def _draw_power_stud(R, g, w, h, row, length_val, extra, ctx):
         g.DrawLine(ctx["pen_hidden"], x_l, cy - hr_h, x_r, cy - hr_h)
         g.DrawLine(ctx["pen_hidden"], x_l, cy + hr_h, x_r, cy + hr_h)
 
-    if do_split:
-        xm1 = x_l + b_px + t_px + 8.0
-        xm2 = x_r - b_px - t_px - 8.0
-        if xm2 > xm1 + 6.0:
-            g.DrawLine(ctx["pen_dim"], xm1, cy - hr_w, xm1, cy + hr_w)
-            g.DrawLine(ctx["pen_dim"], xm2, cy - hr_w, xm2, cy + hr_w)
-
     g.DrawLine(ctx["pen_axis"], x_l - 12.0, cy, x_r + 12.0, cy)
     _dim_h(R, g, ctx, x_l, x_r, 28.0, cy - hr_nom, u"L = {0}".format(fmt_num_ua(eff_l)))
     _draw_badge(g, ctx, u"d₀={0}".format(fmt_num_ua(d_waist)) + (u", Øотв={0}".format(fmt_num_ua(d_hole)) if d_hole > 0 else u""),
@@ -143,7 +136,7 @@ def _draw_seismic_anchor(R, g, w, h, row, length_val, extra, ctx):
     hr_dr = max(hr_rod + 2.0, hr_rod * (d_drill / max(1.0, d_nom)))
 
     # Штриховка бетону нижче Z=0
-    bg_b = Drawing.SolidBrush(Drawing.Color.FromArgb(242, 245, 250))
+    bg_b = Drawing.SolidBrush(UITheme.PREVIEW_FILL_ALT)
     try:
         g.FillRectangle(bg_b, 22.0, y_conc, float(w) - 44.0, float(h) - y_conc - 10.0)
     finally:
@@ -175,7 +168,7 @@ def _draw_seismic_anchor(R, g, w, h, row, length_val, extra, ctx):
 
     g.DrawLine(ctx["pen_axis"], cx, y_top - 8.0, cx, y_bot + 8.0)
     _dim_v(R, g, ctx, 42.0, y_conc, y_bot, cx - hr_dr, u"h_ef={0}".format(fmt_num_ua(h_ef)), text_left=True)
-    _draw_badge(g, ctx, u"{0} • L={1}".format(kind.upper(), fmt_num_ua(eff_l)), 0.5 * float(w), 10.0)
+    _draw_badge(g, ctx, u"{0}; L={1}".format(kind.upper(), fmt_num_ua(eff_l)), 0.5 * float(w), 10.0)
 
 
 def _draw_branch_nozzle(R, g, w, h, row, length_val, extra, ctx):
@@ -275,7 +268,7 @@ def _draw_anchor_plate(R, g, w, h, row, extra, ctx):
     elif variant == u"8":
         pts.extend([(-hx, 0.0), (hx, 0.0), (0.0, -hy), (0.0, hy)])
 
-    bg = Drawing.SolidBrush(Drawing.Color.White)
+    bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
     try:
         for px, py in pts:
             g.FillEllipse(bg, cx + px - rh, cy + py - rh, 2.0 * rh, 2.0 * rh)
@@ -295,7 +288,7 @@ def _draw_anchor_plate(R, g, w, h, row, extra, ctx):
     g.DrawLine(ctx["pen_axis"], cx - 0.5 * pw - 8.0, cy, cx + 0.5 * pw + 8.0, cy)
     g.DrawLine(ctx["pen_axis"], cx, cy - 0.5 * ph - 8.0, cx, cy + 0.5 * ph + 8.0)
     _dim_h(R, g, ctx, cx - 0.5 * pw, cx + 0.5 * pw, float(h) - 16.0, cy + 0.5 * ph, u"B={0}".format(fmt_num_ua(b_w)), text_above=False)
-    _draw_badge(g, ctx, u"{0} отв. • t={1}".format(variant, fmt_num_ua(t_val)), 0.5 * float(w), 10.0)
+    _draw_badge(g, ctx, u"{0} отв.; t={1}".format(variant, fmt_num_ua(t_val)), 0.5 * float(w), 10.0)
 
 
 def _draw_tubular_leg_support(R, g, w, h, row, length_val, extra, ctx):
@@ -356,7 +349,7 @@ def _draw_skirt_support(R, g, w, h, row, length_val, extra, ctx):
         g.DrawRectangle(ctx["pen_main"], cx + rv, y_bot - 28.0, rr - rv, 18.0)
     if with_mh:
         rmh = min(18.0, 0.35 * rv)
-        bg = Drawing.SolidBrush(Drawing.Color.White)
+        bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
         try:
             g.FillEllipse(bg, cx - rmh, 0.5 * (y_top + y_bot) - rmh, 2.0 * rmh, 2.0 * rmh)
             g.DrawEllipse(ctx["pen_main"], cx - rmh, 0.5 * (y_top + y_bot) - rmh, 2.0 * rmh, 2.0 * rmh)

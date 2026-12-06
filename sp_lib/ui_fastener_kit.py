@@ -36,8 +36,11 @@ from sp_lib.ui_widgets import (
     WARN_COLOR,
     FontPool,
     create_card,
+    update_card_theme,
     add_combo_row_pair,
+    apply_combo_theme,
     make_num_box,
+    make_checkbox,
     set_num_safe,
     fill_combo,
     wrap_param_tokens,
@@ -71,6 +74,13 @@ class FastenerKitController(object):
         if self._disposed:
             return
         self._disposed = True
+        for attr in ("num_d1", "num_n", "num_h", "num_len"):
+            ctrl = getattr(self, attr, None)
+            if ctrl is not None and hasattr(ctrl, "dispose"):
+                try:
+                    ctrl.dispose()
+                except Exception:
+                    pass
         if self._owns_fonts:
             self._fonts.dispose()
 
@@ -104,37 +114,10 @@ class FastenerKitController(object):
         self.lbl_comp.AutoSize = True
         card_part.Controls.Add(self.lbl_comp)
 
-        self.chk_nut1 = WinForms.CheckBox()
-        self.chk_nut1.Text = u"Гайка 1"
-        self.chk_nut1.Checked = bool(saved_state.get("fkit_nut1", True))
-        self.chk_nut1.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_nut1.Location = Drawing.Point(136, 200)
-        self.chk_nut1.AutoSize = True
-        card_part.Controls.Add(self.chk_nut1)
-
-        self.chk_nut2 = WinForms.CheckBox()
-        self.chk_nut2.Text = u"Гайка 2"
-        self.chk_nut2.Checked = bool(saved_state.get("fkit_nut2", True))
-        self.chk_nut2.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_nut2.Location = Drawing.Point(224, 200)
-        self.chk_nut2.AutoSize = True
-        card_part.Controls.Add(self.chk_nut2)
-
-        self.chk_w1 = WinForms.CheckBox()
-        self.chk_w1.Text = u"Шайба 1"
-        self.chk_w1.Checked = bool(saved_state.get("fkit_w1", True))
-        self.chk_w1.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_w1.Location = Drawing.Point(312, 200)
-        self.chk_w1.AutoSize = True
-        card_part.Controls.Add(self.chk_w1)
-
-        self.chk_w2 = WinForms.CheckBox()
-        self.chk_w2.Text = u"Шайба 2"
-        self.chk_w2.Checked = bool(saved_state.get("fkit_w2", True))
-        self.chk_w2.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_w2.Location = Drawing.Point(404, 200)
-        self.chk_w2.AutoSize = True
-        card_part.Controls.Add(self.chk_w2)
+        self.chk_nut1 = make_checkbox(card_part, u"Гайка 1", 128, 198, checked=bool(saved_state.get("fkit_nut1", True)), font_pool=self._fonts)
+        self.chk_nut2 = make_checkbox(card_part, u"Гайка 2", 278, 198, checked=bool(saved_state.get("fkit_nut2", True)), font_pool=self._fonts)
+        self.chk_w1 = make_checkbox(card_part, u"Шайба 1", 128, 226, checked=bool(saved_state.get("fkit_w1", True)), font_pool=self._fonts)
+        self.chk_w2 = make_checkbox(card_part, u"Шайба 2", 278, 226, checked=bool(saved_state.get("fkit_w2", True)), font_pool=self._fonts)
 
         self._upper_controls = [
             self.lbl_rod, self.cb_rod,
@@ -155,72 +138,69 @@ class FastenerKitController(object):
     def _build_lower_card(self, parent_form, card_x, card_y, saved_state):
         self.card = create_card(parent_form, card_x, card_y, 516, 204, u"РОЗТАШУВАННЯ ПО КОЛУ ТА ТОВЩИНА", font_pool=self._fonts)
 
-        lbl_d1 = WinForms.Label()
-        lbl_d1.Text = u"Діаметр кола D₁ (мм):"
-        lbl_d1.ForeColor = UITheme.TEXT_PRIMARY
-        lbl_d1.Location = Drawing.Point(14, 49)
-        lbl_d1.AutoSize = True
-        self.card.Controls.Add(lbl_d1)
+        self.lbl_d1 = WinForms.Label()
+        self.lbl_d1.Text = u"Діаметр кола D₁ (мм):"
+        self.lbl_d1.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_d1.Location = Drawing.Point(14, 49)
+        self.lbl_d1.AutoSize = True
+        self.card.Controls.Add(self.lbl_d1)
 
-        self.num_d1 = make_num_box(self.card, 206, 46, 86, 0, 5000, 1, 5)
+        self.num_d1 = make_num_box(self.card, 206, 46, 86, 0, 5000, 1, 5, font_pool=self._fonts)
         set_num_safe(self.num_d1, float(saved_state.get("fkit_d1", 350.0)))
         self.num_d1.ValueChanged += self._on_ctrl_changed
 
-        lbl_n = WinForms.Label()
-        lbl_n.Text = u"Кількість n:"
-        lbl_n.ForeColor = UITheme.TEXT_PRIMARY
-        lbl_n.Location = Drawing.Point(306, 49)
-        lbl_n.AutoSize = True
-        self.card.Controls.Add(lbl_n)
+        self.lbl_n = WinForms.Label()
+        self.lbl_n.Text = u"Кількість n:"
+        self.lbl_n.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_n.Location = Drawing.Point(306, 49)
+        self.lbl_n.AutoSize = True
+        self.card.Controls.Add(self.lbl_n)
 
-        self.num_n = make_num_box(self.card, 404, 46, 86, 1, 200, 0, 1)
+        self.num_n = make_num_box(self.card, 404, 46, 86, 1, 200, 0, 1, font_pool=self._fonts)
         set_num_safe(self.num_n, float(saved_state.get("fkit_n", 12)))
         self.num_n.ValueChanged += self._on_ctrl_changed
 
-        lbl_h = WinForms.Label()
-        lbl_h.Text = u"Товщина пакета H (мм):"
-        lbl_h.ForeColor = UITheme.TEXT_PRIMARY
-        lbl_h.Location = Drawing.Point(14, 87)
-        lbl_h.AutoSize = True
-        self.card.Controls.Add(lbl_h)
+        self.lbl_h = WinForms.Label()
+        self.lbl_h.Text = u"Товщина пакета H (мм):"
+        self.lbl_h.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_h.Location = Drawing.Point(14, 87)
+        self.lbl_h.AutoSize = True
+        self.card.Controls.Add(self.lbl_h)
 
-        self.num_h = make_num_box(self.card, 206, 84, 86, 1, 1000, 1, 2)
+        self.num_h = make_num_box(self.card, 206, 84, 86, 1, 1000, 1, 2, font_pool=self._fonts)
         set_num_safe(self.num_h, float(saved_state.get("fkit_h", 50.0)))
         self.num_h.ValueChanged += self._on_ctrl_changed
         self._tooltip.SetToolTip(
-            self.num_h,
+            self.num_h.panel if hasattr(self.num_h, "panel") else self.num_h,
             u"Відстань між опорними площинами кріплення (сумарна товщина фланців/кришки + прокладки)"
         )
 
-        self.chk_halfstep = WinForms.CheckBox()
-        self.chk_halfstep.Text = u"Зсув на півкроку"
-        self.chk_halfstep.Checked = bool(saved_state.get("fkit_halfstep", True))
-        self.chk_halfstep.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_halfstep.Location = Drawing.Point(306, 86)
-        self.chk_halfstep.AutoSize = True
+        self.chk_halfstep = make_checkbox(
+            self.card, u"Зсув на півкроку", 306, 86,
+            checked=bool(saved_state.get("fkit_halfstep", True)), font_pool=self._fonts
+        )
         self.chk_halfstep.CheckedChanged += self._on_ctrl_changed
-        self._tooltip.SetToolTip(self.chk_halfstep, u"Симетрично відносно осей X/Y (як у фланців ГОСТ 12815-80)")
-        self.card.Controls.Add(self.chk_halfstep)
+        self._tooltip.SetToolTip(
+            self.chk_halfstep.panel if hasattr(self.chk_halfstep, "panel") else self.chk_halfstep,
+            u"Симетрично відносно осей X/Y (як у фланців ГОСТ 12815-80)"
+        )
 
-        lbl_len = WinForms.Label()
-        lbl_len.Text = u"Довжина L (мм):"
-        lbl_len.ForeColor = UITheme.TEXT_PRIMARY
-        lbl_len.Location = Drawing.Point(14, 125)
-        lbl_len.AutoSize = True
-        self.card.Controls.Add(lbl_len)
+        self.lbl_len = WinForms.Label()
+        self.lbl_len.Text = u"Довжина L (мм):"
+        self.lbl_len.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_len.Location = Drawing.Point(14, 125)
+        self.lbl_len.AutoSize = True
+        self.card.Controls.Add(self.lbl_len)
 
-        self.num_len = make_num_box(self.card, 206, 122, 86, 10, 2500, 0, 5)
+        self.num_len = make_num_box(self.card, 206, 122, 86, 10, 2500, 0, 5, font_pool=self._fonts)
         set_num_safe(self.num_len, float(saved_state.get("fkit_len", 120.0)))
         self.num_len.ValueChanged += self._on_ctrl_changed
 
-        self.chk_len_auto = WinForms.CheckBox()
-        self.chk_len_auto.Text = u"Автопідбір L"
-        self.chk_len_auto.Checked = bool(saved_state.get("fkit_len_auto", True))
-        self.chk_len_auto.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_len_auto.Location = Drawing.Point(306, 124)
-        self.chk_len_auto.AutoSize = True
+        self.chk_len_auto = make_checkbox(
+            self.card, u"Автопідбір L", 306, 124,
+            checked=bool(saved_state.get("fkit_len_auto", True)), font_pool=self._fonts
+        )
         self.chk_len_auto.CheckedChanged += self._on_ctrl_changed
-        self.card.Controls.Add(self.chk_len_auto)
 
         self.lbl_hint = WinForms.Label()
         self.lbl_hint.Font = self._fonts.get("Segoe UI", 8.0)
@@ -245,6 +225,22 @@ class FastenerKitController(object):
         for ctrl in self._upper_controls:
             ctrl.Visible = vis
         self.card.Visible = vis
+
+    def apply_theme(self):
+        update_card_theme(self.card)
+        for cb in (self.cb_rod, self.cb_size, self.cb_nw):
+            apply_combo_theme(cb)
+        for lbl in (self.lbl_rod, self.lbl_size, self.lbl_nw, self.lbl_comp,
+                    self.lbl_d1, self.lbl_n, self.lbl_h, self.lbl_len):
+            lbl.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_hint.ForeColor = UITheme.TEXT_SECONDARY
+        for ctrl in (self.num_d1, self.num_n, self.num_h, self.num_len,
+                     self.chk_nut1, self.chk_nut2, self.chk_w1, self.chk_w2,
+                     self.chk_halfstep, self.chk_len_auto):
+            if hasattr(ctrl, "apply_theme"):
+                ctrl.apply_theme()
+            else:
+                ctrl.ForeColor = UITheme.TEXT_PRIMARY
 
     def selected_rod_id(self):
         idx = self.cb_rod.SelectedIndex
@@ -382,7 +378,7 @@ class FastenerKitController(object):
             if level == "err":
                 self.lbl_hint.ForeColor = UITheme.STATUS_ERR
             elif level == "warn":
-                self.lbl_hint.ForeColor = WARN_COLOR
+                self.lbl_hint.ForeColor = UITheme.STATUS_WARN
             else:
                 self.lbl_hint.ForeColor = UITheme.STATUS_OK
 
