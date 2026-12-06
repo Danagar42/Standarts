@@ -21,6 +21,7 @@ from sp_lib.core import (
     opt_float,
     req_int,
     make_stopwatch,
+    resolve_effective_length,
 )
 from sp_lib import builders as _b
 
@@ -54,7 +55,7 @@ def compute_eccentric_reducer_section(row, t_big, t_small, align="bottom"):
     rs_o, rs_i = 0.5 * d_small, 0.5 * d_small - t_s
     ecc = 0.5 * (d_big - d_small)
     al = to_unicode(align).strip().lower()
-    sgn = 1.0 if al == u"top" else -1.0
+    sgn = 1.0 if al in (u"top", u"right") else -1.0
     yc_s = sgn * ecc
 
     z_c1 = min(0.18 * l_val, max(4.0, 0.12 * d_big))
@@ -65,6 +66,8 @@ def compute_eccentric_reducer_section(row, t_big, t_small, align="bottom"):
 
     return {
         "L": l_val, "D": d_big, "D1": d_small, "ecc": ecc, "yc_small": yc_s,
+        "plane": u"XZ" if al in (u"right", u"left") else u"YZ",
+        "align": al,
         "z_c1": z_c1, "z_c2": z_c2,
         "top_outer": [(0.0, rb_o), (z_c1, rb_o), (z_c2, yc_s + rs_o), (l_val, yc_s + rs_o)],
         "top_inner": [(0.0, rb_i), (z_c1, rb_i), (z_c2, yc_s + rs_i), (l_val, yc_s + rs_i)],
@@ -394,12 +397,9 @@ def build_countersunk_screw(lf, row, options):
     k_head = req_float(row, u"k")
     s_sock = opt_float(row, u"s", 0.0, allow_zero=True)
     t_sock = opt_float(row, u"t", 0.0, allow_zero=True)
-    length = float(opts.get("length", 30.0))
+    length = resolve_effective_length("countersunk_screw", row, opts.get("length", 30.0))
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     Geo = _b.GeoPrimitives
-
-    if length <= k_head + 0.5:
-        length = k_head + 4.0
     r_head = 0.5 * dk
     r_sh = 0.5 * d_nom
     c_lip = min(0.3, 0.12 * k_head)
@@ -462,7 +462,8 @@ def build_anchor_bolt(lf, row, options):
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     d_nom = req_float(row, u"d")
     btype = to_unicode(row.get(u"bolt_type", u"straight")).strip().lower()
-    l_tot = float(opts.get("length", opt_float(row, u"def_len", 600.0, allow_zero=False)))
+    raw_len = opts.get("length", opt_float(row, u"def_len", 600.0, allow_zero=False))
+    l_tot = resolve_effective_length("anchor_bolt", row, raw_len)
     l_thr = opt_float(row, u"l_thread", 150.0, allow_zero=False)
     with_kit = bool(opts.get("aux_opt1", True))
     split_pt = bool(opts.get("aux_opt2", True))
@@ -477,7 +478,7 @@ def build_anchor_bolt(lf, row, options):
     if btype == u"hook":
         r_bend = max(r_sh + 2.0, opt_float(row, u"hook_r", 2.0 * d_nom, allow_zero=False))
         tail = opt_float(row, u"hook_tail", 4.0 * d_nom, allow_zero=False)
-        l_emb = max(l_emb, r_bend + r_sh + 15.0)
+        l_emb = max(l_emb, r_bend + r_sh + 2.0 * d_nom)
         z_bend = -(l_emb - r_bend - r_sh)
         rod = Geo.cylinder(lf, r_sh, z_bend - 0.1, l_top)
         # 90-градусний згин у площині XZ в бік +X (z_local=-lf.y, x_local=-lf.x, y_local=-lf.z)
@@ -512,7 +513,8 @@ def build_anchor_bolt(lf, row, options):
         pd1 = opt_float(row, u"plate_d1", d_nom + 6.0, allow_zero=False)
         nut_s = opt_float(row, u"nut_s", 1.5 * d_nom, allow_zero=False)
         nut_m = opt_float(row, u"nut_m", 0.85 * d_nom, allow_zero=False)
-        z_plate_bot = -l_emb + nut_m + 5.0
+        l_emb_p = max(l_emb, nut_m + pt + 2.0 * d_nom)
+        z_plate_bot = -l_emb_p + nut_m + 5.0
         plate = Geo.box(lf, -0.5 * pb, 0.5 * pb, -0.5 * pb, 0.5 * pb, z_plate_bot, z_plate_bot + pt)
         plate.Subtract(Geo._body_list([Geo.cylinder(lf, 0.5 * pd1, z_plate_bot - 1.0, z_plate_bot + pt + 1.0)]))
         items.append((u"Плита_анкерна_{0}x{1}".format(_fmt_short(pb), _fmt_short(pt)), plate))
@@ -544,13 +546,10 @@ def build_parallel_key(lf, row, options):
     opts = options or {}
     b_w = req_float(row, u"b")
     h_v = req_float(row, u"h")
-    length = float(opts.get("length", opt_float(row, u"def_len", 45.0, allow_zero=False)))
+    length = resolve_effective_length("parallel_key", row, opts.get("length", opt_float(row, u"def_len", 45.0, allow_zero=False)))
     variant = to_unicode(opts.get("variant", u"A")).strip().upper()
     Geo = _b.GeoPrimitives
     LF = _b.LocalFrame
-
-    if length < b_w + 1.0:
-        length = b_w + 4.0
 
     if variant == u"B":
         body = Geo.box(lf, -0.5 * b_w, 0.5 * b_w, -0.5 * h_v, 0.5 * h_v, 0.0, length)
@@ -706,14 +705,10 @@ def build_instrument_boss(lf, row, options):
     d_thr = req_float(row, u"d_thread")
     d_bore = req_float(row, u"d_bore")
     h_thr = req_float(row, u"h_thread")
-    h_len = float(opts.get("length", opt_float(row, u"def_len", 60.0, allow_zero=False)))
     variant = to_unicode(opts.get("variant", u"straight")).strip().lower()
+    raw_len = opts.get("length", opt_float(row, u"def_len", 60.0, allow_zero=False))
+    h_len = resolve_effective_length("instrument_boss", row, raw_len, variant)
     Geo = _b.GeoPrimitives
-
-    if variant == u"angled45":
-        h_len = max(h_len, h_thr + d_out + 2.0)
-    elif h_len <= h_thr + 4.0:
-        h_len = h_thr + 10.0
     r_o = 0.5 * d_out
     r_t = 0.5 * d_thr
     r_b = 0.5 * d_bore

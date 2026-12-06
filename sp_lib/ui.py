@@ -27,6 +27,8 @@ from sp_lib.core import (
     fmt_decimal_text,
     opt_float,
     make_part_group_name,
+    resolve_effective_length,
+    validate_standard_part_params,
     startup_mark,
     make_stopwatch,
     get_cache_dir,
@@ -104,6 +106,333 @@ AUX_CHECKBOX_BY_BUILDER = {
 }
 
 
+def _detect_dpi_scale(form):
+    """Визначає коефіцієнт масштабування DPI (1.0 при 96 DPI, 1.25 при 120, 1.5 при 144)."""
+    dx, dy = 1.0, 1.0
+    try:
+        cur = getattr(form, "CurrentAutoScaleDimensions", None)
+        if cur is not None and float(cur.Width) > 10.0 and float(cur.Height) > 10.0:
+            dx = float(cur.Width) / 96.0
+            dy = float(cur.Height) / 96.0
+        else:
+            g = form.CreateGraphics()
+            try:
+                dx = float(g.DpiX) / 96.0
+                dy = float(g.DpiY) / 96.0
+            finally:
+                g.Dispose()
+    except Exception:
+        dx, dy = 1.0, 1.0
+    return (max(1.0, min(3.0, dx)), max(1.0, min(3.0, dy)))
+
+
+def _fmt_opt(row, key):
+    val = row.get(key, u"") if row else u""
+    if to_unicode(val).strip() == u"":
+        return u""
+    return fmt_str_ua(val)
+
+
+def format_standard_part_params(bkey, std_meta, row, opts, wrap_fn, headers=None):
+    """
+    Форматує локалізований блок розмірів для правої панелі «ЕСКІЗ ТА РОЗМІРИ»
+    без сирих англійських назв колонок CSV та дублікатів.
+    """
+    if row is None:
+        return u"Розміри: —"
+
+    opts = opts or {}
+    std_meta = std_meta or {}
+    has_len = bool(std_meta.get("has_length", False))
+    length_v = float(opts.get("length", 0.0))
+    variant = to_unicode(opts.get("variant", u"")).strip()
+    aux1 = bool(opts.get("aux_opt1", True))
+    extra_lines = []
+
+    if bkey == "standalone_gasket":
+        shape = to_unicode(row.get(u"shape", u"flat")).strip().lower()
+        t_val = (
+            float(opts.get("wall_t", opt_float(row, u"t_default", 3.0, allow_zero=False)))
+            if shape in (u"flat", u"spiral")
+            else opt_float(row, u"t_default", 14.0, allow_zero=False)
+        )
+        tokens = [
+            u"DN = {0}".format(_fmt_opt(row, u"dn")),
+            u"PN = {0}\u00a0МПа".format(_fmt_opt(row, u"pressure")),
+            u"Ø вн = {0}".format(_fmt_opt(row, u"d_in")),
+            u"Ø зовн = {0}".format(_fmt_opt(row, u"d_out")),
+            u"t = {0}".format(fmt_num_ua(t_val)),
+        ]
+        dm1 = _fmt_opt(row, u"d_mid1")
+        dm2 = _fmt_opt(row, u"d_mid2")
+        if shape == u"spiral" and dm1 and dm2:
+            tokens.append(u"Ø спір. = {0}–{1}".format(dm1, dm2))
+        elif shape in (u"oval", u"lens") and dm1:
+            tokens.append(u"Ø сер. = {0}".format(dm1))
+        shp_lbl = {
+            u"flat": u"плоска",
+            u"spiral": u"СНП (спірально-навита)",
+            u"oval": u"овальна RTJ",
+            u"lens": u"лінзова 20°",
+        }.get(shape, shape)
+        extra_lines.append(u"Тип: " + shp_lbl)
+
+    elif bkey == "anchor_bolt":
+        btype = to_unicode(row.get(u"bolt_type", u"straight")).strip().lower()
+        tokens = [
+            u"d = M{0}".format(_fmt_opt(row, u"d")),
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+            u"l₀ = {0}".format(_fmt_opt(row, u"l_thread")),
+        ]
+        if btype == u"hook":
+            tokens.append(u"R = {0}".format(_fmt_opt(row, u"hook_r")))
+            tokens.append(u"l₁ = {0}".format(_fmt_opt(row, u"hook_tail")))
+        elif btype == u"plate":
+            tokens.append(u"плита = {0}×{0}×{1}".format(_fmt_opt(row, u"plate_b"), _fmt_opt(row, u"plate_t")))
+        if aux1:
+            tokens.append(u"S = {0}".format(_fmt_opt(row, u"nut_s")))
+            tokens.append(u"шайба Ø{0}".format(_fmt_opt(row, u"wash_dout")))
+        btype_lbl = {
+            u"hook": u"Тип 1.1 (з гаком)",
+            u"plate": u"Тип 2.1 (з плитою)",
+            u"straight": u"Тип 5 (прямий)",
+        }.get(btype, btype)
+        extra_lines.append(u"Вик.: " + btype_lbl)
+
+    elif bkey == "flange_bolt":
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"S = {0}".format(_fmt_opt(row, u"s")),
+            u"k = {0}".format(_fmt_opt(row, u"k")),
+            u"Ø бурт. = {0}".format(_fmt_opt(row, u"dc")),
+            u"c = {0}".format(_fmt_opt(row, u"c")),
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+
+    elif bkey == "flange_nut":
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"S = {0}".format(_fmt_opt(row, u"s")),
+            u"m = {0}".format(_fmt_opt(row, u"m")),
+            u"Ø бурт. = {0}".format(_fmt_opt(row, u"dc")),
+            u"c = {0}".format(_fmt_opt(row, u"c")),
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+        ]
+
+    elif bkey == "cap_nut":
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"S = {0}".format(_fmt_opt(row, u"s")),
+            u"m = {0}".format(_fmt_opt(row, u"m")),
+            u"H = {0}".format(_fmt_opt(row, u"h")),
+            u"Ø купол. = {0}".format(_fmt_opt(row, u"dk")),
+            u"t = {0}".format(_fmt_opt(row, u"t_bore")),
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+        ]
+
+    elif bkey == "lock_nut":
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"S = {0}".format(_fmt_opt(row, u"s")),
+            u"m = {0}".format(_fmt_opt(row, u"m")),
+            u"H = {0}".format(_fmt_opt(row, u"h")),
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+        ]
+
+    elif bkey == "countersunk_screw":
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"Ø гол. = {0}".format(_fmt_opt(row, u"dk")),
+            u"k = {0}".format(_fmt_opt(row, u"k")),
+        ]
+        if opt_float(row, u"s", 0.0, allow_zero=True) > 0.0:
+            tokens.append(u"S = {0}".format(_fmt_opt(row, u"s")))
+        if opt_float(row, u"t", 0.0, allow_zero=True) > 0.0:
+            tokens.append(u"t = {0}".format(_fmt_opt(row, u"t")))
+        tokens.extend([
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ])
+
+    elif bkey == "set_screw":
+        tip = to_unicode(row.get(u"tip", u"flat")).strip().lower()
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"S = {0}".format(_fmt_opt(row, u"s")),
+            u"t = {0}".format(_fmt_opt(row, u"t")),
+            u"Ø кінц. = {0}".format(_fmt_opt(row, u"dp")),
+            u"P = {0}".format(_fmt_opt(row, u"pitch")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+        tip_lbl = {u"flat": u"плоский", u"cone": u"конічний", u"cup": u"кратерний"}.get(tip, tip)
+        extra_lines.append(u"Кінець: " + tip_lbl)
+
+    elif bkey == "parallel_key":
+        tokens = [
+            u"b = {0}".format(_fmt_opt(row, u"b")),
+            u"h = {0}".format(_fmt_opt(row, u"h")),
+            u"t₁ = {0}".format(_fmt_opt(row, u"t1")),
+            u"вал Ø{0}–{1}".format(_fmt_opt(row, u"d_min"), _fmt_opt(row, u"d_max")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+        var_lbl = u"Вик. А (скруглені торці)" if variant.upper() == u"A" else u"Вик. Б (плоскі торці)"
+        extra_lines.append(u"Виконання: " + var_lbl)
+
+    elif bkey == "dowel_pin":
+        tokens = [
+            u"Ød = {0}".format(_fmt_opt(row, u"d")),
+            u"фаска c = {0}".format(_fmt_opt(row, u"c")),
+            u"L = {0}".format(fmt_num_ua(length_v)),
+        ]
+
+    elif bkey == "circlip":
+        rkind = to_unicode(row.get(u"ring_kind", u"external")).strip().lower()
+        tokens = [
+            u"d = {0}".format(_fmt_opt(row, u"d_nom")),
+            u"Ø вн = {0}".format(_fmt_opt(row, u"d_in")),
+            u"Ø зовн = {0}".format(_fmt_opt(row, u"d_out")),
+            u"товщ. s = {0}".format(_fmt_opt(row, u"s")),
+            u"вушко b = {0}".format(_fmt_opt(row, u"b_lug")),
+            u"Ø отв. = {0}".format(_fmt_opt(row, u"d_hole")),
+        ]
+        extra_lines.append(u"Тип: " + (u"зовнішнє (вал)" if rkind == u"external" else u"внутрішнє (отвір)"))
+
+    elif bkey == "rolling_bearing":
+        tokens = [
+            u"№ {0}".format(to_unicode(row.get(u"code", u"")).strip()),
+            u"d = {0}".format(_fmt_opt(row, u"d")),
+            u"D = {0}".format(_fmt_opt(row, u"D")),
+            u"B = {0}".format(_fmt_opt(row, u"B")),
+            u"r = {0}".format(_fmt_opt(row, u"r")),
+        ]
+        var_lbl = {
+            u"solid": u"суцільний блок",
+            u"rings_block": u"кільця + блок (3 тіла)",
+            u"detailed": u"детальний (з кульками)",
+        }.get(variant.lower(), variant)
+        if var_lbl:
+            extra_lines.append(u"Модель: " + var_lbl)
+
+    elif bkey == "instrument_boss":
+        tokens = [
+            u"різьба {0}".format(to_unicode(row.get(u"thread_lbl", u"")).strip()),
+            u"ØD = {0}".format(_fmt_opt(row, u"D_out")),
+            u"Ø прох. = {0}".format(_fmt_opt(row, u"d_bore")),
+            u"h різ. = {0}".format(_fmt_opt(row, u"h_thread")),
+            u"H = {0}".format(fmt_num_ua(length_v)),
+        ]
+        extra_lines.append(u"Основа: " + (u"скошена (45°)" if variant.lower() == u"angled45" else u"пряма (90°)"))
+
+    elif bkey == "pipe_clamp":
+        tokens = [
+            u"DN = {0}".format(_fmt_opt(row, u"dn")),
+            u"Ø труби = {0}".format(_fmt_opt(row, u"D_pipe")),
+            u"пруток M{0}".format(_fmt_opt(row, u"d_rod")),
+            u"між осями C = {0}".format(_fmt_opt(row, u"C_span")),
+            u"H = {0}".format(_fmt_opt(row, u"H_leg")),
+            u"l різ. = {0}".format(_fmt_opt(row, u"l_thread")),
+        ]
+        if aux1:
+            extra_lines.append(
+                u"Комплект: 4 гайки S={0}, 2 шайби Ø{1}".format(_fmt_opt(row, u"nut_s"), _fmt_opt(row, u"wash_dout"))
+            )
+
+    elif bkey == "lifting_lug":
+        tokens = [
+            u"Q = {0}\u00a0т".format(_fmt_opt(row, u"q_ton")),
+            u"B = {0}".format(_fmt_opt(row, u"B_base")),
+            u"H = {0}".format(_fmt_opt(row, u"H_center")),
+            u"R = {0}".format(_fmt_opt(row, u"R_top")),
+            u"Ø отв. = {0}".format(_fmt_opt(row, u"d_eye")),
+            u"S = {0}".format(_fmt_opt(row, u"S_thick")),
+        ]
+        if aux1:
+            extra_lines.append(
+                u"Підкладка: {0}×{1}×{2}\u00a0мм".format(
+                    _fmt_opt(row, u"pad_L"), _fmt_opt(row, u"pad_B"), _fmt_opt(row, u"pad_s")
+                )
+            )
+
+    elif bkey == "vessel_lug":
+        tokens = [
+            u"Q = {0}\u00a0кН".format(_fmt_opt(row, u"load_kn")),
+            u"B = {0}".format(_fmt_opt(row, u"B")),
+            u"L = {0}".format(_fmt_opt(row, u"L_out")),
+            u"H = {0}".format(_fmt_opt(row, u"H")),
+            u"плита s = {0}".format(_fmt_opt(row, u"s_base")),
+            u"ребра s = {0}".format(_fmt_opt(row, u"s_rib")),
+            u"Ø болт. = {0}".format(_fmt_opt(row, u"d_bolt")),
+        ]
+        if aux1:
+            extra_lines.append(u"Підкладка: s = {0}\u00a0мм".format(_fmt_opt(row, u"s_pad")))
+
+    elif bkey == "saddle_support":
+        tokens = [
+            u"Ø апар. = {0}".format(_fmt_opt(row, u"D_vessel")),
+            u"H = {0}".format(_fmt_opt(row, u"H_center")),
+            u"B = {0}".format(_fmt_opt(row, u"B_width")),
+            u"L = {0}".format(_fmt_opt(row, u"L_base")),
+            u"s пл. = {0}".format(_fmt_opt(row, u"s_base")),
+            u"s ст. = {0}".format(_fmt_opt(row, u"s_web")),
+            u"{0}×Ø{1}".format(_fmt_opt(row, u"n_bolts"), _fmt_opt(row, u"d_bolt")),
+        ]
+        if aux1:
+            extra_lines.append(
+                u"Підкладка: b={0}, s={1}\u00a0мм".format(_fmt_opt(row, u"b_pad"), _fmt_opt(row, u"s_pad"))
+            )
+
+    else:
+        label_map = {
+            u"d_out": u"Ø зовн.",
+            u"d_in": u"Ø отв.",
+            u"t": u"t",
+            u"chamfer": u"c",
+            u"s": u"S",
+            u"m": u"h",
+            u"k": u"k",
+            u"dk": u"Ø гол.",
+            u"d1": u"Ø бурт.",
+            u"d2": u"Ø вн.",
+            u"d3": u"Ø кільц.",
+            u"h": u"h",
+            u"l": u"l",
+            u"pitch": u"P",
+            u"d_bore": u"Ø отв.",
+            u"d_eff": u"d сер.",
+            u"b1": u"b₁",
+            u"b": u"b",
+            u"gap": u"зазор",
+            u"d": u"d",
+        }
+        hdrs = headers if headers else list(row.keys())
+        tokens = []
+        for k in hdrs:
+            if k in (u"size", u"def_len") or k.startswith(u"_"):
+                continue
+            v = row.get(k, u"")
+            if to_unicode(v).strip() == u"":
+                continue
+            if bkey in ("flat_washer", "spring_washer") and k == u"d":
+                continue
+            if k == u"chamfer":
+                try:
+                    if float(to_unicode(v).replace(u",", u".")) <= 1e-6:
+                        continue
+                except Exception:
+                    pass
+            disp_k = label_map.get(k, to_unicode(k))
+            tokens.append(u"{0} = {1}".format(disp_k, fmt_str_ua(v)))
+        if has_len:
+            tokens.append(u"L = {0}".format(fmt_num_ua(length_v)))
+
+    txt = u"Розміри (мм):\n" + wrap_fn(tokens)
+    if extra_lines:
+        txt += u"\n" + u"\n".join(extra_lines)
+    return txt
+
+
 class StandardPartsForm(object):
     def __init__(self, data_manager, source_base_dir, saved_state, init_warning=None, is_local_mode=False):
         self.dm = data_manager
@@ -132,6 +461,11 @@ class StandardPartsForm(object):
         self.lod = "FULL" if self.saved_state.get("lod") == "FULL" else "FEA"
         self._is_loading = True
         self._initial_populated = False
+        self._has_validation_err = False
+        self._dpi_x = 1.0
+        self._dpi_y = 1.0
+        self._builder_variants = dict(self.saved_state.get("builder_variants") or {})
+        self._builder_aux = dict(self.saved_state.get("builder_aux") or {})
 
         self.form = WinForms.Form()
         startup_mark("WinForms.Form() instance")
@@ -139,6 +473,12 @@ class StandardPartsForm(object):
         self._init_ui()
         startup_mark("UI controls build")
         self.form.Shown += self._on_form_shown
+
+    def _sx(self, px):
+        return int(round(float(px) * self._dpi_x))
+
+    def _sy(self, px):
+        return int(round(float(px) * self._dpi_y))
 
     def show_dialog(self):
         return self.form.ShowDialog()
@@ -194,7 +534,9 @@ class StandardPartsForm(object):
         f = self.form
         f.SuspendLayout()
         f.Text = APP_TITLE
-        f.ClientSize = Drawing.Size(828, 546)
+        f.AutoScaleDimensions = Drawing.SizeF(96.0, 96.0)
+        f.AutoScaleMode = WinForms.AutoScaleMode.Dpi
+        f.ClientSize = Drawing.Size(868, 546)
         f.BackColor = UITheme.BG_APP
         f.FormBorderStyle = WinForms.FormBorderStyle.FixedDialog
         f.MaximizeBox = False
@@ -218,7 +560,7 @@ class StandardPartsForm(object):
         self.pnl_hdr.SuspendLayout()
         self.pnl_hdr.BackColor = UITheme.BG_HEADER
         self.pnl_hdr.Location = Drawing.Point(0, 0)
-        self.pnl_hdr.Size = Drawing.Size(828, 58)
+        self.pnl_hdr.Size = Drawing.Size(868, 58)
         f.Controls.Add(self.pnl_hdr)
 
         lbl_brand = WinForms.Label()
@@ -239,7 +581,7 @@ class StandardPartsForm(object):
 
         self.btn_browse = WinForms.Button()
         self.btn_browse.Text = u"Папка бази..."
-        self.btn_browse.Location = Drawing.Point(592, 15)
+        self.btn_browse.Location = Drawing.Point(632, 15)
         self.btn_browse.Size = Drawing.Size(118, 28)
         style_header_btn(self.btn_browse)
         self.btn_browse.Click += self._on_browse_click
@@ -247,7 +589,7 @@ class StandardPartsForm(object):
 
         self.btn_reload = WinForms.Button()
         self.btn_reload.Text = u"Оновити"
-        self.btn_reload.Location = Drawing.Point(718, 15)
+        self.btn_reload.Location = Drawing.Point(758, 15)
         self.btn_reload.Size = Drawing.Size(94, 28)
         style_header_btn(self.btn_reload)
         self.btn_reload.Click += self._on_reload_click
@@ -257,28 +599,28 @@ class StandardPartsForm(object):
         self.accent_bar = WinForms.Panel()
         self.accent_bar.BackColor = UITheme.ACCENT
         self.accent_bar.Location = Drawing.Point(0, 58)
-        self.accent_bar.Size = Drawing.Size(828, 3)
+        self.accent_bar.Size = Drawing.Size(868, 3)
         f.Controls.Add(self.accent_bar)
 
-        # --- 1b. Панель розділів (Кріплення / Трубопроводи та фланці / Металопрокат) + Пошук ---
+        # --- 1b. Панель розділів (Кріплення / Трубопроводи та фланці / Металопрокат / Обладнання) + Пошук ---
         self.pnl_groups = WinForms.Panel()
         self.pnl_groups.SuspendLayout()
         self.pnl_groups.BackColor = Drawing.Color.White
         self.pnl_groups.Location = Drawing.Point(0, 61)
-        self.pnl_groups.Size = Drawing.Size(828, 42)
+        self.pnl_groups.Size = Drawing.Size(868, 42)
         f.Controls.Add(self.pnl_groups)
 
         self.grp_bot = WinForms.Panel()
         self.grp_bot.BackColor = UITheme.CARD_BORDER
         self.grp_bot.Location = Drawing.Point(0, 41)
-        self.grp_bot.Size = Drawing.Size(828, 1)
+        self.grp_bot.Size = Drawing.Size(868, 1)
         self.pnl_groups.Controls.Add(self.grp_bot)
 
         self.flp_groups = WinForms.FlowLayoutPanel()
         self.flp_groups.FlowDirection = WinForms.FlowDirection.LeftToRight
         self.flp_groups.WrapContents = False
         self.flp_groups.Location = Drawing.Point(12, 5)
-        self.flp_groups.Size = Drawing.Size(520, 34)
+        self.flp_groups.Size = Drawing.Size(560, 34)
         self.flp_groups.BackColor = Drawing.Color.White
         self.pnl_groups.Controls.Add(self.flp_groups)
 
@@ -295,17 +637,17 @@ class StandardPartsForm(object):
         self.pnl_scroll.SuspendLayout()
         self.pnl_scroll.BackColor = UITheme.BG_APP
         self.pnl_scroll.Location = Drawing.Point(0, 103)
-        self.pnl_scroll.Size = Drawing.Size(828, 385)
+        self.pnl_scroll.Size = Drawing.Size(868, 385)
         self.pnl_scroll.AutoScroll = True
         f.Controls.Add(self.pnl_scroll)
 
         # --- 2a. Ліва колонка: Картка параметрів виробу ---
-        self.card_part = create_card(self.pnl_scroll, 16, 12, 492, 268, u"ПАРАМЕТРИ ВИРОБУ")
+        self.card_part = create_card(self.pnl_scroll, 16, 12, 516, 268, u"ПАРАМЕТРИ ВИРОБУ")
 
         # Перемикач режиму фланців (Одиночний / З'єднання) у шапці картки
         self.btn_flange_single = WinForms.Button()
         self.btn_flange_single.Text = u"Одиночний"
-        self.btn_flange_single.Location = Drawing.Point(264, 5)
+        self.btn_flange_single.Location = Drawing.Point(288, 5)
         self.btn_flange_single.Size = Drawing.Size(104, 28)
         self.btn_flange_single.FlatStyle = WinForms.FlatStyle.Flat
         self.btn_flange_single.Cursor = WinForms.Cursors.Hand
@@ -315,7 +657,7 @@ class StandardPartsForm(object):
 
         self.btn_flange_joint = WinForms.Button()
         self.btn_flange_joint.Text = u"З'єднання"
-        self.btn_flange_joint.Location = Drawing.Point(374, 5)
+        self.btn_flange_joint.Location = Drawing.Point(398, 5)
         self.btn_flange_joint.Size = Drawing.Size(104, 28)
         self.btn_flange_joint.FlatStyle = WinForms.FlatStyle.Flat
         self.btn_flange_joint.Cursor = WinForms.Cursors.Hand
@@ -336,7 +678,7 @@ class StandardPartsForm(object):
         self.lbl_len.AutoSize = True
         self.card_part.Controls.Add(self.lbl_len)
 
-        self.num_length = make_num_box(self.card_part, 150, 160, 124, 5, 20000, 1, 5)
+        self.num_length = make_num_box(self.card_part, 154, 160, 124, 3, 20000, 1, 5)
         set_num_safe(self.num_length, 80.0)
         self.num_length.ValueChanged += self._on_length_changed
 
@@ -390,7 +732,7 @@ class StandardPartsForm(object):
         self.lbl_wall_hint.Font = Drawing.Font("Segoe UI", 8.0)
         self.lbl_wall_hint.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_wall_hint.Location = Drawing.Point(14, 196)
-        self.lbl_wall_hint.Size = Drawing.Size(464, 22)
+        self.lbl_wall_hint.Size = Drawing.Size(488, 22)
         self.lbl_wall_hint.AutoEllipsis = True
         self.card_part.Controls.Add(self.lbl_wall_hint)
 
@@ -465,7 +807,7 @@ class StandardPartsForm(object):
         self.lbl_base_path.Font = Drawing.Font("Segoe UI", 7.8)
         self.lbl_base_path.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_base_path.Location = Drawing.Point(14, 238)
-        self.lbl_base_path.Size = Drawing.Size(464, 20)
+        self.lbl_base_path.Size = Drawing.Size(488, 20)
         self.lbl_base_path.AutoEllipsis = True
         self.card_part.Controls.Add(self.lbl_base_path)
         self.card_part.ResumeLayout(False)
@@ -484,12 +826,12 @@ class StandardPartsForm(object):
         )
 
         # --- 3. Картка вибору вигляду моделі ---
-        self.card_view = create_card(self.pnl_scroll, 16, 292, 492, 86, u"ВИГЛЯД МОДЕЛІ")
+        self.card_view = create_card(self.pnl_scroll, 16, 292, 516, 86, u"ВИГЛЯД МОДЕЛІ")
 
         self.btn_lod_fea = WinForms.Button()
         self.btn_lod_fea.Text = u"Спрощений"
         self.btn_lod_fea.Location = Drawing.Point(14, 44)
-        self.btn_lod_fea.Size = Drawing.Size(228, 30)
+        self.btn_lod_fea.Size = Drawing.Size(240, 30)
         self.btn_lod_fea.FlatStyle = WinForms.FlatStyle.Flat
         self.btn_lod_fea.Cursor = WinForms.Cursors.Hand
         self.btn_lod_fea.Click += self._on_lod_fea_click
@@ -501,8 +843,8 @@ class StandardPartsForm(object):
 
         self.btn_lod_full = WinForms.Button()
         self.btn_lod_full.Text = u"Детальний"
-        self.btn_lod_full.Location = Drawing.Point(250, 44)
-        self.btn_lod_full.Size = Drawing.Size(228, 30)
+        self.btn_lod_full.Location = Drawing.Point(262, 44)
+        self.btn_lod_full.Size = Drawing.Size(240, 30)
         self.btn_lod_full.FlatStyle = WinForms.FlatStyle.Flat
         self.btn_lod_full.Cursor = WinForms.Cursors.Hand
         self.btn_lod_full.Click += self._on_lod_full_click
@@ -515,21 +857,22 @@ class StandardPartsForm(object):
         self._update_lod_buttons()
 
         # --- 4. Права колонка: Картка ескізу та розмірів ---
-        self.card_prev = create_card(self.pnl_scroll, 520, 12, 292, 366, u"ЕСКІЗ ТА РОЗМІРИ")
+        self.card_prev = create_card(self.pnl_scroll, 544, 12, 308, 366, u"ЕСКІЗ ТА РОЗМІРИ")
 
         self.pb_preview = WinForms.PictureBox()
         self.pb_preview.Location = Drawing.Point(12, 42)
-        self.pb_preview.Size = Drawing.Size(268, 202)
+        self.pb_preview.Size = Drawing.Size(284, 192)
         self.pb_preview.BackColor = UITheme.PREVIEW_BG
         self.pb_preview.BorderStyle = WinForms.BorderStyle.FixedSingle
         self.pb_preview.Paint += self._on_preview_paint
         self.card_prev.Controls.Add(self.pb_preview)
 
         self.lbl_params_info = WinForms.Label()
-        self.lbl_params_info.Location = Drawing.Point(12, 252)
-        self.lbl_params_info.Size = Drawing.Size(268, 102)
+        self.lbl_params_info.Location = Drawing.Point(12, 242)
+        self.lbl_params_info.Size = Drawing.Size(284, 114)
         self.lbl_params_info.Font = Drawing.Font("Segoe UI", 8.3)
         self.lbl_params_info.ForeColor = UITheme.TEXT_PRIMARY
+        self.lbl_params_info.AutoEllipsis = True
         self.lbl_params_info.Text = u"Розміри: —"
         self.card_prev.Controls.Add(self.lbl_params_info)
         self.card_prev.ResumeLayout(False)
@@ -540,18 +883,18 @@ class StandardPartsForm(object):
         self.pnl_foot.SuspendLayout()
         self.pnl_foot.BackColor = Drawing.Color.White
         self.pnl_foot.Location = Drawing.Point(0, 488)
-        self.pnl_foot.Size = Drawing.Size(828, 58)
+        self.pnl_foot.Size = Drawing.Size(868, 58)
         f.Controls.Add(self.pnl_foot)
 
         self.foot_top = WinForms.Panel()
         self.foot_top.BackColor = UITheme.CARD_BORDER
         self.foot_top.Location = Drawing.Point(0, 0)
-        self.foot_top.Size = Drawing.Size(828, 1)
+        self.foot_top.Size = Drawing.Size(868, 1)
         self.pnl_foot.Controls.Add(self.foot_top)
 
         self.lbl_status = WinForms.Label()
         self.lbl_status.Location = Drawing.Point(16, 19)
-        self.lbl_status.Size = Drawing.Size(524, 22)
+        self.lbl_status.Size = Drawing.Size(564, 22)
         self.lbl_status.Font = Drawing.Font("Segoe UI", 8.6)
         self.lbl_status.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_status.AutoEllipsis = True
@@ -560,7 +903,7 @@ class StandardPartsForm(object):
 
         self.btn_close = WinForms.Button()
         self.btn_close.Text = u"Закрити"
-        self.btn_close.Location = Drawing.Point(554, 13)
+        self.btn_close.Location = Drawing.Point(594, 13)
         self.btn_close.Size = Drawing.Size(104, 33)
         style_secondary_btn(self.btn_close)
         self.btn_close.Click += self._on_close_click
@@ -568,7 +911,7 @@ class StandardPartsForm(object):
 
         self.btn_build = WinForms.Button()
         self.btn_build.Text = u"Побудувати"
-        self.btn_build.Location = Drawing.Point(668, 13)
+        self.btn_build.Location = Drawing.Point(708, 13)
         self.btn_build.Size = Drawing.Size(144, 33)
         self.btn_build.Font = Drawing.Font("Segoe UI", 9.5, Drawing.FontStyle.Bold)
         self.btn_build.BackColor = UITheme.ACCENT
@@ -586,10 +929,12 @@ class StandardPartsForm(object):
 
         self.search_ctrl.set_form_buttons(self.btn_build, self.btn_close)
         self.search_ctrl.bring_popup_to_front()
-        self._apply_mode_visibility(is_flange=False, is_fkit=False, has_len=False)
         f.AcceptButton = self.btn_build
         f.CancelButton = self.btn_close
         f.ResumeLayout(False)
+        f.PerformLayout()
+        self._dpi_x, self._dpi_y = _detect_dpi_scale(f)
+        self._apply_mode_visibility(is_flange=False, is_fkit=False, has_len=False)
 
     # ==========================================================================
     # КЕРУВАННЯ ВІДОБРАЖЕННЯМ РЕЖИМІВ ТА РОЗДІЛІВ
@@ -622,7 +967,7 @@ class StandardPartsForm(object):
                 btn.Cursor = WinForms.Cursors.Hand
                 btn.Margin = WinForms.Padding(0, 0, 5, 0)
                 tw = WinForms.TextRenderer.MeasureText(grp, self._font_grp_bold).Width
-                btn.Size = Drawing.Size(max(84, tw + 18), 31)
+                btn.Size = Drawing.Size(max(self._sx(84), tw + self._sx(18)), self._sy(31))
                 btn.Click += self._on_group_btn_click
                 self.flp_groups.Controls.Add(btn)
                 self._group_buttons.append(btn)
@@ -689,50 +1034,71 @@ class StandardPartsForm(object):
 
         self.lbl_variant.Visible = has_variant
         self.cb_variant.Visible = has_variant
-        if has_variant:
-            v_lbl, v_items = VARIANT_OPTIONS_BY_BUILDER[builder_key]
-            self.lbl_variant.Text = v_lbl
-            if self._current_variant_items != v_items:
-                self._current_variant_items = v_items
-                fill_combo(self.cb_variant, [disp for _, disp in v_items])
-                self.cb_variant.SelectedIndex = 0
+        prev_loading = self._is_loading
+        self._is_loading = True
+        try:
+            if has_variant:
+                v_lbl, v_items = VARIANT_OPTIONS_BY_BUILDER[builder_key]
+                self.lbl_variant.Text = v_lbl
+                if self._current_variant_items != v_items:
+                    self._current_variant_items = v_items
+                    fill_combo(self.cb_variant, [disp for _, disp in v_items])
+                saved_var = to_unicode(self._builder_variants.get(builder_key, u"")).strip()
+                v_idx = 0
+                if saved_var:
+                    for i, (code, _) in enumerate(v_items):
+                        if code == saved_var:
+                            v_idx = i
+                            break
+                if 0 <= v_idx < len(v_items):
+                    self.cb_variant.SelectedIndex = v_idx
 
-        self.chk_aux1.Visible = has_aux1
-        self.chk_aux2.Visible = has_aux2
-        if has_aux1:
-            self.chk_aux1.Text = aux_pair[0]
-        if has_aux2:
-            self.chk_aux2.Text = aux_pair[1]
+            self.chk_aux1.Visible = has_aux1
+            self.chk_aux2.Visible = has_aux2
+            if has_aux1:
+                self.chk_aux1.Text = aux_pair[0]
+            if has_aux2:
+                self.chk_aux2.Text = aux_pair[1]
+            if has_aux1 or has_aux2:
+                saved_aux = self._builder_aux.get(builder_key)
+                if isinstance(saved_aux, (list, tuple)) and len(saved_aux) >= 2:
+                    self.chk_aux1.Checked = bool(saved_aux[0])
+                    self.chk_aux2.Checked = bool(saved_aux[1])
+                else:
+                    self.chk_aux1.Checked = True
+                    self.chk_aux2.Checked = True
+        finally:
+            self._is_loading = prev_loading
 
         row4_used = bool(has_len) or is_elbow or is_single_wall or is_dual_wall
         y_aux = 196 if row4_used else 160
-        self.lbl_variant.Location = Drawing.Point(14, y_aux + 3)
-        self.cb_variant.Location = Drawing.Point(122, y_aux)
-        self.chk_aux1.Location = Drawing.Point(14, y_aux + 2)
-        self.chk_aux2.Location = Drawing.Point(242, y_aux + 2)
+        self.lbl_variant.Location = Drawing.Point(self._sx(14), self._sy(y_aux + 3))
+        self.cb_variant.Location = Drawing.Point(self._sx(128), self._sy(y_aux))
+        self.chk_aux1.Location = Drawing.Point(self._sx(14), self._sy(y_aux + 2))
+        self.chk_aux2.Location = Drawing.Point(self._sx(252), self._sy(y_aux + 2))
         has_row5 = row4_used and (has_variant or has_aux1 or has_aux2)
 
         if is_pipe:
-            self.lbl_len.Location = Drawing.Point(14, 163)
-            self.num_length.Location = Drawing.Point(136, 160)
-            self.num_length.Size = Drawing.Size(96, 24)
-            self.lbl_wall_t.Location = Drawing.Point(248, 163)
-            self.num_wall_t.Location = Drawing.Point(362, 160)
+            self.lbl_len.Location = Drawing.Point(self._sx(14), self._sy(163))
+            self.num_length.Location = Drawing.Point(self._sx(140), self._sy(160))
+            self.num_length.Size = Drawing.Size(self._sx(96), self._sy(24))
+            self.lbl_wall_t.Location = Drawing.Point(self._sx(254), self._sy(163))
+            self.num_wall_t.Location = Drawing.Point(self._sx(372), self._sy(160))
         elif is_single_wall:
-            self.lbl_wall_t.Location = Drawing.Point(14, 163)
-            self.num_wall_t.Location = Drawing.Point(136, 160)
+            self.lbl_wall_t.Location = Drawing.Point(self._sx(14), self._sy(163))
+            self.num_wall_t.Location = Drawing.Point(self._sx(140), self._sy(160))
         elif is_dual_wall:
-            self.lbl_wall_t.Location = Drawing.Point(14, 163)
-            self.num_wall_t.Location = Drawing.Point(136, 160)
-            self.lbl_wall_t1.Location = Drawing.Point(252, 163)
-            self.num_wall_t1.Location = Drawing.Point(374, 160)
+            self.lbl_wall_t.Location = Drawing.Point(self._sx(14), self._sy(163))
+            self.num_wall_t.Location = Drawing.Point(self._sx(140), self._sy(160))
+            self.lbl_wall_t1.Location = Drawing.Point(self._sx(258), self._sy(163))
+            self.num_wall_t1.Location = Drawing.Point(self._sx(384), self._sy(160))
         elif is_elbow:
-            self.lbl_wall_t.Location = Drawing.Point(252, 163)
-            self.num_wall_t.Location = Drawing.Point(366, 160)
+            self.lbl_wall_t.Location = Drawing.Point(self._sx(258), self._sy(163))
+            self.num_wall_t.Location = Drawing.Point(self._sx(376), self._sy(160))
         else:
-            self.lbl_len.Location = Drawing.Point(14, 163)
-            self.num_length.Location = Drawing.Point(150, 160)
-            self.num_length.Size = Drawing.Size(124, 24)
+            self.lbl_len.Location = Drawing.Point(self._sx(14), self._sy(163))
+            self.num_length.Location = Drawing.Point(self._sx(154), self._sy(160))
+            self.num_length.Size = Drawing.Size(self._sx(124), self._sy(24))
 
         self.btn_flange_single.Visible = is_flange
         self.btn_flange_joint.Visible = is_flange
@@ -756,71 +1122,75 @@ class StandardPartsForm(object):
         try:
             self.pnl_scroll.AutoScrollPosition = Drawing.Point(0, 0)
             if is_flange or has_row5:
-                self.card_part.Size = Drawing.Size(492, 294)
-                self.lbl_base_path.Location = Drawing.Point(14, 266)
-                self.joint_ctrl.card.Location = Drawing.Point(16, 316)
+                self.card_part.Size = Drawing.Size(self._sx(516), self._sy(294))
+                self.lbl_base_path.Location = Drawing.Point(self._sx(14), self._sy(266))
+                self.joint_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(316))
             else:
-                self.card_part.Size = Drawing.Size(492, 268)
-                self.lbl_base_path.Location = Drawing.Point(14, 238)
+                self.card_part.Size = Drawing.Size(self._sx(516), self._sy(268))
+                self.lbl_base_path.Location = Drawing.Point(self._sx(14), self._sy(238))
 
             if show_joint:
-                self.card_view.Location = Drawing.Point(16, 546)
-                self.card_prev.Size = Drawing.Size(292, 620)
-                self.pb_preview.Size = Drawing.Size(268, 334)
-                self.lbl_params_info.Location = Drawing.Point(12, 384)
-                self.lbl_params_info.Size = Drawing.Size(268, 224)
+                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(546))
+                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(620))
+                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(334))
+                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(384))
+                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(224))
                 content_h = 644
             elif is_flange or has_row5:
-                self.card_view.Location = Drawing.Point(16, 316)
-                self.card_prev.Size = Drawing.Size(292, 390)
-                self.pb_preview.Size = Drawing.Size(268, 224)
-                self.lbl_params_info.Location = Drawing.Point(12, 272)
-                self.lbl_params_info.Size = Drawing.Size(268, 108)
+                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(316))
+                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(390))
+                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(212))
+                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(260))
+                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(120))
                 content_h = 414
             elif is_fkit:
-                self.fkit_ctrl.card.Location = Drawing.Point(16, 292)
-                self.card_view.Location = Drawing.Point(16, 508)
-                self.card_prev.Size = Drawing.Size(292, 582)
-                self.pb_preview.Size = Drawing.Size(268, 310)
-                self.lbl_params_info.Location = Drawing.Point(12, 360)
-                self.lbl_params_info.Size = Drawing.Size(268, 210)
+                self.fkit_ctrl.card.Location = Drawing.Point(self._sx(16), self._sy(292))
+                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(508))
+                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(582))
+                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(310))
+                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(360))
+                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(210))
                 content_h = 606
             else:
-                self.card_view.Location = Drawing.Point(16, 292)
-                self.card_prev.Size = Drawing.Size(292, 366)
-                self.pb_preview.Size = Drawing.Size(268, 204)
-                self.lbl_params_info.Location = Drawing.Point(12, 252)
-                self.lbl_params_info.Size = Drawing.Size(268, 102)
+                self.card_view.Location = Drawing.Point(self._sx(16), self._sy(292))
+                self.card_prev.Size = Drawing.Size(self._sx(308), self._sy(366))
+                self.pb_preview.Size = Drawing.Size(self._sx(284), self._sy(192))
+                self.lbl_params_info.Location = Drawing.Point(self._sx(12), self._sy(242))
+                self.lbl_params_info.Size = Drawing.Size(self._sx(284), self._sy(114))
                 content_h = 390
 
             # Адаптація висоти під WorkingArea (захист кнопок футера на 1366x768 і 125–150% DPI)
             wa = WinForms.Screen.FromControl(self.form).WorkingArea
-            chrome_h = max(32, self.form.Height - self.form.ClientSize.Height) if self.form.IsHandleCreated else 42
-            max_client_h = max(380, wa.Height - chrome_h - 16)
-            desired_client_h = 103 + content_h + 58
+            chrome_h = max(self._sy(32), self.form.Height - self.form.ClientSize.Height) if self.form.IsHandleCreated else self._sy(42)
+            max_client_h = max(self._sy(380), wa.Height - chrome_h - self._sy(16))
+            content_h_px = self._sy(content_h)
+            top_h_px = self._sy(103)
+            foot_h_px = self._sy(58)
+            desired_client_h = top_h_px + content_h_px + foot_h_px
             need_scroll = (desired_client_h > max_client_h)
             client_h = min(desired_client_h, max_client_h)
             scroll_pad = WinForms.SystemInformation.VerticalScrollBarWidth if need_scroll else 0
-            client_w = 828 + scroll_pad
+            client_w = self._sx(868) + scroll_pad
 
-            self.pnl_hdr.Size = Drawing.Size(client_w, 58)
-            self.btn_reload.Location = Drawing.Point(client_w - 110, 15)
-            self.btn_browse.Location = Drawing.Point(client_w - 236, 15)
-            self.accent_bar.Size = Drawing.Size(client_w, 3)
-            self.pnl_groups.Size = Drawing.Size(client_w, 42)
+            self.pnl_hdr.Size = Drawing.Size(client_w, self._sy(58))
+            self.btn_reload.Location = Drawing.Point(client_w - self._sx(110), self._sy(15))
+            self.btn_browse.Location = Drawing.Point(client_w - self._sx(236), self._sy(15))
+            self.accent_bar.Size = Drawing.Size(client_w, self._sy(3))
+            self.pnl_groups.Size = Drawing.Size(client_w, self._sy(42))
             self.grp_bot.Size = Drawing.Size(client_w, 1)
-            self.flp_groups.Size = Drawing.Size(client_w - 280, 34)
-            self.search_ctrl.layout(client_w)
+            self.flp_groups.Size = Drawing.Size(client_w - self._sx(304), self._sy(34))
+            self.search_ctrl.layout(client_w, self._dpi_x, self._dpi_y)
 
-            self.pnl_scroll.Size = Drawing.Size(client_w, client_h - 103 - 58)
-            self.pnl_scroll.AutoScrollMinSize = Drawing.Size(0, content_h if need_scroll else 0)
+            self.pnl_scroll.Location = Drawing.Point(0, top_h_px)
+            self.pnl_scroll.Size = Drawing.Size(client_w, client_h - top_h_px - foot_h_px)
+            self.pnl_scroll.AutoScrollMinSize = Drawing.Size(0, content_h_px if need_scroll else 0)
 
-            self.pnl_foot.Location = Drawing.Point(0, client_h - 58)
-            self.pnl_foot.Size = Drawing.Size(client_w, 58)
+            self.pnl_foot.Location = Drawing.Point(0, client_h - foot_h_px)
+            self.pnl_foot.Size = Drawing.Size(client_w, foot_h_px)
             self.foot_top.Size = Drawing.Size(client_w, 1)
-            self.btn_build.Location = Drawing.Point(client_w - 160, 13)
-            self.btn_close.Location = Drawing.Point(client_w - 274, 13)
-            self.lbl_status.Size = Drawing.Size(client_w - 304, 22)
+            self.btn_build.Location = Drawing.Point(client_w - self._sx(160), self._sy(13))
+            self.btn_close.Location = Drawing.Point(client_w - self._sx(274), self._sy(13))
+            self.lbl_status.Size = Drawing.Size(client_w - self._sx(304), self._sy(22))
 
             self.form.ClientSize = Drawing.Size(client_w, client_h)
             if self.form.IsHandleCreated and (self.form.Top + self.form.Height > wa.Bottom):
@@ -872,10 +1242,17 @@ class StandardPartsForm(object):
                 fmt_num_ua(2.0 * f_val), fmt_num_ua(h_val)
             )
 
+    def _sync_part_length_default(self, std_meta, row):
+        if std_meta is None or row is None or (not bool(std_meta.get("has_length", False))):
+            return
+        def_l = opt_float(row, u"def_len", 0.0, allow_zero=True)
+        if def_l > 0.0:
+            set_num_safe(self.num_length, def_l)
+
     def _validate_wall_thickness(self):
         """
-        Превентивна перевірка товщини стінки (2·s < D) для патрубків фланців, труб,
-        відводів, переходів, трійників, еліптичних заглушок і днищ.
+        Превентивна перевірка параметрів виробу (товщина стінки, мінімальна довжина
+        анкерів/бобишок/шпонок/потайних гвинтів, мінімальна товщина СНП і днищ).
         Повертає (is_ok, err_msg).
         """
         if self.fastener_kit_mode:
@@ -883,7 +1260,8 @@ class StandardPartsForm(object):
         std_idx = self.cb_standard.SelectedIndex
         if std_idx < 0 or std_idx >= len(self.current_standards):
             return (True, None)
-        bkey = str(self.current_standards[std_idx].get("builder", ""))
+        std_meta = self.current_standards[std_idx]
+        bkey = str(std_meta.get("builder", ""))
 
         if bkey == "flange" and self.current_flange_row is not None and bool(self.chk_fl_pipe.Checked):
             stub = self._get_flange_pipe_stub_opts()
@@ -896,60 +1274,29 @@ class StandardPartsForm(object):
                         fmt_num_ua(s_p), fmt_num_ua(d_p), fmt_num_ua(0.5 * d_p - 0.25)
                     ),
                 )
-        elif bkey in ("pipe_elbow", "round_pipe", "elliptical_cap"):
-            sz_idx = self.cb_size.SelectedIndex
-            if 0 <= sz_idx < len(self.current_rows):
-                d_out = opt_float(self.current_rows[sz_idx], u"D", 0.0, allow_zero=True)
-                t_val = float(self.num_wall_t.Value)
-                if d_out > 0.0 and (2.0 * t_val >= d_out - 0.5):
-                    tag = u"труби" if bkey == "round_pipe" else (u"заглушки" if bkey == "elliptical_cap" else u"відводу")
-                    return (
-                        False,
-                        u"Стінка {0} T={1} мм завелика для Ø{2} мм (має бути T < {3} мм).".format(
-                            tag, fmt_num_ua(t_val), fmt_num_ua(d_out), fmt_num_ua(0.5 * d_out - 0.25)
-                        ),
-                    )
-        elif bkey == "elliptical_head":
-            sz_idx = self.cb_size.SelectedIndex
-            if 0 <= sz_idx < len(self.current_rows):
-                d_in = opt_float(self.current_rows[sz_idx], u"D_in", 0.0, allow_zero=True)
-                t_val = float(self.num_wall_t.Value)
-                if d_in > 0.0 and t_val >= 0.45 * d_in:
-                    return (
-                        False,
-                        u"Стінка днища T={0} мм завелика для Dв={1} мм.".format(fmt_num_ua(t_val), fmt_num_ua(d_in)),
-                    )
-        elif bkey in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
-            sz_idx = self.cb_size.SelectedIndex
-            if 0 <= sz_idx < len(self.current_rows):
-                row = self.current_rows[sz_idx]
-                d_big = opt_float(row, u"D", 0.0, allow_zero=True)
-                d_small = opt_float(row, u"D1", 0.0, allow_zero=True)
-                t_big = float(self.num_wall_t.Value)
-                t_small = float(self.num_wall_t1.Value)
-                if d_big > 0.0 and (2.0 * t_big >= d_big - 0.5):
-                    return (
-                        False,
-                        u"Стінка T={0} мм завелика для Ø{1} мм (має бути T < {2} мм).".format(
-                            fmt_num_ua(t_big), fmt_num_ua(d_big), fmt_num_ua(0.5 * d_big - 0.25)
-                        ),
-                    )
-                if d_small > 0.0 and (2.0 * t_small >= d_small - 0.5):
-                    return (
-                        False,
-                        u"Стінка T₁={0} мм завелика для Ø{1} мм (має бути T₁ < {2} мм).".format(
-                            fmt_num_ua(t_small), fmt_num_ua(d_small), fmt_num_ua(0.5 * d_small - 0.25)
-                        ),
-                    )
-        return (True, None)
+            return (True, None)
+
+        sz_idx = self.cb_size.SelectedIndex
+        if not (0 <= sz_idx < len(self.current_rows)):
+            return (True, None)
+        row = self.current_rows[sz_idx]
+        opts = {
+            "length": float(self.num_length.Value),
+            "wall_t": float(self.num_wall_t.Value),
+            "wall_t1": float(self.num_wall_t1.Value),
+            "variant": self._selected_variant_code(),
+        }
+        return validate_standard_part_params(bkey, row, opts)
 
     def _apply_wall_validation(self, base_ok=True):
         w_ok, w_err = self._validate_wall_thickness()
         if not w_ok:
+            self._has_validation_err = True
             self._set_status(u"✖ " + w_err, UITheme.STATUS_ERR)
             self._set_build_enabled(False)
             return False
-        if self.lbl_status.ForeColor == UITheme.STATUS_ERR and self.lbl_status.Text.startswith(u"✖ Стінка"):
+        if self._has_validation_err:
+            self._has_validation_err = False
             self._set_status(self._default_status_text)
         self._set_build_enabled(base_ok)
         return base_ok
@@ -1251,53 +1598,23 @@ class StandardPartsForm(object):
             self.lbl_params_info.Text = txt
             return
 
-        # 5. Стандартне кріплення (болти, рим-болти, гвинти, шпильки, гайки, шайби)
-        label_map = {
-            u"d_out": u"Ø зовн.",
-            u"d_in": u"Ø отв.",
-            u"t": u"t",
-            u"chamfer": u"c",
-            u"s": u"S",
-            u"m": u"h",
-            u"k": u"k",
-            u"dk": u"Ø гол.",
-            u"d1": u"Ø бурт.",
-            u"d2": u"Ø вн.",
-            u"d3": u"Ø кільц.",
-            u"h": u"h",
-            u"l": u"l",
-            u"pitch": u"P",
-            u"d_bore": u"Ø отв.",
-            u"d_eff": u"d_eff",
-            u"b1": u"b₁",
-            u"b": u"b",
-            u"gap": u"зазор",
-            u"d": u"d",
+        # 5. Стандартне кріплення, прокладки та деталі обладнання (форматування через format_standard_part_params)
+        opts_fmt = {
+            "length": float(self.num_length.Value),
+            "wall_t": float(self.num_wall_t.Value),
+            "wall_t1": float(self.num_wall_t1.Value),
+            "variant": self._selected_variant_code(),
+            "aux_opt1": bool(self.chk_aux1.Checked),
+            "aux_opt2": bool(self.chk_aux2.Checked),
         }
-
         headers = self.dm.get_standard_headers(std_meta) or list(row.keys())
-        tokens = []
-        for k in headers:
-            if k == u"size" or k.startswith(u"_"):
-                continue
-            v = row.get(k, u"")
-            if to_unicode(v).strip() == u"":
-                continue
-            if bkey in ("flat_washer", "spring_washer") and k == u"d":
-                continue
-            if k == u"chamfer":
-                try:
-                    if float(to_unicode(v).replace(u",", u".")) <= 1e-6:
-                        continue
-                except Exception:
-                    pass
-            disp_k = label_map.get(k, to_unicode(k))
-            tokens.append(u"{0} = {1}".format(disp_k, fmt_str_ua(v)))
-
-        if has_len:
-            tokens.append(u"L = {0}".format(fmt_num_ua(float(self.num_length.Value))))
-
-        self.lbl_params_info.Text = u"Розміри (мм):\n" + wrap_param_tokens(self.lbl_params_info, tokens)
+        txt = format_standard_part_params(
+            bkey, std_meta, row, opts_fmt,
+            lambda toks: wrap_param_tokens(self.lbl_params_info, toks),
+            headers=headers,
+        )
+        self.lbl_params_info.Text = txt
+        self.tooltip.SetToolTip(self.lbl_params_info, txt)
 
     # ==========================================================================
     # ЗАВАНТАЖЕННЯ ДАНИХ У СПИСКИ
@@ -1498,8 +1815,14 @@ class StandardPartsForm(object):
 
         if has_len:
             is_long = (builder_key in ROLLED_BUILDERS) or (builder_key == "round_pipe")
+            self.num_length.Minimum = System.Decimal(3.0)
             self.num_length.Maximum = System.Decimal(20000.0 if is_long else 2500.0)
-            self.num_length.Increment = System.Decimal(50.0 if is_long else 5.0)
+            if is_long:
+                self.num_length.Increment = System.Decimal(50.0)
+            elif builder_key in ("set_screw", "dowel_pin"):
+                self.num_length.Increment = System.Decimal(1.0)
+            else:
+                self.num_length.Increment = System.Decimal(5.0)
             self.num_length.DecimalPlaces = 0 if is_long else 1
             target_len = self.saved_state.get("length") if restore_state else None
             if target_len is None:
@@ -1532,7 +1855,18 @@ class StandardPartsForm(object):
                             break
             self.cb_size.SelectedIndex = size_idx
             self._update_combo_tooltip(self.cb_size)
-            self._sync_fitting_wall_defaults(builder_key, self.current_rows[size_idx])
+            sel_row = self.current_rows[size_idx]
+            restored_same_std = (
+                restore_state and to_unicode(self.saved_state.get("standard_id", u"")) == to_unicode(std_meta.get("id", u""))
+            )
+            if not (restored_same_std and self.saved_state.get("length") is not None):
+                self._sync_part_length_default(std_meta, sel_row)
+            self._sync_fitting_wall_defaults(builder_key, sel_row)
+            if restored_same_std and to_unicode(sel_row.get(u"size", u"")) == saved_size:
+                if self.saved_state.get("wall_t") is not None:
+                    set_num_safe(self.num_wall_t, float(self.saved_state["wall_t"]))
+                if self.saved_state.get("wall_t1") is not None:
+                    set_num_safe(self.num_wall_t1, float(self.saved_state["wall_t1"]))
             self._update_params_label(size_idx)
             self._apply_wall_validation(True)
         else:
@@ -1647,10 +1981,12 @@ class StandardPartsForm(object):
 
                     if kind == "item" and entry.get("size"):
                         target_sz = to_unicode(entry["size"])
+                        std_meta_sel = self.current_standards[std_idx]
                         for i, r in enumerate(self.current_rows):
                             if to_unicode(r.get(u"size", u"")) == target_sz:
                                 self.cb_size.SelectedIndex = i
                                 self._update_combo_tooltip(self.cb_size)
+                                self._sync_part_length_default(std_meta_sel, r)
                                 self._sync_fitting_wall_defaults(entry.get("builder", ""), r)
                                 self._update_params_label(i)
                                 self._apply_wall_validation(True)
@@ -1730,6 +2066,7 @@ class StandardPartsForm(object):
     def _on_length_changed(self, sender, args):
         if not self._is_loading:
             self._update_params_label(self.cb_size.SelectedIndex)
+            self._apply_wall_validation(self.cb_size.SelectedIndex >= 0)
             self.pb_preview.Invalidate()
 
     def _on_category_changed(self, sender, args):
@@ -1756,15 +2093,18 @@ class StandardPartsForm(object):
         if not self._is_loading:
             self._update_combo_tooltip(self.cb_size)
             std_idx = self.cb_standard.SelectedIndex
-            bkey = str(self.current_standards[std_idx].get("builder", "")) if 0 <= std_idx < len(self.current_standards) else ""
+            std_meta = self.current_standards[std_idx] if 0 <= std_idx < len(self.current_standards) else None
+            bkey = str(std_meta.get("builder", "")) if std_meta is not None else ""
             sz_idx = self.cb_size.SelectedIndex
-            if 0 <= sz_idx < len(self.current_rows) and bkey in (
-                "round_pipe", "pipe_elbow", "concentric_reducer", "eccentric_reducer",
-                "pipe_tee", "elliptical_cap", "elliptical_head", "standalone_gasket"
-            ):
+            if 0 <= sz_idx < len(self.current_rows):
                 self._is_loading = True
                 try:
-                    self._sync_fitting_wall_defaults(bkey, self.current_rows[sz_idx])
+                    self._sync_part_length_default(std_meta, self.current_rows[sz_idx])
+                    if bkey in (
+                        "round_pipe", "pipe_elbow", "concentric_reducer", "eccentric_reducer",
+                        "pipe_tee", "elliptical_cap", "elliptical_head", "standalone_gasket"
+                    ):
+                        self._sync_fitting_wall_defaults(bkey, self.current_rows[sz_idx])
                 finally:
                     self._is_loading = False
             self._update_params_label(sz_idx)
@@ -1787,6 +2127,13 @@ class StandardPartsForm(object):
 
     def _on_fitting_param_changed(self, sender, args):
         if not self._is_loading:
+            std_idx = self.cb_standard.SelectedIndex
+            if 0 <= std_idx < len(self.current_standards):
+                bkey = str(self.current_standards[std_idx].get("builder", ""))
+                if bkey in VARIANT_OPTIONS_BY_BUILDER:
+                    self._builder_variants[bkey] = self._selected_variant_code()
+                if bkey in AUX_CHECKBOX_BY_BUILDER:
+                    self._builder_aux[bkey] = [bool(self.chk_aux1.Checked), bool(self.chk_aux2.Checked)]
             self._update_params_label(self.cb_size.SelectedIndex)
             self._apply_wall_validation(self.cb_size.SelectedIndex >= 0)
             self.pb_preview.Invalidate()
@@ -1873,6 +2220,13 @@ class StandardPartsForm(object):
             "standard_id": std_id,
             "size": sz_val,
             "length": float(self.num_length.Value),
+            "wall_t": float(self.num_wall_t.Value),
+            "wall_t1": float(self.num_wall_t1.Value),
+            "variant": self._selected_variant_code(),
+            "aux_opt1": bool(self.chk_aux1.Checked),
+            "aux_opt2": bool(self.chk_aux2.Checked),
+            "builder_variants": dict(self._builder_variants),
+            "builder_aux": dict(self._builder_aux),
             "lod": self.lod,
             "flange_pipe_label": pipe_lbl,
             "flange_pn_label": pn_lbl,
@@ -2011,12 +2365,15 @@ class StandardPartsForm(object):
                 return
 
             row = self.current_rows[size_idx]
-            length_val = float(self.num_length.Value)
+            variant_code = self._selected_variant_code()
+            length_val = resolve_effective_length(
+                builder_key, row, float(self.num_length.Value), variant_code
+            )
             options = {
                 "length": length_val,
                 "lod": self.lod,
                 "use_d_eff": False,
-                "variant": self._selected_variant_code(),
+                "variant": variant_code,
                 "aux_opt1": bool(self.chk_aux1.Checked),
                 "aux_opt2": bool(self.chk_aux2.Checked),
             }

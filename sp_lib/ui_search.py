@@ -32,6 +32,8 @@ class SearchBarController(object):
         self._index = CatalogSearchIndex(self._dm)
         self._results = []
         self._focused = False
+        self._dpi_x = 1.0
+        self._dpi_y = 1.0
 
         self._font_title = Drawing.Font("Segoe UI", 8.8, Drawing.FontStyle.Bold)
         self._font_sub = Drawing.Font("Segoe UI", 7.8)
@@ -48,8 +50,8 @@ class SearchBarController(object):
         # Контейнер поля пошуку праворуч у панелі розділів
         self.pnl_box = WinForms.Panel()
         self.pnl_box.BackColor = Drawing.Color.White
-        self.pnl_box.Location = Drawing.Point(566, 7)
-        self.pnl_box.Size = Drawing.Size(248, 28)
+        self.pnl_box.Location = Drawing.Point(578, 7)
+        self.pnl_box.Size = Drawing.Size(276, 28)
         self.pnl_box.Paint += self._paint_box_border
         host_panel.Controls.Add(self.pnl_box)
 
@@ -59,7 +61,7 @@ class SearchBarController(object):
         self.txt_query.ForeColor = UITheme.TEXT_PRIMARY
         self.txt_query.BackColor = Drawing.Color.White
         self.txt_query.Location = Drawing.Point(8, 6)
-        self.txt_query.Size = Drawing.Size(214, 18)
+        self.txt_query.Size = Drawing.Size(242, 18)
         self.txt_query.TextChanged += self._on_text_changed
         self.txt_query.KeyDown += self._on_keydown
         self.txt_query.Enter += self._on_enter
@@ -67,12 +69,12 @@ class SearchBarController(object):
         self.pnl_box.Controls.Add(self.txt_query)
 
         self.lbl_placeholder = WinForms.Label()
-        self.lbl_placeholder.Text = u"Пошук: ГОСТ, М20, DN100, 24П… (Ctrl+F)"
+        self.lbl_placeholder.Text = u"Пошук: ГОСТ, М20, DN100… (Ctrl+F)"
         self.lbl_placeholder.Font = Drawing.Font("Segoe UI", 8.3)
         self.lbl_placeholder.ForeColor = Drawing.Color.FromArgb(142, 155, 172)
         self.lbl_placeholder.BackColor = Drawing.Color.White
         self.lbl_placeholder.Location = Drawing.Point(8, 6)
-        self.lbl_placeholder.Size = Drawing.Size(214, 18)
+        self.lbl_placeholder.Size = Drawing.Size(242, 18)
         self.lbl_placeholder.Cursor = WinForms.Cursors.IBeam
         self.lbl_placeholder.Click += self._on_placeholder_click
         self.pnl_box.Controls.Add(self.lbl_placeholder)
@@ -88,7 +90,7 @@ class SearchBarController(object):
         self.btn_clear.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
         self.btn_clear.Padding = WinForms.Padding(0)
         self.btn_clear.TextAlign = Drawing.ContentAlignment.MiddleCenter
-        self.btn_clear.Location = Drawing.Point(223, 2)
+        self.btn_clear.Location = Drawing.Point(251, 2)
         self.btn_clear.Size = Drawing.Size(22, 23)
         self.btn_clear.Cursor = WinForms.Cursors.Hand
         self.btn_clear.Visible = False
@@ -126,9 +128,26 @@ class SearchBarController(object):
         self._btn_accept = btn_accept
         self._btn_cancel = btn_cancel
 
-    def layout(self, client_w):
-        self.pnl_box.Location = Drawing.Point(client_w - 262, 7)
-        self.pnl_popup.Location = Drawing.Point(client_w - 476, 100)
+    def layout(self, client_w, dpi_x=1.0, dpi_y=1.0):
+        self._dpi_x = float(dpi_x)
+        self._dpi_y = float(dpi_y)
+
+        def _sx(v):
+            return int(round(float(v) * self._dpi_x))
+
+        def _sy(v):
+            return int(round(float(v) * self._dpi_y))
+
+        self.pnl_box.Location = Drawing.Point(int(client_w) - _sx(290), _sy(7))
+        self.pnl_box.Size = Drawing.Size(_sx(276), _sy(28))
+        self.txt_query.Location = Drawing.Point(_sx(8), _sy(6))
+        self.txt_query.Size = Drawing.Size(_sx(242), _sy(18))
+        self.lbl_placeholder.Location = Drawing.Point(_sx(8), _sy(6))
+        self.lbl_placeholder.Size = Drawing.Size(_sx(242), _sy(18))
+        self.btn_clear.Location = Drawing.Point(_sx(251), _sy(2))
+        self.btn_clear.Size = Drawing.Size(_sx(22), _sy(23))
+        self.pnl_popup.Location = Drawing.Point(int(client_w) - _sx(476), _sy(100))
+        self.lst_results.ItemHeight = _sy(38)
 
     def bring_popup_to_front(self):
         self.pnl_popup.BringToFront()
@@ -164,9 +183,10 @@ class SearchBarController(object):
 
     def show_popup(self):
         cnt = max(1, min(7, self.lst_results.Items.Count))
+        pop_w = int(round(460.0 * self._dpi_x))
         pop_h = cnt * self.lst_results.ItemHeight + 4
-        self.pnl_popup.Size = Drawing.Size(460, pop_h)
-        self.lst_results.Size = Drawing.Size(458, pop_h - 2)
+        self.pnl_popup.Size = Drawing.Size(pop_w, pop_h)
+        self.lst_results.Size = Drawing.Size(pop_w - 2, pop_h - 2)
         self.pnl_popup.Visible = True
         self.pnl_popup.BringToFront()
 
@@ -348,7 +368,7 @@ class SearchBarController(object):
             sf_c.Alignment = Drawing.StringAlignment.Center
             sf_c.LineAlignment = Drawing.StringAlignment.Center
             try:
-                rect_p = Drawing.RectangleF(float(bx), float(by), float(badge_w), 16.0)
+                rect_p = Drawing.RectangleF(float(bx), float(by), float(badge_w), 16.0 * self._dpi_y)
                 g.FillRectangle(p_br, rect_p)
                 g.DrawString(badge_txt, self._font_badge, t_br, rect_p, sf_c)
             finally:
@@ -366,11 +386,11 @@ class SearchBarController(object):
             title_w = max(80.0, float(b.Width - badge_w - 24))
             g.DrawString(
                 entry["title"], self._font_title, title_br,
-                Drawing.RectangleF(float(b.X + 10), float(b.Y + 4), title_w, 17.0), sf_ell
+                Drawing.RectangleF(float(b.X + 10), float(b.Y + int(round(4.0 * self._dpi_y))), title_w, 17.0 * self._dpi_y), sf_ell
             )
             g.DrawString(
                 entry["subtitle"], self._font_sub, sub_br,
-                Drawing.RectangleF(float(b.X + 10), float(b.Y + 21), float(b.Width - 20), 15.0), sf_ell
+                Drawing.RectangleF(float(b.X + 10), float(b.Y + int(round(21.0 * self._dpi_y))), float(b.Width - 20), 15.0 * self._dpi_y), sf_ell
             )
             g.DrawLine(div_pen, b.X + 8, b.Bottom - 1, b.Right - 8, b.Bottom - 1)
         finally:

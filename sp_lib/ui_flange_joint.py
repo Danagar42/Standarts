@@ -69,14 +69,14 @@ class FlangeJointController(object):
         self._build_ui(parent_form, card_x, card_y, saved_state or {})
 
     def _build_ui(self, parent_form, card_x, card_y, saved_state):
-        self.card = create_card(parent_form, card_x, card_y, 492, 220, u"ПРОКЛАДКА ТА КРІПЛЕННЯ")
+        self.card = create_card(parent_form, card_x, card_y, 516, 220, u"ПРОКЛАДКА ТА КРІПЛЕННЯ")
 
         self.lbl_mate_badge = WinForms.Label()
         self.lbl_mate_badge.Font = Drawing.Font("Segoe UI", 8.2, Drawing.FontStyle.Bold)
         self.lbl_mate_badge.ForeColor = UITheme.ACCENT
         self.lbl_mate_badge.TextAlign = Drawing.ContentAlignment.MiddleRight
-        self.lbl_mate_badge.Location = Drawing.Point(196, 8)
-        self.lbl_mate_badge.Size = Drawing.Size(282, 20)
+        self.lbl_mate_badge.Location = Drawing.Point(212, 8)
+        self.lbl_mate_badge.Size = Drawing.Size(290, 20)
         self.lbl_mate_badge.AutoEllipsis = True
         self.card.Controls.Add(self.lbl_mate_badge)
         self.lbl_mate_badge.BringToFront()
@@ -94,7 +94,7 @@ class FlangeJointController(object):
         self.btn_gasket_auto = WinForms.Button()
         self.btn_gasket_auto.Text = u"Скинути (Авто)"
         self.btn_gasket_auto.Font = Drawing.Font("Segoe UI", 8.2)
-        self.btn_gasket_auto.Location = Drawing.Point(362, 41)
+        self.btn_gasket_auto.Location = Drawing.Point(386, 41)
         self.btn_gasket_auto.Size = Drawing.Size(116, 27)
         style_secondary_btn(self.btn_gasket_auto)
         self.btn_gasket_auto.Click += self._on_gasket_auto_click
@@ -107,41 +107,41 @@ class FlangeJointController(object):
         self.lbl_g_din.AutoSize = True
         self.card.Controls.Add(self.lbl_g_din)
 
-        self.num_g_din = make_num_box(self.card, 56, 72, 80, 1, 2500, 1, 1)
+        self.num_g_din = make_num_box(self.card, 60, 72, 82, 1, 5000, 1, 1)
         self.num_g_din.ValueChanged += self._on_ctrl_changed
 
         self.lbl_g_dout = WinForms.Label()
         self.lbl_g_dout.Text = u"d зовн:"
         self.lbl_g_dout.ForeColor = UITheme.TEXT_SECONDARY
-        self.lbl_g_dout.Location = Drawing.Point(146, 75)
+        self.lbl_g_dout.Location = Drawing.Point(152, 75)
         self.lbl_g_dout.AutoSize = True
         self.card.Controls.Add(self.lbl_g_dout)
 
-        self.num_g_dout = make_num_box(self.card, 206, 72, 80, 2, 2600, 1, 1)
+        self.num_g_dout = make_num_box(self.card, 214, 72, 82, 2, 5000, 1, 1)
         self.num_g_dout.ValueChanged += self._on_ctrl_changed
 
         self.lbl_g_t = WinForms.Label()
         self.lbl_g_t.Text = u"t (мм):"
         self.lbl_g_t.ForeColor = UITheme.TEXT_SECONDARY
-        self.lbl_g_t.Location = Drawing.Point(296, 75)
+        self.lbl_g_t.Location = Drawing.Point(306, 75)
         self.lbl_g_t.AutoSize = True
         self.card.Controls.Add(self.lbl_g_t)
 
-        self.num_g_t = make_num_box(self.card, 392, 72, 86, 0.5, 100, 1, 0.5)
+        self.num_g_t = make_num_box(self.card, 414, 72, 88, 0.5, 100, 1, 0.5)
         self.num_g_t.ValueChanged += self._on_ctrl_changed
 
         self.lbl_gasket_hint = WinForms.Label()
         self.lbl_gasket_hint.Font = Drawing.Font("Segoe UI", 8.0)
         self.lbl_gasket_hint.ForeColor = UITheme.TEXT_SECONDARY
         self.lbl_gasket_hint.Location = Drawing.Point(14, 100)
-        self.lbl_gasket_hint.Size = Drawing.Size(464, 34)
+        self.lbl_gasket_hint.Size = Drawing.Size(488, 34)
         self.lbl_gasket_hint.AutoEllipsis = True
         self.card.Controls.Add(self.lbl_gasket_hint)
 
         div_j = WinForms.Panel()
         div_j.BackColor = UITheme.DIVIDER
         div_j.Location = Drawing.Point(14, 138)
-        div_j.Size = Drawing.Size(464, 1)
+        div_j.Size = Drawing.Size(488, 1)
         self.card.Controls.Add(div_j)
 
         self.lbl_fast_type, self.cb_fastener_type = add_combo_row_pair(self.card, u"Кріплення:", 148)
@@ -167,18 +167,19 @@ class FlangeJointController(object):
         self.lbl_fast_len = WinForms.Label()
         self.lbl_fast_len.Text = u"L (мм):"
         self.lbl_fast_len.ForeColor = UITheme.TEXT_PRIMARY
-        self.lbl_fast_len.Location = Drawing.Point(200, 185)
+        self.lbl_fast_len.Location = Drawing.Point(210, 185)
         self.lbl_fast_len.AutoSize = True
         self.card.Controls.Add(self.lbl_fast_len)
 
-        self.num_fast_len = make_num_box(self.card, 262, 182, 86, 20, 2000, 0, 5)
+        self.num_fast_len = make_num_box(self.card, 274, 182, 88, 20, 2000, 0, 5)
+        set_num_safe(self.num_fast_len, float(saved_state.get("joint_fastener_len", 100.0)))
         self.num_fast_len.ValueChanged += self._on_ctrl_changed
 
         self.chk_fast_len_auto = WinForms.CheckBox()
         self.chk_fast_len_auto.Text = u"Авто L"
         self.chk_fast_len_auto.Checked = bool(saved_state.get("joint_len_auto", True))
         self.chk_fast_len_auto.ForeColor = UITheme.TEXT_PRIMARY
-        self.chk_fast_len_auto.Location = Drawing.Point(366, 184)
+        self.chk_fast_len_auto.Location = Drawing.Point(376, 184)
         self.chk_fast_len_auto.AutoSize = True
         self.chk_fast_len_auto.CheckedChanged += self._on_ctrl_changed
         self.card.Controls.Add(self.chk_fast_len_auto)
@@ -424,6 +425,7 @@ class FlangeJointController(object):
             "joint_fastener_type": self.selected_fastener_code(),
             "joint_has_washers": bool(self.chk_washers.Checked),
             "joint_len_auto": bool(self.chk_fast_len_auto.Checked),
+            "joint_fastener_len": float(self.num_fast_len.Value),
         }
 
     def build_and_commit(self, dm, std_meta, row, face_1, lod, pipe_stub_opts=None):

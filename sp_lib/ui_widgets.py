@@ -103,7 +103,7 @@ def style_toggle_pair(btn_a, btn_b, second_active, font_normal, font_bold):
             btn.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
 
 
-def add_combo_row_pair(parent, label_text, y_pos, cb_x=122, cb_w=356):
+def add_combo_row_pair(parent, label_text, y_pos, cb_x=128, cb_w=374):
     """Додає рядок із підписом (AutoSize) та випадаючим списком ComboBox."""
     lbl = WinForms.Label()
     lbl.Text = to_unicode(label_text)
@@ -121,7 +121,7 @@ def add_combo_row_pair(parent, label_text, y_pos, cb_x=122, cb_w=356):
     return (lbl, cb)
 
 
-def add_combo_row(parent, label_text, y_pos, cb_x=122, cb_w=356):
+def add_combo_row(parent, label_text, y_pos, cb_x=128, cb_w=374):
     """Скорочений варіант add_combo_row_pair, що повертає лише ComboBox."""
     _, cb = add_combo_row_pair(parent, label_text, y_pos, cb_x=cb_x, cb_w=cb_w)
     return cb

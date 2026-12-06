@@ -284,7 +284,8 @@ def make_part_group_name(builder_key, std_meta, row, options=None):
         pn_s = to_unicode((row or {}).get(u"pressure", u"")).strip()
         parts = [u"Прокладка", u"DN{0}_PN{1}".format(dn_s, pn_s), std_code]
     elif builder_key == "anchor_bolt":
-        l_int = int(round(float(opts.get("length", 600.0))))
+        eff_l = resolve_effective_length("anchor_bolt", row, opts.get("length", 600.0), opts.get("variant", u""))
+        l_int = int(round(eff_l))
         parts = [u"Анкер", u"{0}x{1}".format(sz_clean, l_int), std_code]
     elif builder_key == "flange_bolt":
         l_int = int(round(float(opts.get("length", 50.0))))
@@ -296,13 +297,15 @@ def make_part_group_name(builder_key, std_meta, row, options=None):
     elif builder_key == "lock_nut":
         parts = [u"Гайка_самоконтр", sz_clean, std_code]
     elif builder_key == "countersunk_screw":
-        l_int = int(round(float(opts.get("length", 30.0))))
+        eff_l = resolve_effective_length("countersunk_screw", row, opts.get("length", 30.0), opts.get("variant", u""))
+        l_int = int(round(eff_l))
         parts = [u"Гвинт_потайн", u"{0}x{1}".format(sz_clean, l_int), std_code]
     elif builder_key == "set_screw":
         l_int = int(round(float(opts.get("length", 16.0))))
         parts = [u"Гвинт_устан", u"{0}x{1}".format(sz_clean, l_int), std_code]
     elif builder_key == "parallel_key":
-        l_int = int(round(float(opts.get("length", 45.0))))
+        eff_l = resolve_effective_length("parallel_key", row, opts.get("length", 45.0), opts.get("variant", u""))
+        l_int = int(round(eff_l))
         b_s = to_unicode((row or {}).get(u"b", u"")).strip()
         h_s = to_unicode((row or {}).get(u"h", u"")).strip()
         parts = [u"Шпонка", u"{0}x{1}x{2}".format(b_s, h_s, l_int), std_code]
@@ -317,7 +320,8 @@ def make_part_group_name(builder_key, std_meta, row, options=None):
         code_s = to_unicode((row or {}).get(u"code", sz_clean)).strip()
         parts = [u"Підшипник", code_s, std_code]
     elif builder_key == "instrument_boss":
-        l_int = int(round(float(opts.get("length", 60.0))))
+        eff_l = resolve_effective_length("instrument_boss", row, opts.get("length", 60.0), opts.get("variant", u""))
+        l_int = int(round(eff_l))
         th_s = to_unicode((row or {}).get(u"thread_lbl", u"")).strip().replace(u"/", u"-")
         parts = [u"Бобишка", th_s, u"L{0}".format(l_int), std_code]
     elif builder_key == "pipe_clamp":
@@ -644,3 +648,145 @@ class StateManager(object):
             IO.File.WriteAllText(path, to_unicode(txt), Text.UTF8Encoding(False))
         except Exception as ex:
             print("[WARN] Не вдалося зберегти last_state.json: " + to_unicode(str(ex)))
+
+
+def get_min_part_length(builder_key, row, variant=u""):
+    """Повертає мінімально допустиму довжину L (мм) для деталей із конструктивними обмеженнями."""
+    if row is None:
+        return 0.0
+    bkey = str(builder_key or "")
+    if bkey == "anchor_bolt":
+        d_nom = opt_float(row, u"d", 20.0, allow_zero=False)
+        btype = to_unicode(row.get(u"bolt_type", u"straight")).strip().lower()
+        l_thr = opt_float(row, u"l_thread", 150.0, allow_zero=False)
+        if btype == u"hook":
+            r_bend = max(0.5 * d_nom + 2.0, opt_float(row, u"hook_r", 2.0 * d_nom, allow_zero=False))
+            l_emb_min = r_bend + 0.5 * d_nom + 2.0 * d_nom
+        elif btype == u"plate":
+            pt = opt_float(row, u"plate_t", 16.0, allow_zero=False)
+            nut_m = opt_float(row, u"nut_m", 0.85 * d_nom, allow_zero=False)
+            l_emb_min = nut_m + pt + 2.0 * d_nom
+        else:
+            l_emb_min = max(40.0, 2.0 * d_nom)
+        return float(math.ceil(min(l_emb_min / 0.60, l_emb_min + l_thr)))
+    if bkey == "countersunk_screw":
+        k_head = opt_float(row, u"k", 4.0, allow_zero=False)
+        return float(math.ceil(k_head + 1.0))
+    if bkey == "parallel_key":
+        b_w = opt_float(row, u"b", 10.0, allow_zero=False)
+        return float(math.ceil(b_w + 1.0))
+    if bkey == "instrument_boss":
+        h_thr = opt_float(row, u"h_thread", 20.0, allow_zero=False)
+        d_out = opt_float(row, u"D_out", 30.0, allow_zero=False)
+        if to_unicode(variant).strip().lower() == u"angled45":
+            return float(math.ceil(h_thr + d_out + 2.0))
+        return float(math.ceil(h_thr + 5.0))
+    return 0.0
+
+
+def resolve_effective_length(builder_key, row, length_val, variant=u""):
+    """Повертає фактичну довжину, узгоджену між 3D-білдером та назвою компонента."""
+    length = float(length_val)
+    if row is None:
+        return length
+    bkey = str(builder_key or "")
+    if bkey == "countersunk_screw":
+        k_head = opt_float(row, u"k", 4.0, allow_zero=False)
+        return (k_head + 4.0) if (length <= k_head + 0.5) else length
+    if bkey == "parallel_key":
+        b_w = opt_float(row, u"b", 10.0, allow_zero=False)
+        return (b_w + 4.0) if (length < b_w + 1.0) else length
+    if bkey == "instrument_boss":
+        h_thr = opt_float(row, u"h_thread", 20.0, allow_zero=False)
+        d_out = opt_float(row, u"D_out", 30.0, allow_zero=False)
+        var = to_unicode(variant).strip().lower()
+        if var == u"angled45":
+            return max(length, h_thr + d_out + 2.0)
+        if length <= h_thr + 4.0:
+            return h_thr + 10.0
+        return length
+    if bkey == "anchor_bolt":
+        min_l = get_min_part_length("anchor_bolt", row, variant)
+        return max(length, min_l)
+    return length
+
+
+def validate_standard_part_params(builder_key, row, opts):
+    """
+    Чиста перед-валідація параметрів одиночного виробу для UI та тестів.
+    Повертає (is_ok, err_msg_unicode).
+    """
+    if row is None:
+        return (True, None)
+    opts = opts or {}
+    bkey = str(builder_key or "")
+
+    if bkey in ("pipe_elbow", "round_pipe", "elliptical_cap"):
+        d_out = opt_float(row, u"D", 0.0, allow_zero=True)
+        t_val = float(opts.get("wall_t", 4.0))
+        if d_out > 0.0 and (2.0 * t_val >= d_out - 0.5):
+            tag = u"труби" if bkey == "round_pipe" else (u"заглушки" if bkey == "elliptical_cap" else u"відводу")
+            return (
+                False,
+                u"Стінка {0} T={1} мм завелика для Ø{2} мм (має бути T < {3} мм).".format(
+                    tag, fmt_num_ua(t_val), fmt_num_ua(d_out), fmt_num_ua(0.5 * d_out - 0.25)
+                ),
+            )
+    elif bkey == "elliptical_head":
+        d_in = opt_float(row, u"D_in", 0.0, allow_zero=True)
+        t_val = float(opts.get("wall_t", 8.0))
+        if t_val < 2.0:
+            return (
+                False,
+                u"Стінка днища T={0} мм замала (має бути T ≥ 2 мм).".format(fmt_num_ua(t_val)),
+            )
+        if d_in > 0.0 and t_val >= 0.45 * d_in:
+            return (
+                False,
+                u"Стінка днища T={0} мм завелика для Dв={1} мм.".format(fmt_num_ua(t_val), fmt_num_ua(d_in)),
+            )
+    elif bkey == "standalone_gasket":
+        shape = to_unicode(row.get(u"shape", u"flat")).strip().lower()
+        t_val = float(opts.get("wall_t", opt_float(row, u"t_default", 3.0, allow_zero=False)))
+        if shape == u"spiral" and t_val < 2.0:
+            return (
+                False,
+                u"Товщина прокладки СНП t={0} мм замала (має бути t ≥ 2 мм).".format(fmt_num_ua(t_val)),
+            )
+        if shape == u"flat" and t_val < 0.5:
+            return (
+                False,
+                u"Товщина прокладки t={0} мм замала (має бути t ≥ 0,5 мм).".format(fmt_num_ua(t_val)),
+            )
+    elif bkey in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
+        d_big = opt_float(row, u"D", 0.0, allow_zero=True)
+        d_small = opt_float(row, u"D1", 0.0, allow_zero=True)
+        t_big = float(opts.get("wall_t", 4.0))
+        t_small = float(opts.get("wall_t1", 3.5))
+        if d_big > 0.0 and (2.0 * t_big >= d_big - 0.5):
+            return (
+                False,
+                u"Стінка T={0} мм завелика для Ø{1} мм (має бути T < {2} мм).".format(
+                    fmt_num_ua(t_big), fmt_num_ua(d_big), fmt_num_ua(0.5 * d_big - 0.25)
+                ),
+            )
+        if d_small > 0.0 and (2.0 * t_small >= d_small - 0.5):
+            return (
+                False,
+                u"Стінка T₁={0} мм завелика для Ø{1} мм (має бути T₁ < {2} мм).".format(
+                    fmt_num_ua(t_small), fmt_num_ua(d_small), fmt_num_ua(0.5 * d_small - 0.25)
+                ),
+            )
+    elif bkey in ("anchor_bolt", "parallel_key", "countersunk_screw", "instrument_boss"):
+        variant = to_unicode(opts.get("variant", u""))
+        min_l = get_min_part_length(bkey, row, variant)
+        cur_l = float(opts.get("length", 0.0))
+        if min_l > 0.0 and cur_l < min_l - 1e-6:
+            return (
+                False,
+                u"Довжина L={0} мм замала для цього типорозміру (має бути L ≥ {1} мм).".format(
+                    fmt_num_ua(cur_l), fmt_num_ua(min_l)
+                ),
+            )
+
+    return (True, None)
