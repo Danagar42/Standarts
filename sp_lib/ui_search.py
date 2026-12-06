@@ -22,13 +22,15 @@ class SearchBarController(object):
     """Панель швидкого пошуку в рядку розділів + спливаючий список результатів."""
 
     def __init__(self, parent_form, host_panel, data_manager,
-                 get_context_cb, on_select_cb, btn_accept, btn_cancel, font_pool=None):
+                 get_context_cb, on_select_cb, btn_accept, btn_cancel,
+                 font_pool=None, get_empty_suggestions_cb=None):
         self._form = parent_form
         self._dm = data_manager
         self._get_context = get_context_cb
         self._on_select = on_select_cb
         self._btn_accept = btn_accept
         self._btn_cancel = btn_cancel
+        self._get_empty_suggestions = get_empty_suggestions_cb
 
         self._index = CatalogSearchIndex(self._dm)
         self._results = []
@@ -240,8 +242,11 @@ class SearchBarController(object):
         self._form.AcceptButton = None
         self._form.CancelButton = None
         self.pnl_box.Invalidate()
-        if to_unicode(self.txt_query.Text).strip() and self._results:
-            self.show_popup()
+        if to_unicode(self.txt_query.Text).strip():
+            if self._results:
+                self.show_popup()
+        else:
+            self._show_empty_suggestions()
 
     def _on_leave(self, sender, args):
         if self.txt_query.Focused or self.lst_results.Focused or self.btn_clear.Focused:
@@ -256,8 +261,11 @@ class SearchBarController(object):
 
     def _on_clear_click(self, sender, args):
         self.txt_query.Text = u""
-        self.hide_popup()
         self.txt_query.Focus()
+        if self._focused:
+            self._show_empty_suggestions()
+        else:
+            self.hide_popup()
 
     def _on_text_changed(self, sender, args):
         txt = to_unicode(self.txt_query.Text)
@@ -265,14 +273,46 @@ class SearchBarController(object):
         self.btn_clear.Visible = (len(txt) > 0)
         self._timer.Stop()
         if not txt.strip():
-            self._results = []
-            self.hide_popup()
+            if self._focused:
+                self._show_empty_suggestions()
+            else:
+                self._results = []
+                self.hide_popup()
             return
         self._timer.Start()
 
     def _on_timer_tick(self, sender, args):
         self._timer.Stop()
         self._run_query()
+
+    def _populate_results(self, results, empty_placeholder=None):
+        self._results = list(results)
+        self.lst_results.BeginUpdate()
+        try:
+            self.lst_results.Items.Clear()
+            if self._results:
+                for entry in self._results:
+                    self.lst_results.Items.Add(entry["title"])
+                self.lst_results.SelectedIndex = 0
+            elif empty_placeholder is not None:
+                self.lst_results.Items.Add(empty_placeholder)
+                self.lst_results.SelectedIndex = -1
+        finally:
+            self.lst_results.EndUpdate()
+
+    def _show_empty_suggestions(self):
+        if self._get_empty_suggestions is None or not self._dm.is_loaded:
+            self._results = []
+            self.hide_popup()
+            return False
+        items = self._get_empty_suggestions() or []
+        if items:
+            self._populate_results(items)
+            self.show_popup()
+            return True
+        self._results = []
+        self.hide_popup()
+        return False
 
     def _run_query(self):
         query = to_unicode(self.txt_query.Text).strip()
@@ -283,21 +323,7 @@ class SearchBarController(object):
 
         active_ctx = self._get_context() if self._get_context else {}
         results = self._index.search(query, active_ctx=active_ctx, limit=25)
-        self._results = results
-
-        self.lst_results.BeginUpdate()
-        try:
-            self.lst_results.Items.Clear()
-            if results:
-                for entry in results:
-                    self.lst_results.Items.Add(entry["title"])
-                self.lst_results.SelectedIndex = 0
-            else:
-                self.lst_results.Items.Add(u"Нічого не знайдено")
-                self.lst_results.SelectedIndex = -1
-        finally:
-            self.lst_results.EndUpdate()
-
+        self._populate_results(results, empty_placeholder=u"Нічого не знайдено")
         self.show_popup()
 
     def _on_keydown(self, sender, args):
@@ -313,8 +339,11 @@ class SearchBarController(object):
             return
 
         if args.KeyCode == WinForms.Keys.Down:
-            if not self.pnl_popup.Visible and to_unicode(self.txt_query.Text).strip():
-                self._run_query()
+            if not self.pnl_popup.Visible:
+                if to_unicode(self.txt_query.Text).strip():
+                    self._run_query()
+                else:
+                    self._show_empty_suggestions()
             if self._results and self.lst_results.Items.Count > 0:
                 nxt = min(self.lst_results.Items.Count - 1, self.lst_results.SelectedIndex + 1)
                 self.lst_results.SelectedIndex = nxt
@@ -381,6 +410,9 @@ class SearchBarController(object):
             by = b.Y + 5
             pill_col = UITheme.ACCENT if is_sel else Drawing.Color.FromArgb(236, 241, 248)
             txt_col = Drawing.Color.White if is_sel else UITheme.TEXT_SECONDARY
+            if (not is_sel) and entry.get("_quick_kind") == "favorite":
+                pill_col = Drawing.Color.FromArgb(255, 244, 214)
+                txt_col = Drawing.Color.FromArgb(166, 98, 0)
             p_br = Drawing.SolidBrush(pill_col)
             t_br = Drawing.SolidBrush(txt_col)
             sf_c = Drawing.StringFormat()

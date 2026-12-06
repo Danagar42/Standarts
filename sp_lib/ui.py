@@ -64,6 +64,16 @@ from sp_lib.ui_widgets import (
 from sp_lib.ui_flange_joint import FlangeJointController
 from sp_lib.ui_fastener_kit import FASTENER_KIT_CATEGORY, FastenerKitController
 from sp_lib.ui_search import SearchBarController
+from sp_lib.search import (
+    MAX_RECENT_ITEMS,
+    MAX_FAVORITE_ITEMS,
+    make_quick_item_key,
+    normalize_quick_items,
+    push_recent_item,
+    is_favorite_item,
+    toggle_favorite_item,
+    build_empty_search_suggestions,
+)
 
 
 # Кеш DataManager у пам'яті сесії SpaceClaim (миттєвий повторний запуск вікна)
@@ -526,6 +536,8 @@ class StandardPartsForm(object):
         self._base_dir_user_selected = bool(self.saved_state.get("base_dir_user_selected", False))
         self._builder_variants = dict(self.saved_state.get("builder_variants") or {})
         self._builder_aux = dict(self.saved_state.get("builder_aux") or {})
+        self._recent_items = normalize_quick_items(self.saved_state.get("recent_items"), MAX_RECENT_ITEMS)
+        self._favorite_items = normalize_quick_items(self.saved_state.get("favorite_items"), MAX_FAVORITE_ITEMS)
 
         self.form = WinForms.Form()
         startup_mark("WinForms.Form() instance")
@@ -719,7 +731,8 @@ class StandardPartsForm(object):
         self.search_ctrl = SearchBarController(
             f, self.pnl_groups, self.dm,
             self._get_search_context, self._apply_search_result,
-            None, None, font_pool=self._fonts
+            None, None, font_pool=self._fonts,
+            get_empty_suggestions_cb=self._get_empty_search_suggestions
         )
         self.pnl_groups.ResumeLayout(False)
 
@@ -756,6 +769,20 @@ class StandardPartsForm(object):
         self.btn_flange_joint.Click += self._on_flange_joint_click
         self.card_part.Controls.Add(self.btn_flange_joint)
         self._update_flange_mode_buttons()
+
+        self.btn_fav = WinForms.Button()
+        self.btn_fav.Text = u"☆"
+        self.btn_fav.Font = self._fonts.get("Segoe UI", 10.5)
+        self.btn_fav.FlatStyle = WinForms.FlatStyle.Flat
+        self.btn_fav.FlatAppearance.BorderSize = 1
+        self.btn_fav.Padding = WinForms.Padding(0)
+        self.btn_fav.TextAlign = Drawing.ContentAlignment.MiddleCenter
+        self.btn_fav.Location = Drawing.Point(472, 5)
+        self.btn_fav.Size = Drawing.Size(30, 28)
+        self.btn_fav.Cursor = WinForms.Cursors.Hand
+        self.btn_fav.Click += self._on_fav_click
+        self.card_part.Controls.Add(self.btn_fav)
+        self.btn_fav.BringToFront()
 
         self.lbl_category, self.cb_category = add_combo_row_pair(self.card_part, u"Категорія:", 46)
         self.lbl_standard, self.cb_standard = add_combo_row_pair(self.card_part, u"Стандарт:", 84)
@@ -1193,6 +1220,10 @@ class StandardPartsForm(object):
 
         self.btn_flange_single.Visible = is_flange
         self.btn_flange_joint.Visible = is_flange
+        if hasattr(self, "btn_fav"):
+            self.btn_fav.Location = Drawing.Point(self._sx(252 if is_flange else 472), self._sy(5))
+            self.btn_fav.Size = Drawing.Size(self._sx(30), self._sy(28))
+            self.btn_fav.BringToFront()
         self.lbl_flange_pipe.Visible = is_flange
         self.cb_flange_pipe.Visible = is_flange
         self.lbl_flange_pn.Visible = is_flange
@@ -1815,6 +1846,7 @@ class StandardPartsForm(object):
             self._apply_mode_visibility(is_flange=False, is_fkit=True, has_len=False)
             self.fkit_ctrl.sync(self.dm, self.saved_state, reload_sizes=True, restore_state=restore_state)
             self._update_params_label(-1)
+            self._update_favorite_button()
             self.pb_preview.Invalidate()
             return
 
@@ -1842,6 +1874,7 @@ class StandardPartsForm(object):
         else:
             self._apply_mode_visibility(is_flange=False, is_fkit=False, has_len=False)
             self.lbl_params_info.Text = u"Розміри: —"
+            self._update_favorite_button()
 
     def _load_standard_sizes(self, idx, restore_state=False):
         if idx < 0 or idx >= len(self.current_standards):
@@ -1963,6 +1996,7 @@ class StandardPartsForm(object):
         else:
             self.lbl_params_info.Text = u"Розміри: —"
             self._set_build_enabled(False)
+        self._update_favorite_button()
         self.pb_preview.Invalidate()
 
     def _load_flange_pns(self, pipe_label, restore_state=False):
@@ -1988,6 +2022,7 @@ class StandardPartsForm(object):
         else:
             self.lbl_params_info.Text = u"Розміри: —"
             self._set_build_enabled(False)
+            self._update_favorite_button()
 
     def _load_flange_faces(self, row, restore_state=False):
         self.current_flange_row = row
@@ -2012,6 +2047,7 @@ class StandardPartsForm(object):
         else:
             self.lbl_params_info.Text = u"Розміри: —"
             self._set_build_enabled(False)
+        self._update_favorite_button()
 
     # ==========================================================================
     # ГЛОБАЛЬНИЙ ШВИДКИЙ ПОШУК (CTRL+F)
@@ -2021,6 +2057,134 @@ class StandardPartsForm(object):
             self.search_ctrl.focus()
             args.Handled = True
             args.SuppressKeyPress = True
+
+    def _build_current_quick_entry(self):
+        if not self.dm.is_loaded:
+            return None
+        if self.fastener_kit_mode:
+            return {
+                "kind": "fastener_kit",
+                "group": u"Кріплення",
+                "category": FASTENER_KIT_CATEGORY,
+                "std_id": u"fastener-kit",
+                "builder": "fastener_kit",
+                "title": u"З'єднання кріпленням (без фланців)",
+                "subtitle": u"Круговий масив болтів/шпильок, гайок і шайб",
+            }
+        std_idx = self.cb_standard.SelectedIndex
+        if std_idx < 0 or std_idx >= len(self.current_standards):
+            return None
+        std_meta = self.current_standards[std_idx]
+        std_id = to_unicode(std_meta.get("id", u""))
+        bkey = str(std_meta.get("builder", ""))
+        cat = to_unicode(self.cb_category.SelectedItem) if self.cb_category.SelectedIndex >= 0 else u""
+        std_name = to_unicode(std_meta.get("name", std_id))
+        std_short = std_name.split(u"—")[0].strip()
+
+        if bkey == "flange":
+            if self.current_flange_row is None:
+                return None
+            p_idx = self.cb_flange_pipe.SelectedIndex
+            pn_idx = self.cb_flange_pn.SelectedIndex
+            pipe_lbl = self.current_flange_pipes[p_idx] if 0 <= p_idx < len(self.current_flange_pipes) else u""
+            pn_lbl = self.current_flange_pn_options[pn_idx][0] if 0 <= pn_idx < len(self.current_flange_pn_options) else u""
+            face_id = self._current_flange_face_id()
+            if not pipe_lbl or not pn_lbl:
+                return None
+            prefix = u"Фланцеве з'єднання" if self.flange_joint_mode else u"Фланець"
+            return {
+                "kind": "flange_pn",
+                "group": self.current_group,
+                "category": cat,
+                "std_id": std_id,
+                "builder": "flange",
+                "pipe_label": pipe_lbl,
+                "pn_label": pn_lbl,
+                "face_id": face_id,
+                "joint_mode": bool(self.flange_joint_mode),
+                "title": u"{0} {1} — {2} ({3})".format(prefix, std_short, fmt_decimal_text(pipe_lbl), pn_lbl),
+                "subtitle": u"{0} • Вик. {1}".format(std_name, face_id),
+            }
+
+        sz_idx = self.cb_size.SelectedIndex
+        if sz_idx < 0 or sz_idx >= len(self.current_rows):
+            return None
+        row = self.current_rows[sz_idx]
+        sz_val = to_unicode(row.get(u"size", u"")).strip()
+        if not sz_val:
+            return None
+        entry = {
+            "kind": "item",
+            "group": self.current_group,
+            "category": cat,
+            "std_id": std_id,
+            "builder": bkey,
+            "size": sz_val,
+            "title": u"{0} — {1}".format(std_short, fmt_decimal_text(sz_val)),
+            "subtitle": std_name,
+        }
+        if bool(std_meta.get("has_length", False)):
+            entry["length"] = float(self.num_length.Value)
+        if self.num_wall_t.Visible:
+            entry["wall_t"] = float(self.num_wall_t.Value)
+        if self.num_wall_t1.Visible:
+            entry["wall_t1"] = float(self.num_wall_t1.Value)
+        if bkey in VARIANT_OPTIONS_BY_BUILDER:
+            entry["variant"] = self._selected_variant_code()
+        return entry
+
+    def _update_favorite_button(self):
+        if not hasattr(self, "btn_fav"):
+            return
+        entry = self._build_current_quick_entry()
+        if entry is None:
+            self.btn_fav.Enabled = False
+            self.btn_fav.Text = u"☆"
+            self.btn_fav.BackColor = UITheme.BTN_SEC_BG
+            self.btn_fav.ForeColor = UITheme.TEXT_SECONDARY
+            self.btn_fav.FlatAppearance.BorderColor = UITheme.BTN_SEC_BORDER
+            self.btn_fav.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
+            self.tooltip.SetToolTip(self.btn_fav, u"Додати в Обрані")
+            return
+        self.btn_fav.Enabled = True
+        key = make_quick_item_key(entry)
+        starred = is_favorite_item(self._favorite_items, key)
+        if starred:
+            self.btn_fav.Text = u"★"
+            self.btn_fav.ForeColor = Drawing.Color.FromArgb(204, 122, 0)
+            self.btn_fav.BackColor = Drawing.Color.FromArgb(255, 248, 225)
+            self.btn_fav.FlatAppearance.BorderColor = Drawing.Color.FromArgb(230, 184, 76)
+            self.btn_fav.FlatAppearance.MouseOverBackColor = Drawing.Color.FromArgb(255, 240, 200)
+            self.tooltip.SetToolTip(self.btn_fav, u"Прибрати з Обраних (Ctrl+F)")
+        else:
+            self.btn_fav.Text = u"☆"
+            self.btn_fav.ForeColor = UITheme.TEXT_SECONDARY
+            self.btn_fav.BackColor = UITheme.BTN_SEC_BG
+            self.btn_fav.FlatAppearance.BorderColor = UITheme.BTN_SEC_BORDER
+            self.btn_fav.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
+            self.tooltip.SetToolTip(self.btn_fav, u"Додати в Обрані (Ctrl+F)")
+
+    def _on_fav_click(self, sender, args):
+        entry = self._build_current_quick_entry()
+        if entry is None:
+            return
+        self._favorite_items, added = toggle_favorite_item(self._favorite_items, entry)
+        self._update_favorite_button()
+        self._save_current_state()
+        if added:
+            self._set_status(u"Додано в Обрані: " + entry["title"], UITheme.STATUS_OK)
+        else:
+            self._set_status(u"Прибрано з Обраних: " + entry["title"], UITheme.STATUS_INFO)
+
+    def _record_recent_current(self):
+        entry = self._build_current_quick_entry()
+        if entry is None:
+            return
+        self._recent_items = push_recent_item(self._recent_items, entry)
+        self._save_current_state()
+
+    def _get_empty_search_suggestions(self):
+        return build_empty_search_suggestions(self._favorite_items, self._recent_items, dm=self.dm)
 
     def _get_search_context(self):
         std_id = u""
@@ -2079,6 +2243,18 @@ class StandardPartsForm(object):
                                 self._update_combo_tooltip(self.cb_size)
                                 self._sync_part_length_default(std_meta_sel, r)
                                 self._sync_fitting_wall_defaults(entry.get("builder", ""), r)
+                                if entry.get("length") is not None:
+                                    set_num_safe(self.num_length, float(entry["length"]))
+                                if entry.get("wall_t") is not None:
+                                    set_num_safe(self.num_wall_t, float(entry["wall_t"]))
+                                if entry.get("wall_t1") is not None:
+                                    set_num_safe(self.num_wall_t1, float(entry["wall_t1"]))
+                                if entry.get("variant") and self._current_variant_items:
+                                    var_u = to_unicode(entry["variant"]).strip()
+                                    for vi, (vcode, _) in enumerate(self._current_variant_items):
+                                        if vcode == var_u:
+                                            self.cb_variant.SelectedIndex = vi
+                                            break
                                 self._update_params_label(i)
                                 self._apply_wall_validation(True)
                                 break
@@ -2098,8 +2274,20 @@ class StandardPartsForm(object):
                                         self.cb_flange_pn.SelectedIndex = i
                                         self._update_combo_tooltip(self.cb_flange_pn)
                                         self._load_flange_faces(pn_row, restore_state=False)
+                                        target_face = to_unicode(entry.get("face_id", u"")).strip()
+                                        if target_face and self.current_flange_face_options:
+                                            for fi, (fid, _) in enumerate(self.current_flange_face_options):
+                                                if fid == target_face:
+                                                    self.cb_flange_face.SelectedIndex = fi
+                                                    self._update_combo_tooltip(self.cb_flange_face)
+                                                    if self.flange_joint_mode:
+                                                        j_ok = self.joint_ctrl.sync(self.dm, pn_row, target_face, reset_gasket=True)
+                                                        self._apply_wall_validation(j_ok)
+                                                    self._update_params_label(-1)
+                                                    break
                                         break
 
+            self._update_favorite_button()
             self.pb_preview.Invalidate()
             self._set_status(u"Перехід: " + entry["title"], UITheme.STATUS_INFO)
         finally:
@@ -2142,6 +2330,7 @@ class StandardPartsForm(object):
             self._apply_mode_visibility(is_flange=True, is_fkit=False, has_len=False, builder_key="flange")
             self._apply_wall_validation(self.current_flange_row is not None)
             self._update_params_label(-1)
+            self._update_favorite_button()
             self.pb_preview.Invalidate()
 
     def _on_flange_joint_click(self, sender, args):
@@ -2152,6 +2341,7 @@ class StandardPartsForm(object):
             j_ok = self.joint_ctrl.sync(self.dm, self.current_flange_row, self._current_flange_face_id(), reset_gasket=True)
             self._apply_wall_validation(j_ok)
             self._update_params_label(-1)
+            self._update_favorite_button()
             self.pb_preview.Invalidate()
 
     def _on_length_changed(self, sender, args):
@@ -2200,6 +2390,7 @@ class StandardPartsForm(object):
                     self._is_loading = False
             self._update_params_label(sz_idx)
             self._apply_wall_validation(sz_idx >= 0)
+            self._update_favorite_button()
             self.pb_preview.Invalidate()
 
     def _on_flange_pipe_stub_changed(self, sender, args):
@@ -2263,6 +2454,7 @@ class StandardPartsForm(object):
             j_ok = self.joint_ctrl.sync(self.dm, self.current_flange_row, self._current_flange_face_id(), reset_gasket=True)
             self._apply_wall_validation(j_ok)
         self._update_params_label(-1)
+        self._update_favorite_button()
         self.pb_preview.Invalidate()
 
     def _on_joint_changed(self, reset_gasket=False):
@@ -2328,6 +2520,8 @@ class StandardPartsForm(object):
             "flange_pipe_wall": float(self.num_fl_pipe_s.Value),
             "flange_pipe_len": float(self.num_fl_pipe_l.Value),
             "elbow_angle": self._selected_elbow_angle(),
+            "recent_items": list(self._recent_items),
+            "favorite_items": list(self._favorite_items),
         }
         state.update(self.joint_ctrl.collect_state())
         state.update(self.fkit_ctrl.collect_state(self.saved_state))
@@ -2419,6 +2613,7 @@ class StandardPartsForm(object):
             # 1. Автономне кругове кріплення без фланців
             if self.fastener_kit_mode:
                 grp_name = self.fkit_ctrl.build_and_commit(self.dm, self.lod)
+                self._record_recent_current()
                 self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
                 return
 
@@ -2443,6 +2638,7 @@ class StandardPartsForm(object):
                     asm_name = self.joint_ctrl.build_and_commit(
                         self.dm, std_meta, row, face_id, self.lod, pipe_stub_opts=stub_opts
                     )
+                    self._record_recent_current()
                     self._set_status(u"Готово! Побудовано: {0}".format(asm_name), UITheme.STATUS_OK)
                     return
 
@@ -2461,6 +2657,7 @@ class StandardPartsForm(object):
                 grp_name = make_part_group_name("flange", std_meta, row, opts)
                 CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=False)
                 print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
+                self._record_recent_current()
                 self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
                 return
 
@@ -2510,6 +2707,7 @@ class StandardPartsForm(object):
             if builder_key == "standalone_gasket" and dbs:
                 CAEHelper._set_color(dbs, Drawing.Color.FromArgb(95, 108, 124))
             print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
+            self._record_recent_current()
             self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
         except Exception as ex:
             self._set_status(u"Помилка побудови (див. консоль).", UITheme.STATUS_ERR)

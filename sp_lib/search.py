@@ -659,3 +659,142 @@ class CatalogSearchIndex(object):
                 break
 
         return results
+
+
+MAX_RECENT_ITEMS = 8
+MAX_FAVORITE_ITEMS = 15
+
+
+def make_quick_item_key(entry):
+    """Формує канонічний ключ елемента для списків Нещодавніх та Обраних."""
+    if not isinstance(entry, dict):
+        return u""
+    kind = to_unicode(entry.get("kind", u"")).strip()
+    builder = to_unicode(entry.get("builder", u"")).strip()
+    std_id = to_unicode(entry.get("std_id", u"")).strip()
+    if kind == u"fastener_kit":
+        return u"fastener_kit"
+    if not std_id:
+        return u""
+    if kind in (u"flange_pn", u"flange_pipe") or builder == u"flange":
+        pipe_lbl = to_unicode(entry.get("pipe_label", u"")).strip()
+        pn_lbl = to_unicode(entry.get("pn_label", u"")).strip()
+        face_id = to_unicode(entry.get("face_id", u"")).strip()
+        mode_tag = u"joint" if bool(entry.get("joint_mode", False)) else u"single"
+        return u"flange|{0}|{1}|{2}|{3}|{4}".format(std_id, pipe_lbl, pn_lbl, face_id, mode_tag)
+    size_u = to_unicode(entry.get("size", u"")).strip()
+    return u"item|{0}|{1}".format(std_id, size_u)
+
+
+def normalize_quick_items(raw_list, max_items):
+    """Очищає, дедуплікує та обмежує список збережених елементів швидкого доступу."""
+    if not isinstance(raw_list, (list, tuple)):
+        return []
+    out = []
+    seen = set()
+    for raw in raw_list:
+        if not isinstance(raw, dict):
+            continue
+        kind = to_unicode(raw.get("kind", u"")).strip()
+        title = to_unicode(raw.get("title", u"")).strip()
+        if not kind or not title:
+            continue
+        item = dict(raw)
+        key = to_unicode(item.get("key", u"")).strip() or make_quick_item_key(item)
+        if not key or key in seen:
+            continue
+        item["key"] = key
+        seen.add(key)
+        out.append(item)
+        if len(out) >= int(max_items):
+            break
+    return out
+
+
+def push_recent_item(recents, entry, max_items=MAX_RECENT_ITEMS):
+    """Додає елемент на початок списку Нещодавніх із дедуплікацією та обмеженням довжини."""
+    if not isinstance(entry, dict):
+        return normalize_quick_items(recents, max_items)
+    item = dict(entry)
+    key = make_quick_item_key(item)
+    if not key:
+        return normalize_quick_items(recents, max_items)
+    item["key"] = key
+    cleaned = [it for it in normalize_quick_items(recents, max_items) if it.get("key") != key]
+    cleaned.insert(0, item)
+    return cleaned[:int(max_items)]
+
+
+def is_favorite_item(favorites, key):
+    """Перевіряє, чи є елемент із канонічним ключем у списку Обраних."""
+    k = to_unicode(key).strip()
+    if not k or not isinstance(favorites, (list, tuple)):
+        return False
+    for it in favorites:
+        if isinstance(it, dict) and to_unicode(it.get("key", u"")).strip() == k:
+            return True
+    return False
+
+
+def toggle_favorite_item(favorites, entry, max_items=MAX_FAVORITE_ITEMS):
+    """Додає або прибирає елемент зі списку Обраних. Повертає (new_list, is_added)."""
+    base_list = normalize_quick_items(favorites, max_items)
+    if not isinstance(entry, dict):
+        return (base_list, False)
+    item = dict(entry)
+    key = make_quick_item_key(item)
+    if not key:
+        return (base_list, False)
+    item["key"] = key
+    if is_favorite_item(base_list, key):
+        new_list = [it for it in base_list if it.get("key") != key]
+        return (new_list, False)
+    new_list = [item] + base_list
+    return (new_list[:int(max_items)], True)
+
+
+def build_empty_search_suggestions(favorites, recents, dm=None):
+    """Формує об'єднаний список (спочатку ★ Обрані, потім Нещодавні) для порожнього пошуку."""
+    valid_stds = None
+    if dm is not None and getattr(dm, "is_loaded", False) and getattr(dm, "catalog", None):
+        valid_stds = set()
+        for cat in dm.catalog.get("categories", []):
+            for std_meta in cat.get("standards", []):
+                sid = to_unicode(std_meta.get("id", u"")).strip()
+                if sid:
+                    valid_stds.add(sid)
+
+    def _is_valid(item):
+        if valid_stds is None:
+            return True
+        if to_unicode(item.get("kind", u"")).strip() == u"fastener_kit":
+            return True
+        return to_unicode(item.get("std_id", u"")).strip() in valid_stds
+
+    out = []
+    seen = set()
+    for fav in normalize_quick_items(favorites, MAX_FAVORITE_ITEMS):
+        if not _is_valid(fav):
+            continue
+        k = fav["key"]
+        if k in seen:
+            continue
+        seen.add(k)
+        emit = dict(fav)
+        emit["badge"] = u"★ Обране"
+        emit["_quick_kind"] = "favorite"
+        out.append(emit)
+
+    for rec in normalize_quick_items(recents, MAX_RECENT_ITEMS):
+        if not _is_valid(rec):
+            continue
+        k = rec["key"]
+        if k in seen:
+            continue
+        seen.add(k)
+        emit = dict(rec)
+        emit["badge"] = u"Нещодавнє"
+        emit["_quick_kind"] = "recent"
+        out.append(emit)
+
+    return out
