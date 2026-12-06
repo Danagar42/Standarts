@@ -5,6 +5,7 @@
 """
 
 import clr
+import math
 
 clr.AddReference("System.Windows.Forms")
 clr.AddReference("System.Drawing")
@@ -318,7 +319,12 @@ class FastenerKitController(object):
                 opt_float(nut_row, u"s", bolt_d * 1.5, allow_zero=False) if nut_row
                 else opt_float(main_row, u"s", bolt_d * 1.5, allow_zero=False)
             )
-            d_head_out = opt_float(main_row, u"dk", bolt_d * 1.5, allow_zero=False) if ftype == u"socket_screw" else 0.0
+            if ftype == u"socket_screw":
+                d_head_out = opt_float(main_row, u"dk", bolt_d * 1.5, allow_zero=False)
+            elif ftype == u"bolt":
+                d_head_out = opt_float(main_row, u"s", bolt_d * 1.5, allow_zero=False) * (2.0 / math.sqrt(3.0))
+            else:
+                d_head_out = 0.0
             t_w = opt_float(washer_row, u"t", 0.0, allow_zero=True) if washer_row else 0.0
             d_w_out = opt_float(washer_row, u"d_out", 0.0, allow_zero=True) if washer_row else 0.0
             t_w1 = t_w if has_w1 else 0.0

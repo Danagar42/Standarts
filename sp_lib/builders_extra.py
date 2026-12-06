@@ -101,16 +101,16 @@ def build_eccentric_reducer(lf, row, options):
     rs_o, rs_i = 0.5 * d_small, 0.5 * d_small - t_small
     Geo = _b.GeoPrimitives
 
-    # Зовнішнє тіло: 2 циліндричні пояски + похилий конічний лофт
-    c1_out = Geo.cylinder(lf, rb_o, 0.0, z_c1, 0.0, 0.0)
+    # Зовнішнє тіло: 2 циліндричні пояски + похилий конічний лофт (з 0.15 мм перекриттям)
+    c1_out = Geo.cylinder(lf, rb_o, 0.0, z_c1 + 0.15, 0.0, 0.0)
     cone_out = Geo.loft_circles(lf, 0.0, 0.0, rb_o, z_c1, cx_s, cy_s, rs_o, z_c2)
-    c2_out = Geo.cylinder(lf, rs_o, z_c2, l_val, cx_s, cy_s)
+    c2_out = Geo.cylinder(lf, rs_o, z_c2 - 0.15, l_val, cx_s, cy_s)
     c1_out.Unite(Geo._body_list([cone_out, c2_out]))
 
-    # Внутрішній виріз: 2 циліндри + внутрішній лофт
-    c1_in = Geo.cylinder(lf, rb_i, -1.0, z_c1, 0.0, 0.0)
+    # Внутрішній виріз: 2 циліндри + внутрішній лофт (з 0.15 мм перекриттям)
+    c1_in = Geo.cylinder(lf, rb_i, -1.0, z_c1 + 0.15, 0.0, 0.0)
     cone_in = Geo.loft_circles(lf, 0.0, 0.0, rb_i, z_c1, cx_s, cy_s, rs_i, z_c2)
-    c2_in = Geo.cylinder(lf, rs_i, z_c2, l_val + 1.0, cx_s, cy_s)
+    c2_in = Geo.cylinder(lf, rs_i, z_c2 - 0.15, l_val + 1.0, cx_s, cy_s)
     c1_in.Unite(Geo._body_list([cone_in, c2_in]))
     c1_out.Subtract(Geo._body_list([c1_in]))
 
@@ -148,8 +148,8 @@ def build_standalone_gasket(lf, row, options):
         d_m2 = opt_float(row, u"d_mid2", d_out - 0.25 * (d_out - d_in), allow_zero=False)
         r_m1 = 0.5 * d_m1
         r_m2 = 0.5 * d_m2
-        t_ring = min(t_val - 0.6, max(2.0, 0.72 * t_val))
-        dz = 0.5 * (t_val - t_ring)
+        t_ring = min(t_val * 0.85, max(0.2, 0.72 * t_val))
+        dz = max(0.0, 0.5 * (t_val - t_ring))
         if lod == u"FULL" and r_in < r_m1 < r_m2 < r_out:
             b_in = Geo.hollow_cylinder(lf, r_in, r_m1, dz, dz + t_ring)
             b_mid = Geo.hollow_cylinder(lf, r_m1, r_m2, 0.0, t_val)
@@ -178,14 +178,14 @@ def build_standalone_gasket(lf, row, options):
         bev_z = min(0.32 * t_val, hw * 0.85)
         bev_r = min(bev_z * math.tan(math.radians(23.0)), max(0.3, hw - 0.5))
         pts = [
-            (r_c - hw + bev_r, -h_half),
-            (r_c + hw - bev_r, -h_half),
-            (r_out, -h_half + bev_z),
-            (r_out, h_half - bev_z),
-            (r_c + hw - bev_r, h_half),
-            (r_c - hw + bev_r, h_half),
-            (r_in, h_half - bev_z),
-            (r_in, -h_half + bev_z),
+            (r_c - hw + bev_r, 0.0),
+            (r_c + hw - bev_r, 0.0),
+            (r_out, bev_z),
+            (r_out, t_val - bev_z),
+            (r_c + hw - bev_r, t_val),
+            (r_c - hw + bev_r, t_val),
+            (r_in, t_val - bev_z),
+            (r_in, bev_z),
         ]
         body = Geo.revolve_rz_profile(lf, pts)
         return [(u"Прокладка_RTJ_DN" + dn_s, body)]
@@ -194,14 +194,14 @@ def build_standalone_gasket(lf, row, options):
         h_half = 0.5 * t_val
         r_c = 0.5 * opt_float(row, u"d_mid1", 0.5 * (d_in + d_out), allow_zero=False)
         tan20 = math.tan(math.radians(20.0))
-        z_edge = max(1.0, h_half - (r_out - r_in) * 0.5 * tan20)
+        z_edge = max(0.2, min(h_half - 0.2, h_half - (r_out - r_in) * 0.5 * tan20))
         pts = [
-            (r_in, -h_half),
-            (r_c, -0.5 * (h_half + z_edge)),
-            (r_out, -z_edge),
-            (r_out, z_edge),
-            (r_c, 0.5 * (h_half + z_edge)),
-            (r_in, h_half),
+            (r_in, 0.0),
+            (r_c, 0.5 * (h_half - z_edge)),
+            (r_out, h_half - z_edge),
+            (r_out, h_half + z_edge),
+            (r_c, t_val - 0.5 * (h_half - z_edge)),
+            (r_in, t_val),
         ]
         body = Geo.revolve_rz_profile(lf, pts)
         return [(u"Прокладка_лінзова_DN" + dn_s, body)]
@@ -477,14 +477,15 @@ def build_anchor_bolt(lf, row, options):
     if btype == u"hook":
         r_bend = max(r_sh + 2.0, opt_float(row, u"hook_r", 2.0 * d_nom, allow_zero=False))
         tail = opt_float(row, u"hook_tail", 4.0 * d_nom, allow_zero=False)
+        l_emb = max(l_emb, r_bend + r_sh + 15.0)
         z_bend = -(l_emb - r_bend - r_sh)
-        rod = Geo.cylinder(lf, r_sh, z_bend, l_top)
-        # 90-градусний згин у площині XZ в бік +X
+        rod = Geo.cylinder(lf, r_sh, z_bend - 0.1, l_top)
+        # 90-градусний згин у площині XZ в бік +X (z_local=-lf.y, x_local=-lf.x, y_local=-lf.z)
         lf_arc = LF(
             (lf.o[0] + r_bend * lf.x[0] + z_bend * lf.z[0],
              lf.o[1] + r_bend * lf.x[1] + z_bend * lf.z[1],
              lf.o[2] + r_bend * lf.x[2] + z_bend * lf.z[2]),
-            lf.y, (-lf.x[0], -lf.x[1], -lf.x[2])
+            (-lf.y[0], -lf.y[1], -lf.y[2]), (-lf.x[0], -lf.x[1], -lf.x[2])
         )
         bend = Geo.revolve_disk_arc(lf_arc, r_bend, r_sh, 0.5 * math.pi)
         lf_tail = LF(
@@ -493,7 +494,7 @@ def build_anchor_bolt(lf, row, options):
              lf.o[2] + r_bend * lf.x[2] + (z_bend - r_bend) * lf.z[2]),
             lf.x, lf.z
         )
-        tail_b = Geo.cylinder(lf_tail, r_sh, -1.0, tail)
+        tail_b = Geo.cylinder(lf_tail, r_sh, -0.2, tail)
         rod.Unite(Geo._body_list([bend, tail_b]))
     else:
         rod = Geo.cylinder(lf, r_sh, -l_emb, l_top)
@@ -556,7 +557,7 @@ def build_parallel_key(lf, row, options):
     else:
         # Стадіонний контур у площині XZ (X ∈ [-b/2..b/2], Z ∈ [0..L]), витягнутий уздовж Y ∈ [-h/2..+h/2]
         r = 0.5 * b_w
-        lf_xz = LF(lf.o, lf.y, lf.x)  # local X=lf.x, local Y=lf.z, local Z=lf.y
+        lf_xz = lf.xz_plane_frame()  # local X=lf.x, local Y=lf.z, local Z=-lf.y
         contour = [
             ("line", (r, r), (r, length - r)),
             ("arc", 0.0, length - r, r, 0.0, math.pi),
@@ -611,8 +612,10 @@ def build_circlip(lf, row, options):
         r_lug = max(0.5 * d_hole + 0.8, 0.55 * b_lug)
         r_mid = 0.5 * (r_in + r_out)
         r_lc = (r_out + 0.15 * r_lug) if rkind == u"external" else max(r_lug + 0.5, r_in - 0.15 * r_lug)
+        min_half_ang = math.asin(min(0.95, (r_lug + 0.75) / max(r_lc, r_lug + 1.0)))
+        ang_off = max(gap_half + math.radians(6.0), min_half_ang)
         for sgn in (1.0, -1.0):
-            ang = sgn * (gap_half + math.radians(6.0))
+            ang = sgn * ang_off
             lx = r_lc * math.cos(ang)
             ly = r_lc * math.sin(ang)
             lug = Geo.cylinder(lf, r_lug, 0.0, s_th, lx, ly)
@@ -707,7 +710,9 @@ def build_instrument_boss(lf, row, options):
     variant = to_unicode(opts.get("variant", u"straight")).strip().lower()
     Geo = _b.GeoPrimitives
 
-    if h_len <= h_thr + 4.0:
+    if variant == u"angled45":
+        h_len = max(h_len, h_thr + d_out + 2.0)
+    elif h_len <= h_thr + 4.0:
         h_len = h_thr + 10.0
     r_o = 0.5 * d_out
     r_t = 0.5 * d_thr
@@ -721,7 +726,9 @@ def build_instrument_boss(lf, row, options):
     if variant == u"angled45":
         # Зріз основи під 45° для похилого монтажу термометра
         lf_cut = _b.LocalFrame(
-            (lf.o[0], lf.o[1], lf.o[2] + 0.5 * d_out * lf.z[2]),
+            (lf.o[0] + 0.5 * d_out * lf.z[0],
+             lf.o[1] + 0.5 * d_out * lf.z[1],
+             lf.o[2] + 0.5 * d_out * lf.z[2]),
             (lf.z[0] - lf.x[0], lf.z[1] - lf.x[1], lf.z[2] - lf.x[2]),
             lf.y
         )
@@ -745,10 +752,10 @@ def build_pipe_clamp(lf, row, options):
     r_bend = 0.5 * c_span
     r_wire = 0.5 * d_rod
     # Верхня дуга 180° у площині XZ (навколо осі +Y від +X через +Z до -X)
-    lf_arc = LF(lf.o, (-lf.y[0], -lf.y[1], -lf.y[2]), lf.x)
+    lf_arc = lf.xz_plane_frame()
     u_body = Geo.revolve_disk_arc(lf_arc, r_bend, r_wire, math.pi)
-    leg_r = Geo.cylinder(lf, r_wire, -h_leg, 1.0, r_bend, 0.0)
-    leg_l = Geo.cylinder(lf, r_wire, -h_leg, 1.0, -r_bend, 0.0)
+    leg_r = Geo.cylinder(lf, r_wire, -h_leg, 0.2, r_bend, 0.0)
+    leg_l = Geo.cylinder(lf, r_wire, -h_leg, 0.2, -r_bend, 0.0)
     u_body.Unite(Geo._body_list([leg_r, leg_l]))
 
     dn_s = to_unicode(row.get(u"dn", u""))
@@ -784,13 +791,17 @@ def build_lifting_lug(lf, row, options):
     LF = _b.LocalFrame
 
     # Контур вушка в площині XZ (витягуємо вздовж Y ∈ [-S/2; +S/2])
-    lf_xz = LF(lf.o, lf.y, lf.x)  # local X=lf.x, local Y=lf.z, local Z=lf.y
+    lf_xz = lf.xz_plane_frame()
     hb = 0.5 * b_base
+    dist_t = math.hypot(hb, h_c)
+    th = (math.atan2(-h_c, hb) + math.acos(r_top / dist_t)) if dist_t > (r_top + 1e-3) else 0.0
+    tx = r_top * math.cos(th)
+    ty = h_c + r_top * math.sin(th)
     contour = [
         ("line", (-hb, 0.0), (hb, 0.0)),
-        ("line", (hb, 0.0), (r_top, h_c)),
-        ("arc", 0.0, h_c, r_top, 0.0, math.pi),
-        ("line", (-r_top, h_c), (-hb, 0.0)),
+        ("line", (hb, 0.0), (tx, ty)),
+        ("arc", 0.0, h_c, r_top, th, math.pi - th),
+        ("line", (-tx, ty), (-hb, 0.0)),
     ]
     ear = Geo.extrude_xy_contour(lf_xz, contour, -0.5 * s_th, 0.5 * s_th)
     hole = Geo.cylinder(lf_xz, 0.5 * d_eye, -0.5 * s_th - 2.0, 0.5 * s_th + 2.0, 0.0, h_c)
@@ -828,8 +839,8 @@ def build_vessel_lug(lf, row, options):
     base.Subtract(Geo._body_list([Geo.cylinder(lf, 0.5 * d_bolt, -1.0, s_base + 1.0, bolt_x, 0.0)]))
 
     # 2. Два вертикальні ребра (косинки) в площині XZ
-    lf_xz = LF(lf.o, lf.y, lf.x)
-    rib_pts = [(0.0, s_base), (L_out, s_base), (L_out, s_base + 0.15 * H), (0.28 * L_out, H), (0.0, H)]
+    lf_xz = lf.xz_plane_frame()
+    rib_pts = [(0.0, s_base - 0.5), (L_out, s_base - 0.5), (L_out, s_base + 0.15 * H), (0.28 * L_out, H), (0.0, H)]
     y_rib = min(0.5 * B - s_rib, 0.5 * rib_gap)
     rib1 = Geo.extrude_polygon_xy(lf_xz, rib_pts, y_rib, y_rib + s_rib)
     rib2 = Geo.extrude_polygon_xy(lf_xz, rib_pts, -(y_rib + s_rib), -y_rib)
@@ -883,8 +894,9 @@ def build_saddle_support(lf, row, options):
     by_off = 0.5 * l_base - max(25.0, 1.3 * d_bolt)
     bolt_cutters = []
     if n_bolts <= 2:
+        by_2 = min(by_off, 0.5 * s_web + 0.5 * d_bolt + 10.0)
         for sx in (-1.0, 1.0):
-            bolt_cutters.append(Geo.cylinder(lf, 0.5 * d_bolt, -1.0, s_base + 1.0, sx * bx_off, 0.0))
+            bolt_cutters.append(Geo.cylinder(lf, 0.5 * d_bolt, -1.0, s_base + 1.0, sx * bx_off, sx * by_2))
     else:
         for sx in (-1.0, 1.0):
             for sy in (-1.0, 1.0):
@@ -892,22 +904,22 @@ def build_saddle_support(lf, row, options):
     saddle.Subtract(Geo._body_list(bolt_cutters))
 
     # 2. Центральна вертикальна стінка + бічні ребра, підрізані циліндром обичайки
-    web = Geo.box(lf, -0.5 * b_w, 0.5 * b_w, -0.5 * s_web, 0.5 * s_web, s_base - 0.5, h_top)
+    h_web_top = h_top + 0.5 * s_web
+    web = Geo.box(lf, -0.5 * b_w, 0.5 * b_w, -0.5 * s_web, 0.5 * s_web, s_base - 0.5, h_web_top)
     ribs = [web]
     for sx in (-1.0, 1.0):
         rx = sx * (0.5 * b_w - 0.5 * s_rib)
-        ribs.append(Geo.box(lf, rx - 0.5 * s_rib, rx + 0.5 * s_rib, -0.5 * l_base, 0.5 * l_base, s_base - 0.5, h_top))
+        ribs.append(Geo.box(lf, rx - 0.5 * s_rib, rx + 0.5 * s_rib, -0.5 * l_base, 0.5 * l_base, s_base - 0.5, h_web_top))
     if d_ves >= 1000.0:
         for sx in (-0.33, 0.33):
             rx = sx * b_w
-            ribs.append(Geo.box(lf, rx - 0.5 * s_rib, rx + 0.5 * s_rib, -0.5 * l_base, 0.5 * l_base, s_base - 0.5, h_top))
+            ribs.append(Geo.box(lf, rx - 0.5 * s_rib, rx + 0.5 * s_rib, -0.5 * l_base, 0.5 * l_base, s_base - 0.5, h_web_top))
 
     saddle.Unite(Geo._body_list(ribs))
 
     # Підрізка сідла по радіусу обичайки (вісь циліндра паралельна Y, центр у (0, 0, h_c))
-    lf_ves = LF(
-        (lf.o[0] + h_c * lf.z[0], lf.o[1] + h_c * lf.z[1], lf.o[2] + h_c * lf.z[2]),
-        lf.y, lf.x  # local X=lf.x, local Y=lf.z, local Z=lf.y
+    lf_ves = lf.xz_plane_frame(
+        (lf.o[0] + h_c * lf.z[0], lf.o[1] + h_c * lf.z[1], lf.o[2] + h_c * lf.z[2])
     )
     ves_cut = Geo.cylinder(lf_ves, r_cradle, -b_pad, b_pad)
     saddle.Subtract(Geo._body_list([ves_cut]))

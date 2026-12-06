@@ -120,6 +120,11 @@ class LocalFrame(object):
     def world():
         return LocalFrame((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))
 
+    def xz_plane_frame(self, origin_pt=None):
+        """Return a LocalFrame for XZ-plane profiles (local X = lf.x, local Y = +lf.z, local Z = -lf.y)."""
+        o = self.o if origin_pt is None else origin_pt
+        return LocalFrame(o, (-self.y[0], -self.y[1], -self.y[2]), self.x)
+
     def pt(self, lx_mm, ly_mm, lz_mm):
         wx = self.o[0] + lx_mm * self.x[0] + ly_mm * self.y[0] + lz_mm * self.z[0]
         wy = self.o[1] + lx_mm * self.x[1] + ly_mm * self.y[1] + lz_mm * self.z[1]
@@ -575,6 +580,13 @@ class GeoPrimitives(object):
                     try:
                         geom = f.Shape.Geometry
                         if geom.GetType().Name == "Cylinder" and abs(geom.Radius - r_target_m) <= r_tol_m:
+                            ax = getattr(geom, "Axis", None)
+                            if ax is not None:
+                                d = getattr(ax, "Direction", None)
+                                if d is not None:
+                                    dot = abs(d.X * lf.z[0] + d.Y * lf.z[1] + d.Z * lf.z[2])
+                                    if dot < 0.99:
+                                        continue
                             cyl_faces.Add(f)
                     except Exception:
                         pass
@@ -1035,7 +1047,7 @@ def build_eye_bolt(lf, row, options):
     ring_body = GeoPrimitives.revolve_disk_arc(lf_torus, r_ring, r_wire, 2.0 * math.pi)
 
     # 2. Конічно-циліндричний буртик (від Z = 0 строго до тіла кільця, без виходу в отвір)
-    z_col_top = max(2.0, z_center - 0.5 * d2 - 0.15 * r_wire)
+    z_col_top = max(2.0, z_center - r_ring)
     e_cyl = min(0.45 * z_col_top, max(1.5, 0.25 * d_nom))
     r_neck = min(0.38 * d1, 0.90 * r_wire)
     r_neck = max(min(r_base - 0.5, 0.5 * r_wire), r_neck)
@@ -1051,7 +1063,7 @@ def build_eye_bolt(lf, row, options):
     collar_body.Unite(GeoPrimitives._body_list([ring_body]))
 
     # Якщо зовнішній контур кільця трохи заходить нижче опорної площини Z = 0, підрізаємо начисто
-    if (z_center - 0.5 * d3) < 0.05:
+    if (z_center - 0.5 * d3) < -1e-4:
         trim_cyl = GeoPrimitives.cylinder(lf, max(r_base, 0.5 * d3) + 5.0, -max(10.0, r_wire), 0.0)
         collar_body.Subtract(GeoPrimitives._body_list([trim_cyl]))
 
@@ -1263,21 +1275,23 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
             ))
         z_bot = h_v - h3
         front_pts = [(r_bore, h_v), (r_top_in, h_v)]
-        if is_full and r_fil > 0.1 and (r_bot_out - r_bot_in) > 2.2 * r_fil:
+        if is_full and r_fil > 0.1 and (r_bot_out - r_bot_in) > 0.5:
             # Апроксимація донних скруглень радіусом r у канавці 23° (3 проміжні точки на кожен кут)
             a_wall = math.radians(23.0)
+            tan_half = math.tan(0.5 * (0.5 * math.pi - a_wall))
+            r_fil_eff = min(r_fil, 0.45 * (r_bot_out - r_bot_in) / max(1e-6, tan_half))
             # Лівий нижній кут
-            r_c1 = r_bot_in + r_fil * math.tan(0.5 * (0.5 * math.pi + a_wall))
-            z_c1 = z_bot + r_fil
+            r_c1 = r_bot_in + r_fil_eff * tan_half
+            z_c1 = z_bot + r_fil_eff
             for k in range(4):
                 ang = (math.pi + a_wall) + (0.5 * math.pi - a_wall) * (float(k) / 3.0)
-                front_pts.append((r_c1 + r_fil * math.cos(ang), z_c1 + r_fil * math.sin(ang)))
+                front_pts.append((r_c1 + r_fil_eff * math.cos(ang), z_c1 + r_fil_eff * math.sin(ang)))
             # Правий нижній кут
-            r_c2 = r_bot_out - r_fil * math.tan(0.5 * (0.5 * math.pi + a_wall))
-            z_c2 = z_bot + r_fil
+            r_c2 = r_bot_out - r_fil_eff * tan_half
+            z_c2 = z_bot + r_fil_eff
             for k in range(4):
                 ang = (1.5 * math.pi) + (0.5 * math.pi - a_wall) * (float(k) / 3.0)
-                front_pts.append((r_c2 + r_fil * math.cos(ang), z_c2 + r_fil * math.sin(ang)))
+                front_pts.append((r_c2 + r_fil_eff * math.cos(ang), z_c2 + r_fil_eff * math.sin(ang)))
         else:
             front_pts.append((r_bot_in, z_bot))
             front_pts.append((r_bot_out, z_bot))

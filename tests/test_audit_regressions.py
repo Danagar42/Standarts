@@ -33,8 +33,7 @@ class TestAuditRegressions(unittest.TestCase):
         with (ROOT / "data" / rel_path).open("r", encoding="utf-8") as fh:
             return list(csv.DictReader(fh, delimiter=";"))
 
-    # Зняти @expectedFailure у Хвилі 2 (C1)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 2 (C1)
     def test_c1_saddle_support_not_inverted(self):
         rows = self._load_csv_rows("equipment/ost-26-2091-93.csv")
         row = next(r for r in rows if float(r["D_vessel"]) == 1200.0)
@@ -45,8 +44,7 @@ class TestAuditRegressions(unittest.TestCase):
         self.assertFalse(saddle.has_disjoint_parts(tol_mm=1.0))
         self.assertLessEqual(saddle.bbox_mm[5], float(row["H_center"]) + 1.0)
 
-    # Зняти @expectedFailure у Хвилі 2 (C1)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 2 (C1)
     def test_c1_vessel_lug_ribs_above_base(self):
         rows = self._load_csv_rows("equipment/atk-24-200-03-90.csv")
         row = rows[len(rows) // 2]
@@ -57,8 +55,7 @@ class TestAuditRegressions(unittest.TestCase):
         self.assertGreaterEqual(lug.bbox_mm[2], -1.0)
         self.assertFalse(lug.has_disjoint_parts(tol_mm=1.0))
 
-    # Зняти @expectedFailure у Хвилі 2 (C1)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 2 (C1)
     def test_c1_lifting_lug_extrudes_upward(self):
         rows = self._load_csv_rows("equipment/gost-13716-73.csv")
         row = rows[len(rows) // 2]
@@ -69,8 +66,7 @@ class TestAuditRegressions(unittest.TestCase):
         self.assertGreaterEqual(ear.bbox_mm[2], -1.0)
         self.assertGreaterEqual(ear.bbox_mm[5], float(row["H_center"]))
 
-    # Зняти @expectedFailure у Хвилі 2 (C1)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 2 (C1)
     def test_c1_parallel_key_variant_a_positive_z(self):
         rows = self._load_csv_rows("shafts/gost-23360-78.csv")
         row = rows[len(rows) // 2]
@@ -81,8 +77,7 @@ class TestAuditRegressions(unittest.TestCase):
         self.assertGreaterEqual(key.bbox_mm[2], -0.5)
         self.assertLessEqual(abs(key.bbox_mm[5] - 60.0), 1.0)
 
-    # Зняти @expectedFailure у Хвилі 2 (C2)
-    @unittest.expectedFailure
+    # Виправлено у Хвилі 2 (C2)
     def test_c2_anchor_bolt_hook_connected(self):
         rows = self._load_csv_rows("bolts/gost-24379-1-t1.csv")
         row = next(r for r in rows if r["bolt_type"] == "hook" and r["size"] == "M30")

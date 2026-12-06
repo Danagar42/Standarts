@@ -520,7 +520,11 @@ def bind_mock_sc_api(builders_mod):
         for f in faces:
             pdb = getattr(f, "parent_db", None)
             if pdb is not None:
-                pdb.Faces.append(_make_face(pdb, "Cylinder", radius=getattr(f.Shape.Geometry, "Radius", 0.0)))
+                pdb.Faces.append(_make_face(
+                    pdb, "Cylinder",
+                    radius=getattr(f.Shape.Geometry, "Radius", 0.0),
+                    axis=getattr(f.Shape.Geometry, "Axis", None),
+                ))
                 if id(pdb) not in seen_dbs:
                     seen_dbs.add(id(pdb))
                     pdb.Shape.ops.append(("split_face", len(faces)))

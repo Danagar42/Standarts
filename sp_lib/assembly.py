@@ -119,7 +119,18 @@ def get_mating_face(row, face_id):
     return (f2, None)
 
 
-def _face_seating_z(row, face_id, has_gasket=True):
+def _rtj_groove_insertion_depth(v7, r_in, r_out, t_val):
+    """Глибина занурення прокладки овального/восьмикутного перерізу в трапецієподібну канавку 23°."""
+    h3 = float(v7[u"h3"])
+    e_top = float(v7[u"b2"])
+    tan23 = math.tan(math.radians(23.0))
+    half_w = 0.5 * max(0.2, float(r_out) - float(r_in))
+    bev_z = min(h3, 0.5 * float(t_val))
+    ins = bev_z + (0.5 * e_top - half_w) / max(1e-6, tan23)
+    return min(h3, max(0.0, ins))
+
+
+def _face_seating_z(row, face_id, has_gasket=True, g_spec=None, gasket_t=None):
     """
     Повертає локальну Z-координату опорної поверхні під прокладку (або контакту без прокладки)
     у системі координат фланця (Z = 0 — базова площина диска, +Z — у бік контрфланця).
@@ -139,6 +150,16 @@ def _face_seating_z(row, face_id, has_gasket=True):
         return float(v[u"h"])
     if f == u"7":
         if has_gasket:
+            if g_spec is not None:
+                t_g = (
+                    float(gasket_t)
+                    if (gasket_t is not None and float(gasket_t) > 0.0)
+                    else float(g_spec.get("default_t", 12.0))
+                )
+                ins = _rtj_groove_insertion_depth(
+                    v, 0.5 * float(g_spec["default_din"]), 0.5 * float(g_spec["default_dout"]), t_g
+                )
+                return float(v[u"h"]) - ins
             return float(v[u"h"]) - float(v[u"h3"])
         return float(v[u"h"])
     raise ValueError(u"Непідтримуване виконання фланця: " + f)
@@ -236,7 +257,7 @@ def get_gasket_spec(row, face_1, face_2):
         spec["soft_max_dout"] = d4 if d4 < d6 else d6
         spec["soft_max_thickness"] = h2
 
-        def_din = d3 if (d3 >= d5 and d3 < d6) else max(bore, d5)
+        def_din = d3 if (d3 >= max(bore, d5) and d3 < d6) else max(bore, d5)
         def_dout = d4 if (d4 <= d6 and d4 > def_din) else d6
         spec["default_din"] = round(def_din, 1)
         spec["default_dout"] = round(def_dout, 1)
@@ -405,8 +426,9 @@ def compute_joint_stackup(row, face_1, face_2, has_gasket, gasket_t):
     f2 = to_unicode(face_2).strip()
     t_eff = float(gasket_t) if has_gasket else 0.0
 
-    z1_seat = _face_seating_z(row, f1, has_gasket=has_gasket)
-    z2_seat = _face_seating_z(row, f2, has_gasket=has_gasket)
+    g_spec = get_gasket_spec(row, f1, f2) if (has_gasket and (f1 == u"7" or f2 == u"7")) else None
+    z1_seat = _face_seating_z(row, f1, has_gasket=has_gasket, g_spec=g_spec, gasket_t=t_eff)
+    z2_seat = _face_seating_z(row, f2, has_gasket=has_gasket, g_spec=g_spec, gasket_t=t_eff)
 
     z_base_1 = -0.5 * t_eff - z1_seat
     z_base_2 = +0.5 * t_eff + z2_seat
@@ -428,8 +450,13 @@ def compute_joint_stackup(row, face_1, face_2, has_gasket, gasket_t):
         h2_v = float(faces[f_f][u"h2"])
         rim_gap = t_eff + (h1_v - h2_v)
     elif pair == (u"7", u"7") and has_gasket:
-        h3_v = float(faces[u"7"][u"h3"])
-        rim_gap = t_eff - 2.0 * h3_v
+        ins_v = _rtj_groove_insertion_depth(
+            faces[u"7"],
+            0.5 * float(g_spec["default_din"]),
+            0.5 * float(g_spec["default_dout"]),
+            t_eff,
+        ) if g_spec is not None else float(faces[u"7"][u"h3"])
+        rim_gap = max(0.0, t_eff - 2.0 * ins_v)
 
     return {
         "face_1": f1,
@@ -816,6 +843,13 @@ def build_flange_joint(lf, dm, row, options):
         d1_val = req_float(row, u"D1")
         r_pitch = 0.5 * d1_val
         bolt_d = req_float(row, u"bolt")
+        d_hole = opt_float(row, u"d_hole", bolt_d + 2.0, allow_zero=False)
+        if bolt_d >= d_hole - 1e-4:
+            raise ValueError(
+                u"Діаметр болта/шпильки ({0} мм) не менший за отвір фланця d_hole={1} мм.".format(
+                    bolt_d, d_hole
+                )
+            )
 
         f_pack = resolve_fastener_rows(dm, bolt_d, fastener_type, has_washers)
         nut_row = f_pack["nut_row"]
@@ -1231,7 +1265,12 @@ def build_fastener_circle(lf, dm, options):
         req_float(nut_row, u"s") if nut_row is not None
         else (req_float(main_row, u"s") if ftype == u"bolt" else bolt_d * 1.5)
     )
-    d_head_out = opt_float(main_row, u"dk", bolt_d * 1.5, allow_zero=False) if ftype == u"socket_screw" else 0.0
+    if ftype == u"socket_screw":
+        d_head_out = opt_float(main_row, u"dk", bolt_d * 1.5, allow_zero=False)
+    elif ftype == u"bolt":
+        d_head_out = opt_float(main_row, u"s", bolt_d * 1.5, allow_zero=False) * (2.0 / math.sqrt(3.0))
+    else:
+        d_head_out = 0.0
     t_w = req_float(washer_row, u"t") if washer_row is not None else 0.0
     d_w_out = req_float(washer_row, u"d_out") if washer_row is not None else 0.0
     t_w1 = t_w if has_w1 else 0.0
