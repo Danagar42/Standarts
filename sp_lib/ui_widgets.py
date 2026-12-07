@@ -6,6 +6,7 @@
 перемикачі-тумблери (FlatToggleSwitch) та утиліти тем/форматування.
 """
 
+import math
 import clr
 
 clr.AddReference("System.Windows.Forms")
@@ -204,47 +205,202 @@ def update_card_theme(pnl, inner_w=None):
     pnl.Invalidate()
 
 
+def _extract_color_rgb(color):
+    """Безпечно витягує (R, G, B) з System.Drawing.Color або тестового mock-кольору."""
+    if hasattr(color, "R") and hasattr(color, "G") and hasattr(color, "B"):
+        return (int(color.R), int(color.G), int(color.B))
+    if color == "white" or color == getattr(Drawing.Color, "White", None):
+        return (255, 255, 255)
+    if isinstance(color, tuple) and len(color) == 2 and color[0] == "argb":
+        vals = color[1]
+        if len(vals) >= 4:
+            return (int(vals[1]), int(vals[2]), int(vals[3]))
+        if len(vals) == 3:
+            return (int(vals[0]), int(vals[1]), int(vals[2]))
+    return (55, 95, 145)
+
+
 def draw_group_icon(g, group_name, x, y, size, color):
-    """Малює векторну GDI+ піктограму для вкладки розділу каталогу."""
+    """Малює деталізовану двотонову векторну CAD-піктограму GDI+ для вкладки розділу каталогу."""
     grp = to_unicode(group_name)
-    s = float(size)
+    s = max(12.0, float(size))
     x0 = float(x)
     y0 = float(y)
-    pen = Drawing.Pen(color, 1.5)
+    r_c, g_c, b_c = _extract_color_rgb(color)
+
+    def _pt(nx, ny):
+        return Drawing.PointF(x0 + float(nx) * s, y0 + float(ny) * s)
+
+    def _pts(pairs):
+        return System.Array[Drawing.PointF]([_pt(px, py) for px, py in pairs])
+
+    pen = Drawing.Pen(color, max(1.25, s * 0.084))
+    pen_thin = Drawing.Pen(color, max(0.95, s * 0.056))
+    br_soft = Drawing.SolidBrush(Drawing.Color.FromArgb(46, r_c, g_c, b_c))
+    br_strong = Drawing.SolidBrush(Drawing.Color.FromArgb(98, r_c, g_c, b_c))
+
+    if Drawing2D is not None:
+        if hasattr(Drawing2D, "LineJoin") and hasattr(Drawing2D.LineJoin, "Round"):
+            pen.LineJoin = Drawing2D.LineJoin.Round
+            pen_thin.LineJoin = Drawing2D.LineJoin.Round
+        if hasattr(Drawing2D, "LineCap") and hasattr(Drawing2D.LineCap, "Round"):
+            pen.StartCap = Drawing2D.LineCap.Round
+            pen.EndCap = Drawing2D.LineCap.Round
+            pen_thin.StartCap = Drawing2D.LineCap.Round
+            pen_thin.EndCap = Drawing2D.LineCap.Round
+
     prev_sm = getattr(g, "SmoothingMode", None)
     try:
         if Drawing2D is not None and hasattr(Drawing2D, "SmoothingMode"):
             g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
+
         if u"Кріплення" in grp:
-            # Шестигранна головка болта + стрижень
-            cx = x0 + 0.5 * s
-            cy = y0 + 0.36 * s
-            r = 0.28 * s
-            pts = System.Array[Drawing.PointF]([
-                Drawing.PointF(cx, cy - r),
-                Drawing.PointF(cx + 0.87 * r, cy - 0.5 * r),
-                Drawing.PointF(cx + 0.87 * r, cy + 0.5 * r),
-                Drawing.PointF(cx, cy + r),
-                Drawing.PointF(cx - 0.87 * r, cy + 0.5 * r),
-                Drawing.PointF(cx - 0.87 * r, cy - 0.5 * r),
+            # Шестигранний болт у профіль: 3-гранна головка з фаскою, підголовок та різьбовий стрижень
+            shank = _pts([
+                (0.33, 0.34),
+                (0.67, 0.34),
+                (0.67, 0.84),
+                (0.59, 0.92),
+                (0.41, 0.92),
+                (0.33, 0.84),
             ])
-            g.DrawPolygon(pen, pts)
-            g.DrawRectangle(pen, cx - 0.16 * s, cy + r, 0.32 * s, 0.36 * s)
+            g.FillPolygon(br_soft, shank)
+            g.DrawPolygon(pen, shank)
+            # Витки різьби + лінія фаски торця
+            for ty in (0.49, 0.62, 0.75):
+                g.DrawLine(pen_thin, x0 + 0.35 * s, y0 + (ty + 0.03) * s, x0 + 0.65 * s, y0 + (ty - 0.03) * s)
+            g.DrawLine(pen_thin, x0 + 0.34 * s, y0 + 0.84 * s, x0 + 0.66 * s, y0 + 0.84 * s)
+
+            head = _pts([
+                (0.22, 0.08),
+                (0.78, 0.08),
+                (0.84, 0.14),
+                (0.84, 0.33),
+                (0.16, 0.33),
+                (0.16, 0.14),
+            ])
+            g.FillPolygon(br_strong, head)
+            g.DrawPolygon(pen, head)
+            # Ребра граней шестигранника та опорна шайба-буртик
+            g.DrawLine(pen_thin, x0 + 0.37 * s, y0 + 0.09 * s, x0 + 0.37 * s, y0 + 0.33 * s)
+            g.DrawLine(pen_thin, x0 + 0.63 * s, y0 + 0.09 * s, x0 + 0.63 * s, y0 + 0.33 * s)
+            g.DrawLine(pen, x0 + 0.11 * s, y0 + 0.34 * s, x0 + 0.89 * s, y0 + 0.34 * s)
+
         elif u"Трубопровод" in grp:
-            # Труба з двома фланцями
-            g.DrawLine(pen, x0 + 0.12 * s, y0 + 0.34 * s, x0 + 0.88 * s, y0 + 0.34 * s)
-            g.DrawLine(pen, x0 + 0.12 * s, y0 + 0.66 * s, x0 + 0.88 * s, y0 + 0.66 * s)
-            g.DrawLine(pen, x0 + 0.24 * s, y0 + 0.16 * s, x0 + 0.24 * s, y0 + 0.84 * s)
-            g.DrawLine(pen, x0 + 0.76 * s, y0 + 0.16 * s, x0 + 0.76 * s, y0 + 0.84 * s)
+            # Крутовигнутий відвід 90° із двома приварними комірцями фланців
+            acx, acy = 0.76, 0.76
+            r_out, r_in, r_mid = 0.58, 0.26, 0.42
+            outer_pts = []
+            inner_pts = []
+            mid_pts = []
+            n_seg = 10
+            for i in range(n_seg + 1):
+                ang = math.radians(180.0 + (90.0 * i) / float(n_seg))
+                ca, sa = math.cos(ang), math.sin(ang)
+                outer_pts.append((acx + r_out * ca, acy + r_out * sa))
+                inner_pts.append((acx + r_in * ca, acy + r_in * sa))
+                if 1 <= i <= n_seg - 1:
+                    mid_pts.append((acx + r_mid * ca, acy + r_mid * sa))
+
+            elbow_poly = _pts(outer_pts + list(reversed(inner_pts)))
+            g.FillPolygon(br_soft, elbow_poly)
+            g.DrawLines(pen, _pts(outer_pts))
+            g.DrawLines(pen, _pts(inner_pts))
+            if len(mid_pts) >= 2:
+                g.DrawLines(pen_thin, _pts(mid_pts))
+
+            fl_bot = _pts([(0.10, 0.76), (0.58, 0.76), (0.58, 0.89), (0.10, 0.89)])
+            fl_rgt = _pts([(0.76, 0.10), (0.89, 0.10), (0.89, 0.58), (0.76, 0.58)])
+            g.FillPolygon(br_strong, fl_bot)
+            g.DrawPolygon(pen, fl_bot)
+            g.FillPolygon(br_strong, fl_rgt)
+            g.DrawPolygon(pen, fl_rgt)
+
         elif u"Металопрокат" in grp:
-            # Переріз двотавра
-            g.DrawLine(pen, x0 + 0.18 * s, y0 + 0.18 * s, x0 + 0.82 * s, y0 + 0.18 * s)
-            g.DrawLine(pen, x0 + 0.18 * s, y0 + 0.82 * s, x0 + 0.82 * s, y0 + 0.82 * s)
-            g.DrawLine(pen, x0 + 0.50 * s, y0 + 0.18 * s, x0 + 0.50 * s, y0 + 0.82 * s)
+            # Ізометричний 3D-профіль двотаврової балки (екструзія в глибину + товстостінний переріз I)
+            dx, dy = 0.26, -0.18
+            top_face = _pts([
+                (0.08, 0.26),
+                (0.08 + dx, 0.26 + dy),
+                (0.64 + dx, 0.26 + dy),
+                (0.64, 0.26),
+            ])
+            top_edge = _pts([
+                (0.64, 0.26),
+                (0.64 + dx, 0.26 + dy),
+                (0.64 + dx, 0.39 + dy),
+                (0.64, 0.39),
+            ])
+            web_depth = _pts([
+                (0.44, 0.39),
+                (0.44 + dx, 0.39 + dy),
+                (0.44 + dx, 0.79 + dy),
+                (0.44, 0.79),
+            ])
+            bot_shelf = _pts([
+                (0.44, 0.79),
+                (0.44 + dx, 0.79 + dy),
+                (0.64 + dx, 0.79 + dy),
+                (0.64 + dx, 0.92 + dy),
+                (0.64, 0.92),
+                (0.64, 0.79),
+            ])
+            for depth_poly in (web_depth, bot_shelf, top_face, top_edge):
+                g.FillPolygon(br_soft, depth_poly)
+            g.DrawLines(pen_thin, _pts([(0.08, 0.26), (0.08 + dx, 0.26 + dy), (0.64 + dx, 0.26 + dy), (0.64 + dx, 0.39 + dy), (0.64, 0.39)]))
+            g.DrawLine(pen_thin, x0 + 0.64 * s, y0 + 0.26 * s, x0 + (0.64 + dx) * s, y0 + (0.26 + dy) * s)
+            g.DrawLine(pen_thin, x0 + (0.44 + dx) * s, y0 + (0.39 + dy) * s, x0 + (0.64 + dx) * s, y0 + (0.39 + dy) * s)
+            g.DrawLine(pen_thin, x0 + (0.44 + dx) * s, y0 + (0.39 + dy) * s, x0 + (0.44 + dx) * s, y0 + (0.79 + dy) * s)
+            g.DrawLine(pen_thin, x0 + 0.44 * s, y0 + 0.79 * s, x0 + (0.44 + dx) * s, y0 + (0.79 + dy) * s)
+            g.DrawLine(pen_thin, x0 + 0.64 * s, y0 + 0.79 * s, x0 + (0.64 + dx) * s, y0 + (0.79 + dy) * s)
+            g.DrawLines(pen_thin, _pts([(0.44 + dx, 0.79 + dy), (0.64 + dx, 0.79 + dy), (0.64 + dx, 0.92 + dy), (0.64, 0.92)]))
+
+            front_i = _pts([
+                (0.08, 0.26), (0.64, 0.26), (0.64, 0.39),
+                (0.44, 0.39), (0.44, 0.79),
+                (0.64, 0.79), (0.64, 0.92), (0.08, 0.92), (0.08, 0.79),
+                (0.28, 0.79), (0.28, 0.39),
+                (0.08, 0.39),
+            ])
+            g.FillPolygon(br_strong, front_i)
+            g.DrawPolygon(pen, front_i)
+
         else:
-            # Апарат зі штуцером
-            g.DrawRectangle(pen, x0 + 0.22 * s, y0 + 0.16 * s, 0.44 * s, 0.68 * s)
-            g.DrawRectangle(pen, x0 + 0.66 * s, y0 + 0.38 * s, 0.20 * s, 0.24 * s)
+            # Вертикальний ємнісний апарат: еліптичні днища, люк, фланцевий штуцер та опорні лапи
+            vcx, rx = 0.40, 0.24
+            y_t, y_b, ry_h = 0.25, 0.69, 0.15
+            ves_pts = []
+            n_h = 8
+            for i in range(n_h + 1):
+                ang = math.radians(180.0 - (180.0 * i) / float(n_h))
+                ves_pts.append((vcx + rx * math.cos(ang), y_t - ry_h * math.sin(ang)))
+            for i in range(n_h + 1):
+                ang = math.radians((180.0 * i) / float(n_h))
+                ves_pts.append((vcx + rx * math.cos(ang), y_b + ry_h * math.sin(ang)))
+
+            ves_poly = _pts(ves_pts)
+            g.FillPolygon(br_soft, ves_poly)
+            g.DrawPolygon(pen, ves_poly)
+            # Шви днищ і центральний люк-лаз
+            g.DrawLine(pen_thin, x0 + (vcx - rx + 0.02) * s, y0 + y_t * s, x0 + (vcx + rx - 0.02) * s, y0 + y_t * s)
+            g.DrawLine(pen_thin, x0 + (vcx - rx + 0.02) * s, y0 + y_b * s, x0 + (vcx + rx - 0.02) * s, y0 + y_b * s)
+            g.FillEllipse(br_strong, x0 + 0.31 * s, y0 + 0.38 * s, 0.18 * s, 0.18 * s)
+            g.DrawEllipse(pen_thin, x0 + 0.31 * s, y0 + 0.38 * s, 0.18 * s, 0.18 * s)
+
+            # Бічний штуцер із фланцем
+            noz_neck = _pts([(0.64, 0.41), (0.81, 0.41), (0.81, 0.53), (0.64, 0.53)])
+            noz_fl = _pts([(0.81, 0.34), (0.90, 0.34), (0.90, 0.60), (0.81, 0.60)])
+            g.FillPolygon(br_soft, noz_neck)
+            g.DrawLine(pen, x0 + 0.64 * s, y0 + 0.41 * s, x0 + 0.81 * s, y0 + 0.41 * s)
+            g.DrawLine(pen, x0 + 0.64 * s, y0 + 0.53 * s, x0 + 0.81 * s, y0 + 0.53 * s)
+            g.FillPolygon(br_strong, noz_fl)
+            g.DrawPolygon(pen, noz_fl)
+
+            # Дві опорні стійки з підп'ятниками
+            g.DrawLine(pen, x0 + 0.26 * s, y0 + 0.80 * s, x0 + 0.21 * s, y0 + 0.93 * s)
+            g.DrawLine(pen, x0 + 0.15 * s, y0 + 0.93 * s, x0 + 0.28 * s, y0 + 0.93 * s)
+            g.DrawLine(pen, x0 + 0.54 * s, y0 + 0.80 * s, x0 + 0.59 * s, y0 + 0.93 * s)
+            g.DrawLine(pen, x0 + 0.52 * s, y0 + 0.93 * s, x0 + 0.65 * s, y0 + 0.93 * s)
     finally:
         if prev_sm is not None:
             try:
@@ -252,6 +408,9 @@ def draw_group_icon(g, group_name, x, y, size, color):
             except Exception:
                 pass
         pen.Dispose()
+        pen_thin.Dispose()
+        br_soft.Dispose()
+        br_strong.Dispose()
 
 
 def style_secondary_btn(btn):

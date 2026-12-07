@@ -321,6 +321,35 @@ class TestV0192AuditFixes(unittest.TestCase):
                 self.assertGreaterEqual(y, 0.0, bkey + " text y < 0")
                 self.assertLessEqual(y, float(h) - 14.0, bkey + " text y clipped at bottom")
 
+    def test_06_group_tab_cad_icons_render_and_dispose(self):
+        tracker = {"forms": [], "tooltips": [], "timers": [], "fonts": [], "dialogs": [], "messages": []}
+        orig_font = sys.modules["System.Drawing"].Font
+        try:
+            wf_mocks = _make_v019_winforms_mocks(tracker)
+            _pop_ui_modules()
+            with mock.patch.dict(sys.modules, wf_mocks):
+                from sp_lib import ui_widgets as sp_w
+                import System.Drawing as Drawing
+
+                groups = (u"Кріплення", u"Трубопроводи та фланці", u"Металопрокат", u"Обладнання")
+                for theme in ("light", "dark"):
+                    self.preview.UITheme.apply(theme, "modern")
+                    for grp in groups:
+                        for col in (Drawing.Color.White, self.preview.UITheme.ACCENT):
+                            before_idx = len(self.disposables)
+                            g = _FakeGraphics()
+                            sp_w.draw_group_icon(g, grp, 7, 7, 17, col)
+                            fill_calls = [c for c in g.calls if c[0].startswith("Fill")]
+                            stroke_calls = [c for c in g.calls if c[0].startswith("Draw")]
+                            self.assertGreaterEqual(len(fill_calls), 2, "Missing 2-tone fills in " + grp)
+                            self.assertGreaterEqual(len(stroke_calls), 4, "Too few CAD details in " + grp)
+                            created = self.disposables[before_idx:]
+                            self.assertTrue(all(d.disposed for d in created), "Undisposed GDI+ in " + grp)
+                self.preview.UITheme.apply("light", "modern")
+                _pop_ui_modules()
+        finally:
+            sys.modules["System.Drawing"].Font = orig_font
+
 
 if __name__ == "__main__":
     unittest.main()

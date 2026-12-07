@@ -1386,13 +1386,13 @@ class StandardPartsForm(object):
                 btn.Tag = grp
                 btn.FlatStyle = WinForms.FlatStyle.Flat
                 btn.FlatAppearance.BorderSize = 1
-                btn.Padding = WinForms.Padding(self._sx(20), 0, self._sx(4), 0) if is_modern else WinForms.Padding(0)
+                btn.Padding = WinForms.Padding(self._sx(23), 0, self._sx(5), 0) if is_modern else WinForms.Padding(0)
                 btn.TextAlign = Drawing.ContentAlignment.MiddleRight if (is_modern and hasattr(Drawing.ContentAlignment, "MiddleRight")) else Drawing.ContentAlignment.MiddleCenter
                 btn.Cursor = WinForms.Cursors.Hand
                 btn.Margin = WinForms.Padding(0, 0, 5, 0)
                 tw = WinForms.TextRenderer.MeasureText(grp, self._font_grp_bold).Width
-                extra_w = self._sx(34) if is_modern else self._sx(18)
-                btn.Size = Drawing.Size(max(self._sx(84), tw + extra_w), self._sy(31))
+                extra_w = self._sx(38) if is_modern else self._sx(18)
+                btn.Size = Drawing.Size(max(self._sx(88), tw + extra_w), self._sy(31))
                 if is_modern:
                     btn.Paint += self._on_group_btn_paint
                 btn.Click += self._on_group_btn_click
@@ -1405,8 +1405,12 @@ class StandardPartsForm(object):
     def _on_group_btn_paint(self, sender, args):
         grp = to_unicode(sender.Tag)
         active = (grp == to_unicode(self.current_group))
-        col = Drawing.Color.White if active else UITheme.TEXT_PRIMARY
-        draw_group_icon(args.Graphics, grp, self._sx(6), self._sy(8), self._sx(15), col)
+        col = Drawing.Color.White if active else UITheme.ACCENT
+        icon_sz = self._sx(17)
+        sz_obj = getattr(sender, "Size", None)
+        btn_h = int(sz_obj.Height) if (sz_obj is not None and hasattr(sz_obj, "Height")) else (int(sz_obj[1]) if isinstance(sz_obj, tuple) else self._sy(31))
+        iy = max(2, (btn_h - icon_sz) // 2)
+        draw_group_icon(args.Graphics, grp, self._sx(7), iy, icon_sz, col)
 
     def _style_group_buttons(self, active_group):
         for btn in self._group_buttons:
