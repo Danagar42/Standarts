@@ -216,11 +216,23 @@ class PartPreviewRenderer(object):
         if hl_key == "angle":
             return (u"θ" in t) or (u"°" in t)
         if hl_key == "size":
-            for tok in (u"Ø", u"D=", u"D =", u"M", u"S=", u"S =", u"h=", u"b=", u"DN", u"B=", u"A="):
+            for tok in (u"Ø", u"D=", u"D =", u"D₁", u"d=", u"d =", u"M", u"S=", u"S =",
+                        u"h=", u"b=", u"DN", u"B=", u"A=", u"a=", u"×", u"Dв=", u"K=", u"k=", u"2F=", u"h_ef="):
                 if tok in t:
                     return True
             return False
         return False
+
+    @staticmethod
+    def _draw_hl_sub_label(g, font_sub, brush_muted, text, pt, sf, hl_keys):
+        if PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM in hl_keys:
+            hl_br = Drawing.SolidBrush(UITheme.PREVIEW_HIGHLIGHT)
+            try:
+                g.DrawString(text, font_sub, hl_br, pt, sf)
+            finally:
+                hl_br.Dispose()
+        else:
+            g.DrawString(text, font_sub, brush_muted, pt, sf)
 
     @staticmethod
     def _pts(coords):
@@ -286,7 +298,13 @@ class PartPreviewRenderer(object):
                 PartPreviewRenderer._draw_arrow(g, use_brush, x2, y_dim, -1.0, 0.0)
 
             cx = 0.5 * (x1 + x2)
-            ty = (y_dim - 15.0) if text_above else (y_dim + 3.0)
+            font_h = 16.0
+            try:
+                if hasattr(font_dim, "GetHeight"):
+                    font_h = max(14.0, float(font_dim.GetHeight(g)) + 2.0)
+            except Exception:
+                font_h = 16.0
+            ty = (y_dim - font_h) if text_above else (y_dim + 3.0)
             g.DrawString(text, font_dim, use_brush, Drawing.PointF(cx, ty), sf_center)
         finally:
             if hl_pen is not None:
@@ -914,7 +932,7 @@ class PartPreviewRenderer(object):
         try:
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                cx - r3, cx + r3, 19.0, yc_ring, yc_ring,
+                cx - r3, cx + r3, 21.0, yc_ring, yc_ring,
                 u"Ø" + PartPreviewRenderer._fmt(d3_val), text_above=True
             )
             PartPreviewRenderer._draw_dim_v(
@@ -929,7 +947,7 @@ class PartPreviewRenderer(object):
             )
             g.DrawString(
                 u"M{0}; Øвн={1}".format(PartPreviewRenderer._fmt(d_val), PartPreviewRenderer._fmt(d2_val)),
-                font_dim, brush_dim, Drawing.PointF(cx, float(h) - 18.0), sf
+                font_dim, brush_dim, Drawing.PointF(cx, float(h) - 22.0), sf
             )
         finally:
             sf_left.Dispose()
@@ -1275,7 +1293,10 @@ class PartPreviewRenderer(object):
                 holes_lbl = u"{0}×Ø{1}".format(int(round(n_val)), PartPreviewRenderer._fmt(d_hole))
                 if has_stub:
                     holes_lbl += u"; s={0}".format(PartPreviewRenderer._fmt(stub_s))
-                g.DrawString(holes_lbl, font_sub, brush_muted, Drawing.PointF(x_center, float(h) - 18.0), sf)
+                PartPreviewRenderer._draw_hl_sub_label(
+                    g, font_sub, brush_muted, holes_lbl, Drawing.PointF(x_center, float(h) - 20.0), sf,
+                    ("wall_t",) if has_stub else ()
+                )
         finally:
             for sf_obj in (sf_left, sf_right):
                 try:
@@ -1482,7 +1503,7 @@ class PartPreviewRenderer(object):
         try:
             PartPreviewRenderer._draw_dim_v(
                 g, pen_dim, brush_dim, font_dim, sf_left,
-                cy - r_max_px, cy + r_max_px, float(w) - 46.0, z_to_x(z_back_2), z_to_x(z_back_2),
+                cy - r_max_px, cy + r_max_px, float(w) - 60.0, z_to_x(z_back_2), z_to_x(z_back_2),
                 u"D=" + PartPreviewRenderer._fmt(d_outer), text_left=False
             )
             if ftype != u"none":
@@ -1645,7 +1666,7 @@ class PartPreviewRenderer(object):
             if show_pair:
                 PartPreviewRenderer._draw_dim_v(
                     g, pen_dim, brush_dim, font_dim, sf_left,
-                    y_axes[0], y_axes[1], float(w) - 52.0, z_to_x(z_max_vis), z_to_x(z_max_vis),
+                    y_axes[0], y_axes[1], float(w) - 60.0, z_to_x(z_max_vis), z_to_x(z_max_vis),
                     u"D₁=" + PartPreviewRenderer._fmt(d1_val), text_left=False
                 )
             f_word = u"шпилька" if ftype == u"stud" else (u"гвинт" if ftype == u"socket_screw" else u"болт")
@@ -1749,8 +1770,10 @@ class PartPreviewRenderer(object):
                 hl_top_brush.Dispose()
         else:
             g.DrawString(top_lbl, font_dim, brush_dim, Drawing.PointF(float(w) * 0.5, 8.0), sf)
+        dn_val = PartPreviewRenderer._safe_num(row, u"dn", 100.0)
+        ratio_r = (r_bend / dn_val) if dn_val > 1e-4 else 1.5
         g.DrawString(
-            u"DN {0}; R≈1,5·DN".format(PartPreviewRenderer._fmt(PartPreviewRenderer._safe_num(row, u"dn", 100.0))),
+            u"DN {0}; R≈{1}·DN".format(PartPreviewRenderer._fmt(dn_val), PartPreviewRenderer._fmt(round(ratio_r, 1))),
             font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, float(h) - 20.0), sf
         )
 
@@ -1829,7 +1852,10 @@ class PartPreviewRenderer(object):
             sub_lbl = u"T={0} / T₁={1} мм".format(
                 PartPreviewRenderer._fmt(t_big), PartPreviewRenderer._fmt(t_small)
             )
-            g.DrawString(sub_lbl, font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, float(h) - 20.0), sf)
+            PartPreviewRenderer._draw_hl_sub_label(
+                g, font_sub, brush_muted, sub_lbl, Drawing.PointF(float(w) * 0.5, float(h) - 20.0), sf,
+                ("wall_t", "wall_t1")
+            )
         finally:
             for sf_obj in (sf_left, sf_right):
                 try:
@@ -1899,9 +1925,9 @@ class PartPreviewRenderer(object):
             x_l, x_r, 26.0, cy - r_out_px, cy - r_out_px,
             u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
         )
-        g.DrawString(
-            u"T=" + PartPreviewRenderer._fmt(t_wall) + u" мм",
-            font_sub, brush_muted, Drawing.PointF(0.5 * (x_l + x_r), float(h) - 24.0), sf
+        PartPreviewRenderer._draw_hl_sub_label(
+            g, font_sub, brush_muted, u"T=" + PartPreviewRenderer._fmt(t_wall) + u" мм",
+            Drawing.PointF(0.5 * (x_l + x_r), float(h) - 24.0), sf, ("wall_t",)
         )
 
     @staticmethod
@@ -2002,7 +2028,10 @@ class PartPreviewRenderer(object):
             top_lbl = u"ØD₁={0}; T={1} / T₁={2}".format(
                 PartPreviewRenderer._fmt(d_br), PartPreviewRenderer._fmt(t_run), PartPreviewRenderer._fmt(t_br)
             )
-            g.DrawString(top_lbl, font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, 6.0), sf)
+            PartPreviewRenderer._draw_hl_sub_label(
+                g, font_sub, brush_muted, top_lbl, Drawing.PointF(float(w) * 0.5, 6.0), sf,
+                ("wall_t", "wall_t1", "size")
+            )
         finally:
             for sf_obj in (sf_left, sf_right):
                 try:
@@ -2079,9 +2108,9 @@ class PartPreviewRenderer(object):
                 cy - r_out_px, cy + r_out_px, x0 - 10.0, x0, x0,
                 d_lbl, text_left=True
             )
-            g.DrawString(
-                u"T=" + PartPreviewRenderer._fmt(t_wall) + u" мм",
-                font_sub, brush_muted, Drawing.PointF(float(w) * 0.5, float(h) - 20.0), sf
+            PartPreviewRenderer._draw_hl_sub_label(
+                g, font_sub, brush_muted, u"T=" + PartPreviewRenderer._fmt(t_wall) + u" мм",
+                Drawing.PointF(float(w) * 0.5, float(h) - 20.0), sf, ("wall_t",)
             )
         finally:
             sf_right.Dispose()

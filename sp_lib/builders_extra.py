@@ -926,14 +926,17 @@ def build_saddle_support(lf, row, options):
 
     # 2. Центральна вертикальна стінка + бічні ребра, підрізані циліндром обичайки
     h_web_top = h_top + 0.5 * s_web
-    web = Geo.box(lf, -0.5 * b_w, 0.5 * b_w, -0.5 * s_web, 0.5 * s_web, s_base - 0.5, h_web_top)
+    x_wrap_out = r_wrap_out * math.sin(math.radians(60.0))
+    rib_rx = min(0.5 * b_w - 0.5 * s_rib, max(s_rib, x_wrap_out - 0.5 * s_rib))
+    web_half = min(0.5 * b_w, x_wrap_out)
+    web = Geo.box(lf, -web_half, web_half, -0.5 * s_web, 0.5 * s_web, s_base - 0.5, h_web_top)
     ribs = [web]
     for sx in (-1.0, 1.0):
-        rx = sx * (0.5 * b_w - 0.5 * s_rib)
+        rx = sx * rib_rx
         ribs.append(Geo.box(lf, rx - 0.5 * s_rib, rx + 0.5 * s_rib, -0.5 * l_base, 0.5 * l_base, s_base - 0.5, h_web_top))
     if d_ves >= 1000.0:
         for sx in (-0.33, 0.33):
-            rx = sx * b_w
+            rx = sx * min(b_w, 2.0 * x_wrap_out)
             ribs.append(Geo.box(lf, rx - 0.5 * s_rib, rx + 0.5 * s_rib, -0.5 * l_base, 0.5 * l_base, s_base - 0.5, h_web_top))
 
     saddle.Unite(Geo._body_list(ribs))

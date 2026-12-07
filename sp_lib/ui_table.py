@@ -269,8 +269,12 @@ class StandardTableDialog(object):
             if hasattr(WinForms, "DataGridViewAutoSizeColumnsMode"):
                 dgv.AutoSizeColumnsMode = WinForms.DataGridViewAutoSizeColumnsMode.Fill
             dgv.EnableHeadersVisualStyles = False
+            if hasattr(WinForms, "DataGridViewHeaderBorderStyle"):
+                dgv.ColumnHeadersBorderStyle = WinForms.DataGridViewHeaderBorderStyle.Single
             dgv.ColumnHeadersDefaultCellStyle.BackColor = UITheme.SURFACE_ALT
             dgv.ColumnHeadersDefaultCellStyle.ForeColor = UITheme.TEXT_PRIMARY
+            dgv.ColumnHeadersDefaultCellStyle.SelectionBackColor = UITheme.SURFACE_ALT
+            dgv.ColumnHeadersDefaultCellStyle.SelectionForeColor = UITheme.TEXT_PRIMARY
             dgv.ColumnHeadersDefaultCellStyle.Font = self._fonts.get("Segoe UI", 8.5, Drawing.FontStyle.Bold)
             dgv.DefaultCellStyle.BackColor = UITheme.CARD_BG
             dgv.DefaultCellStyle.ForeColor = UITheme.TEXT_PRIMARY
@@ -282,6 +286,8 @@ class StandardTableDialog(object):
             dgv.ColumnHeaderMouseClick += self._on_header_click
             if hasattr(dgv, "KeyDown"):
                 dgv.KeyDown += self._on_grid_keydown
+            if hasattr(dgv, "PreviewKeyDown"):
+                dgv.PreviewKeyDown += self._on_grid_preview_keydown
             f.Controls.Add(dgv)
             self.grid = dgv
         else:
@@ -358,6 +364,11 @@ class StandardTableDialog(object):
                 dgv.ClearSelection()
                 dgv.Rows[sel_grid_row].Selected = True
                 try:
+                    if dgv.Columns.Count > 0:
+                        dgv.CurrentCell = dgv.Rows[sel_grid_row].Cells[0]
+                except Exception:
+                    pass
+                try:
                     dgv.FirstDisplayedScrollingRowIndex = max(0, sel_grid_row - 3)
                 except Exception:
                     pass
@@ -404,6 +415,11 @@ class StandardTableDialog(object):
             self.grid.ClearSelection()
             self.grid.Rows[nxt].Selected = True
             try:
+                if self.grid.Columns.Count > 0:
+                    self.grid.CurrentCell = self.grid.Rows[nxt].Cells[0]
+            except Exception:
+                pass
+            try:
                 self.grid.FirstDisplayedScrollingRowIndex = max(0, nxt - 3)
             except Exception:
                 pass
@@ -412,6 +428,11 @@ class StandardTableDialog(object):
             if cur < 0:
                 cur = 0
             self.grid.SelectedIndex = max(0, min(self.grid.Items.Count - 1, cur + delta))
+
+    def _on_grid_preview_keydown(self, sender, args):
+        if getattr(args, "KeyCode", None) == WinForms.Keys.Enter:
+            if hasattr(args, "IsInputKey"):
+                args.IsInputKey = True
 
     def _on_grid_keydown(self, sender, args):
         k = getattr(args, "KeyCode", None)

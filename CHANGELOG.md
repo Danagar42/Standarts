@@ -1,5 +1,30 @@
 # Історія змін (CHANGELOG)
 
+## [0.19.2] — 2026-12-07
+
+### Виправлено — Повний аудит UI, 3D-геометрії, 2D-прев'ю, кешу та деплою
+- **Критичні виправлення UI та життєвого циклу (`ui.py`, `ui_widgets.py`):**
+  - Виправлено краш `AttributeError` при виборі фланця через `⊞ Таблицю розмірів` (`pipe_label`, точний пошук рядка за параметрами та оновлення панелі розмірів).
+  - Виправлено побудову через `WriteBlock.ExecuteTask` після перемикання `Немодальний → Модальний / Класичний UI` (`need_write_block=True`).
+  - Усі 13 `FlatStepper` фіксують ручне введення (`commit()`) перед побудовою та збереженням стану (разом із перевіркою валідації).
+  - Додано `None`-захист у `_on_preview_paint` для `fastener_circle` та передачу `wall_t` у 2D-прев'ю для `anchor_plate` і `skirt_support`.
+  - Усунено перекриття `lbl_wall_hint` поверх `chk_aux1`/`chk_aux2` на `skirt_support`, подвійне DPI-масштабування `FlatToggleSwitch`, обрізання тексту в плоских `ComboBox` (`NoWrap` + `EllipsisCharacter` + DPI `ItemHeight`), та вихід `MinimumSize` / `Maximized` за межі `WorkingArea`.
+  - Додано власника `self.form` для `MessageBox`/`FolderBrowserDialog`, блокування re-entrancy при `DoEvents`, звільнення HWND кнопок вкладок/Обраного та безпечне очищення при закритті немодальної форми.
+- **Темна тема та таблиця (`ui_widgets.py`, `ui_table.py`, `ui_flange_joint.py`, `ui_fastener_kit.py`, `ui_search.py`):**
+  - Вимкнені `FlatStepper` тепер використовують `ReadOnly` замість `Enabled=False` (без яскраво-сірих полів Win32 у темній темі).
+  - У `StandardTableDialog` стилізовано заголовки під темну тему, виправлено `CurrentCell` і вибір рядка по `Enter` (`PreviewKeyDown`).
+  - Збережено кольори статусів `lbl_mate_badge` / `lbl_gasket_hint` / `lbl_hint` при перемиканні теми; масштабовано `badge_w` і `DropDownWidth` під High-DPI.
+- **3D-геометрія та SpaceClaim API V252 (`builders.py`, `builders_npp.py`, `builders_extra.py`, `assembly.py`):**
+  - `CAEHelper`: передача occurrence-тіл компонентів у `CreateAGroup` для `Bolt Pretension` і `NS_`; додано `ProjectToSolidOptions` та 4-аргументний виклик `ProjectToSolid.Execute` у `split_shank_faces()`.
+  - `build_anchor_plate`: косинки не виступають за краї плити, а закладні шпильки гарантовано рознесені від болтових отворів на всіх 9 типорозмірах (`4/6/8` отворів).
+  - `build_seismic_anchor`: шайбу й гайку піднято на `Z = t_fix` (над зоною `Bolt Pretension`).
+  - `build_branch_nozzle`: різак сідловини реально перетинає штуцер у `Z > 0` на всіх 16 типорозмірах.
+  - `build_skirt_support`: різак люка починається з осі `x = 0` (без незрізаних країв), а косинки стільців перекривають обичайку без щілини на `D=600`.
+  - `build_saddle_support`: крайні ребра обмежені в межах 120° поясу; `build_flange_joint`: перевірка діаметра болта береться з колонки `d`.
+- **2D-прев'ю, кеш і деплой (`preview.py`, `preview_extra.py`, `preview_npp.py`, `core.py`, `spaceclaim_standard_parts_generator.py`, `deploy.py`, `deploy.ps1`):**
+  - Прибрано обрізання розмірних підписів у `preview_npp.py` і `preview.py`, розширено підсвічування розмірів (`wall_t`, `wall_t1`, `D₁`, `d=`, `h_ef=`), виправлено `R≈...·DN` на відводах і контур 90° бобишки в `preview_extra.py`.
+  - `core.sync_code_to_cache()` копіює `__init__.py` останнім; лаунчер закриває старе немодальне вікно перед перезавантаженням модулів у RAM; `deploy.py`/`deploy.ps1` публікують `DIR_SPECS` (з відкладеними маркерами) перед лаунчером і не падають на `Thumbs.db`/`desktop.ini`.
+
 ## [0.19.1] — 2026-12-07
 
 ### Виправлено — Стабільність Modern UI, IronPython 2.7, 3D-геометрія та кеш лаунчера

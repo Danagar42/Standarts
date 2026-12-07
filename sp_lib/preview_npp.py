@@ -167,7 +167,7 @@ def _draw_seismic_anchor(R, g, w, h, row, length_val, extra, ctx):
         g.DrawRectangle(ctx["pen_main"], cx - 1.6 * hr_rod, y_conc - 19.0, 3.2 * hr_rod, 14.0)
 
     g.DrawLine(ctx["pen_axis"], cx, y_top - 8.0, cx, y_bot + 8.0)
-    _dim_v(R, g, ctx, 42.0, y_conc, y_bot, cx - hr_dr, u"h_ef={0}".format(fmt_num_ua(h_ef)), text_left=True)
+    _dim_v(R, g, ctx, min(float(w) - 66.0, cx + hr_dr + 24.0), y_conc, y_bot, cx + hr_dr, u"h_ef={0}".format(fmt_num_ua(h_ef)), text_left=False)
     _draw_badge(g, ctx, u"{0}; L={1}".format(kind.upper(), fmt_num_ua(eff_l)), 0.5 * float(w), 10.0)
 
 
@@ -179,10 +179,10 @@ def _draw_branch_nozzle(R, g, w, h, row, length_val, extra, ctx):
     saddle_cut = bool(extra.get("aux_opt1", True))
     eff_l = resolve_effective_length("branch_nozzle", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 135.0))
 
-    cx = 0.50 * float(w)
+    cx = 0.44 * float(w)
     y_bot = float(h) - 28.0
     y_top = 28.0
-    sc = min((float(h) - 56.0) / max(10.0, eff_l), (float(w) * 0.45) / max(10.0, d_base))
+    sc = min((float(h) - 56.0) / max(10.0, eff_l), (float(w) * 0.40) / max(10.0, d_base))
     rb = 0.5 * d_base * sc
     ro = 0.5 * d_br * sc
     ri = max(3.0, (0.5 * d_br - t_br) * sc)
@@ -202,7 +202,7 @@ def _draw_branch_nozzle(R, g, w, h, row, length_val, extra, ctx):
 
     g.DrawLine(ctx["pen_main"], cx - ri, y_top, cx + ri, y_top)
     g.DrawLine(ctx["pen_axis"], cx, y_top - 8.0, cx, y_bot + 10.0)
-    _dim_v(R, g, ctx, float(w) - 36.0, y_top, y_bot, cx + rb, u"L={0}".format(fmt_num_ua(eff_l)))
+    _dim_v(R, g, ctx, float(w) - 62.0, y_top, y_bot, cx + rb, u"L={0}".format(fmt_num_ua(eff_l)))
     _draw_badge(g, ctx, u"Підрізка під магістраль" if saddle_cut else u"Прямий торець", 0.5 * float(w), 10.0)
 
 
@@ -215,8 +215,8 @@ def _draw_ribbed_flat_cap(R, g, w, h, row, extra, ctx):
     variant = to_unicode(extra.get("variant", u"cross")).strip().lower()
 
     cx = 0.50 * float(w)
-    y_mid = 0.56 * float(h)
-    sc = min((float(w) - 90.0) / max(10.0, d_out), (float(h) - 64.0) / max(20.0, s_cap + h_lip + h_rib + 20.0))
+    y_mid = 0.54 * float(h)
+    sc = min((float(w) - 90.0) / max(10.0, d_out), (float(h) - 72.0) / max(20.0, s_cap + h_lip + h_rib + 20.0))
     ro = 0.5 * d_out * sc
     rl = 0.42 * d_out * sc
     hs = max(6.0, s_cap * sc)
@@ -235,7 +235,7 @@ def _draw_ribbed_flat_cap(R, g, w, h, row, extra, ctx):
         g.DrawRectangle(ctx["pen_main"], cx - 4.0, y_mid - hs - hr, 8.0, hr)
 
     g.DrawLine(ctx["pen_axis"], cx, y_mid - hs - hr - 8.0, cx, y_mid + hl + 8.0)
-    _dim_h(R, g, ctx, cx - ro, cx + ro, float(h) - 18.0, y_mid + hl, u"Ø{0}".format(fmt_num_ua(d_out)), text_above=False)
+    _dim_h(R, g, ctx, cx - ro, cx + ro, float(h) - 24.0, y_mid + hl, u"Ø{0}".format(fmt_num_ua(d_out)), text_above=False)
     if n_ribs > 0:
         _draw_badge(g, ctx, u"4 ребра" if variant == u"radial4" else u"Хрест (2 ребра)", 0.5 * float(w), 10.0)
 
@@ -251,9 +251,9 @@ def _draw_anchor_plate(R, g, w, h, row, extra, ctx):
     with_gus = bool(extra.get("aux_opt1", False))
     with_st = bool(extra.get("aux_opt2", False))
 
-    cx = 0.48 * float(w)
-    cy = 0.52 * float(h)
-    sc = min((float(w) - 110.0) / max(10.0, b_w), (float(h) - 66.0) / max(10.0, l_len))
+    cx = 0.50 * float(w)
+    cy = 0.50 * float(h)
+    sc = min((float(w) - 110.0) / max(10.0, b_w), (float(h) - 74.0) / max(10.0, l_len))
     pw = b_w * sc
     ph = l_len * sc
     g.FillRectangle(ctx["brush_fill"], cx - 0.5 * pw, cy - 0.5 * ph, pw, ph)
@@ -279,15 +279,22 @@ def _draw_anchor_plate(R, g, w, h, row, extra, ctx):
     if with_gus:
         for sx in (-1.0, 1.0):
             for sy in (-1.0, 1.0):
-                g.DrawRectangle(ctx["pen_dim"], cx + sx * 0.22 * pw - 6.0, cy + sy * 0.22 * ph - 2.0, 12.0, 4.0)
+                g.DrawRectangle(ctx["pen_dim"], cx + sx * 0.20 * pw - 6.0, cy + sy * 0.20 * ph - 2.0, 12.0, 4.0)
     if with_st:
+        d_stud_val = R._safe_num(row, u"d_stud", 16.0)
+        r_st_mm = 0.5 * d_stud_val
+        r_h_mm = 0.5 * d_hole
+        sx_mm = max(max(1.8 * r_st_mm, 12.0), min(0.25 * b_w, 0.5 * a_x - r_h_mm - r_st_mm - 6.0))
+        sy_mm = max(max(1.8 * r_st_mm, 12.0), min(0.25 * l_len, 0.5 * a_y - r_h_mm - r_st_mm - 6.0))
+        stx = sx_mm * sc
+        sty = sy_mm * sc
         for sx in (-1.0, 1.0):
             for sy in (-1.0, 1.0):
-                g.DrawEllipse(ctx["pen_hidden"], cx + sx * 0.32 * pw - 4.0, cy + sy * 0.32 * ph - 4.0, 8.0, 8.0)
+                g.DrawEllipse(ctx["pen_hidden"], cx + sx * stx - 4.0, cy + sy * sty - 4.0, 8.0, 8.0)
 
     g.DrawLine(ctx["pen_axis"], cx - 0.5 * pw - 8.0, cy, cx + 0.5 * pw + 8.0, cy)
     g.DrawLine(ctx["pen_axis"], cx, cy - 0.5 * ph - 8.0, cx, cy + 0.5 * ph + 8.0)
-    _dim_h(R, g, ctx, cx - 0.5 * pw, cx + 0.5 * pw, float(h) - 16.0, cy + 0.5 * ph, u"B={0}".format(fmt_num_ua(b_w)), text_above=False)
+    _dim_h(R, g, ctx, cx - 0.5 * pw, cx + 0.5 * pw, float(h) - 24.0, cy + 0.5 * ph, u"B={0}".format(fmt_num_ua(b_w)), text_above=False)
     _draw_badge(g, ctx, u"{0} отв.; t={1}".format(variant, fmt_num_ua(t_val)), 0.5 * float(w), 10.0)
 
 
@@ -298,10 +305,10 @@ def _draw_tubular_leg_support(R, g, w, h, row, length_val, extra, ctx):
     with_pad = bool(extra.get("aux_opt2", True))
     eff_l = resolve_effective_length("tubular_leg_support", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 700.0))
 
-    cx = 0.50 * float(w)
+    cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
     y_top = 28.0
-    sc_x = min(0.45, (float(w) * 0.42) / max(50.0, b_base))
+    sc_x = min(0.45, (float(w) * 0.38) / max(50.0, b_base))
     hb = 0.5 * b_base * sc_x
     hp = 0.5 * d_pipe * sc_x
 
@@ -321,7 +328,7 @@ def _draw_tubular_leg_support(R, g, w, h, row, length_val, extra, ctx):
             g.DrawPolygon(ctx["pen_main"], poly)
 
     g.DrawLine(ctx["pen_axis"], cx, y_top - 8.0, cx, y_bot + 8.0)
-    _dim_v(R, g, ctx, float(w) - 36.0, y_top, y_bot, cx + hb, u"H={0}".format(fmt_num_ua(eff_l)))
+    _dim_v(R, g, ctx, float(w) - 62.0, y_top, y_bot, cx + hb, u"H={0}".format(fmt_num_ua(eff_l)))
 
 
 def _draw_skirt_support(R, g, w, h, row, length_val, extra, ctx):
@@ -332,10 +339,10 @@ def _draw_skirt_support(R, g, w, h, row, length_val, extra, ctx):
     with_mh = bool(extra.get("aux_opt2", True))
     eff_l = resolve_effective_length("skirt_support", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 1400.0))
 
-    cx = 0.50 * float(w)
+    cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
     y_top = 28.0
-    sc_x = (float(w) * 0.58) / max(100.0, d_ring)
+    sc_x = (float(w) * 0.50) / max(100.0, d_ring)
     rv = 0.5 * d_ves * sc_x
     rr = 0.5 * d_ring * sc_x
 
@@ -357,7 +364,7 @@ def _draw_skirt_support(R, g, w, h, row, length_val, extra, ctx):
             bg.Dispose()
 
     g.DrawLine(ctx["pen_axis"], cx, y_top - 8.0, cx, y_bot + 8.0)
-    _dim_v(R, g, ctx, float(w) - 34.0, y_top, y_bot, cx + rr, u"H={0}".format(fmt_num_ua(eff_l)))
+    _dim_v(R, g, ctx, float(w) - 62.0, y_top, y_bot, cx + rr, u"H={0}".format(fmt_num_ua(eff_l)))
     _draw_badge(g, ctx, u"D={0}".format(fmt_num_ua(d_ves)) + (u", лаз Ø{0}".format(fmt_num_ua(d_mh)) if with_mh else u""), 0.5 * float(w), 10.0)
 
 
@@ -369,10 +376,10 @@ def _draw_vessel_nozzle_assembly(R, g, w, h, row, length_val, extra, ctx):
     with_blind = bool(extra.get("aux_opt2", False))
     eff_l = resolve_effective_length("vessel_nozzle_assembly", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 240.0))
 
-    cx = 0.50 * float(w)
+    cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
     y_top = 42.0 if with_blind else 28.0
-    sc_x = (float(w) * 0.58) / max(50.0, max(d_fl, d_pad))
+    sc_x = (float(w) * 0.50) / max(50.0, max(d_fl, d_pad))
     rp = 0.5 * d_pipe * sc_x
     rfl = 0.5 * d_fl * sc_x
     rpad = 0.5 * d_pad * sc_x
@@ -389,7 +396,7 @@ def _draw_vessel_nozzle_assembly(R, g, w, h, row, length_val, extra, ctx):
         g.DrawRectangle(ctx["pen_main"], cx - rfl, y_top - 15.0, 2.0 * rfl, 12.0)
 
     g.DrawLine(ctx["pen_axis"], cx, y_top - 20.0, cx, y_bot + 8.0)
-    _dim_v(R, g, ctx, float(w) - 34.0, y_top, y_bot, cx + rfl, u"L={0}".format(fmt_num_ua(eff_l)))
+    _dim_v(R, g, ctx, float(w) - 62.0, y_top, y_bot, cx + rfl, u"L={0}".format(fmt_num_ua(eff_l)))
 
 
 def _draw_vessel_manway(R, g, w, h, row, length_val, extra, ctx):
@@ -400,10 +407,10 @@ def _draw_vessel_manway(R, g, w, h, row, length_val, extra, ctx):
     with_gask = bool(extra.get("aux_opt2", True))
     eff_l = resolve_effective_length("vessel_manway", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 340.0))
 
-    cx = 0.50 * float(w)
+    cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
     y_fl = 70.0
-    sc_x = (float(w) * 0.56) / max(100.0, d_fl * 1.15)
+    sc_x = (float(w) * 0.48) / max(100.0, d_fl * 1.15)
     rn = 0.5 * d_neck * sc_x
     rfl = 0.5 * d_fl * sc_x
 
@@ -425,5 +432,5 @@ def _draw_vessel_manway(R, g, w, h, row, length_val, extra, ctx):
         g.DrawArc(ctx["pen_main"], cx - rn, y_cov - 34.0, 2.0 * rn, 48.0, 180.0, 180.0)
 
     g.DrawLine(ctx["pen_axis"], cx, 20.0, cx, y_bot + 8.0)
-    _dim_v(R, g, ctx, float(w) - 34.0, y_fl, y_bot, cx + rfl, u"H={0}".format(fmt_num_ua(eff_l)))
+    _dim_v(R, g, ctx, float(w) - 62.0, y_fl, y_bot, cx + rfl, u"H={0}".format(fmt_num_ua(eff_l)))
     _draw_badge(g, ctx, u"Плоска кришка" if variant == u"flat" else u"Еліптична кришка", 0.5 * float(w), 10.0)

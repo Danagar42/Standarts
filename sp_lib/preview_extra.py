@@ -548,6 +548,9 @@ def _draw_boss(R, g, w, h, row, length_val, extra, ctx):
             bg.Dispose()
         g.DrawLine(ctx["pen_main"], cx - 16.0, cy - rh, cx - 16.0, cy - rh + 40.0)
         g.DrawLine(ctx["pen_main"], cx + 16.0, cy - rh, cx + 16.0, cy - rh + 40.0)
+        g.DrawLine(ctx["pen_main"], cx - 16.0, cy - rh + 40.0, cx + 16.0, cy - rh + 40.0)
+        g.DrawLine(ctx["pen_main"], cx - 9.0, cy - rh + 40.0, cx - 9.0, cy + rh)
+        g.DrawLine(ctx["pen_main"], cx + 9.0, cy - rh + 40.0, cx + 9.0, cy + rh)
         ang_tag = u"90°"
     g.DrawLine(ctx["pen_axis"], cx, cy - rh - 8.0, cx, cy + rh + 8.0)
     R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],

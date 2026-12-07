@@ -203,7 +203,7 @@ def build_seismic_anchor(lf, row, options):
         bodies_out.append((u"Анкер_{0}_{1}x{2}".format(kind.upper(), to_unicode(row[u"size"]), int(round(length))), rod))
 
     if with_kit:
-        z_w = 0.0
+        z_w = t_fix
         washer = _b.GeoPrimitives.hollow_cylinder(lf, r_rod + 0.3, 0.5 * wash_d, z_w, z_w + wash_t)
         nut_row = {u"size": row[u"size"], u"d": d_nom, u"s": nut_s, u"m": nut_m}
         _, nut_b = _b.build_hex_nut(_shift_lf(lf, 0.0, 0.0, z_w + wash_t), nut_row, {"lod": lod})[0]
@@ -249,7 +249,9 @@ def build_branch_nozzle(lf, row, options):
 
     if saddle_cut and d_run > d_br:
         r_run = 0.5 * d_run
-        lf_x = _right_frame_yz(lf, -0.6 * d_base, 0.0, -r_run)
+        h_geom = r_run - math.sqrt(max(0.0, r_run * r_run - min(r_base, 0.95 * r_run) ** 2))
+        h_sad = max(3.0, min(0.45 * h_col, h_geom if h_geom > 1.0 else 3.0))
+        lf_x = _right_frame_yz(lf, -0.6 * d_base, 0.0, h_sad - r_run)
         cutter = _b.GeoPrimitives.cylinder(lf_x, r_run, 0.0, 1.2 * d_base)
         try:
             body.Subtract(_b.GeoPrimitives._body_list([cutter]))
@@ -350,12 +352,14 @@ def build_anchor_plate(lf, row, options):
     plate.Subtract(_b.GeoPrimitives._body_list(cutters))
 
     if with_gussets:
-        rib_span = max(25.0, min(0.32 * b_w, 0.32 * l_len))
+        x_off = 0.20 * b_w
+        y_off = 0.20 * l_len
+        rib_span = max(18.0, min(0.28 * b_w, 0.28 * l_len))
         xz_pts = [(0.0, t_val - 0.5), (rib_span, t_val - 0.5), (rib_span, t_val + 10.0), (10.0, t_val + h_rib), (0.0, t_val + h_rib)]
         gussets = []
         for sign_x in (-1.0, 1.0):
             for sign_y in (-1.0, 1.0):
-                rf = _right_frame_xz(lf, sign_x * (0.22 * b_w), sign_y * (0.22 * l_len), 0.0)
+                rf = _right_frame_xz(lf, sign_x * x_off, sign_y * y_off, 0.0)
                 if sign_x < 0.0:
                     pts_u = list(reversed([(-px, py) for px, py in xz_pts]))
                     gussets.append(_b.GeoPrimitives.extrude_polygon_xy(rf, pts_u, -0.5 * s_rib, 0.5 * s_rib))
@@ -364,9 +368,10 @@ def build_anchor_plate(lf, row, options):
         plate.Unite(_b.GeoPrimitives._body_list(gussets))
 
     if with_studs:
-        sx = 0.32 * b_w
-        sy = 0.32 * l_len
         r_st = 0.5 * d_stud
+        r_h = 0.5 * d_hole
+        sx = max(max(1.8 * r_st, 12.0), min(0.25 * b_w, hx - r_h - r_st - 6.0))
+        sy = max(max(1.8 * r_st, 12.0), min(0.25 * l_len, hy - r_h - r_st - 6.0))
         r_hd = 1.6 * r_st
         h_hd = max(6.0, 0.7 * d_stud)
         studs = []
@@ -482,10 +487,12 @@ def build_skirt_support(lf, row, options):
         chair_ring = _b.GeoPrimitives.hollow_cylinder(
             lf, r_ves_out - 0.5, 0.5 * d_ring_out, s_ring + h_chair - s_ring, s_ring + h_chair
         )
-        gus_pts = [(r_ves_out - 1.0, s_ring - 0.5), (0.5 * d_ring_out - 2.0, s_ring - 0.5),
-                   (0.5 * d_ring_out - 2.0, s_ring + h_chair - 0.5), (r_ves_out - 1.0, s_ring + h_chair - 0.5)]
-        gus_list = [chair_ring]
         half_clear = 0.5 * d_bolt + 4.0
+        y_outer = half_clear + s_gus
+        x_in = max(r_ves_in + 1.0, math.sqrt(max(1.0, r_ves_out * r_ves_out - y_outer * y_outer)) - 2.0)
+        gus_pts = [(x_in, s_ring - 0.5), (0.5 * d_ring_out - 2.0, s_ring - 0.5),
+                   (0.5 * d_ring_out - 2.0, s_ring + h_chair - 0.5), (x_in, s_ring + h_chair - 0.5)]
+        gus_list = [chair_ring]
         for k in range(n_bolts):
             ang_deg = (360.0 * k) / float(n_bolts)
             lf_rot = _rot_z_lf(lf, ang_deg)
@@ -509,8 +516,8 @@ def build_skirt_support(lf, row, options):
     if with_manhole and h_tot > d_manhole + s_ring + 150.0:
         z_mh = max(s_ring + h_chair + 0.5 * d_manhole + 60.0, 0.5 * h_tot)
         if z_mh + 0.5 * d_manhole < h_tot - 40.0:
-            lf_mh = _right_frame_yz(lf, r_ves_in - 20.0, 0.0, z_mh)
-            mh_cut = _b.GeoPrimitives.cylinder(lf_mh, 0.5 * d_manhole, 0.0, s_skirt + 40.0)
+            lf_mh = _right_frame_yz(lf, 0.0, 0.0, z_mh)
+            mh_cut = _b.GeoPrimitives.cylinder(lf_mh, 0.5 * d_manhole, 0.0, r_ves_out + 20.0)
             ring.Subtract(_b.GeoPrimitives._body_list([mh_cut]))
 
     name = u"Опора_спідниця_D{0}x{1}_H{2}".format(int(round(d_ves)), _fmt_short(s_skirt), int(round(h_tot)))

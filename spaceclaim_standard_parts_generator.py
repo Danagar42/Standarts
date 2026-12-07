@@ -1,7 +1,7 @@
 # Python Script, API Version = V252
 # -*- coding: utf-8 -*-
 """
-StandardParts_SC (v0.19.1) — Компактний лаунчер для Ansys SpaceClaim (API V252).
+StandardParts_SC (v0.19.2) — Компактний лаунчер для Ansys SpaceClaim (API V252).
 Уся логіка винесена в пакет `sp_lib/`, що прискорює запуск і кешує модулі та дані в RAM.
 """
 
@@ -29,7 +29,7 @@ import System.IO as IO
 from System.IO import SearchOption
 import System.Text as Text
 
-LAUNCHER_VERSION = u"0.19.1"
+LAUNCHER_VERSION = u"0.19.2"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 # Постав True лише під час активної розробки sp_lib/, щоб перечитувати модулі без перезапуску SpaceClaim
 DEV_RELOAD_MODULES = False
@@ -253,6 +253,20 @@ def _launch():
                 need_reload = True
 
     if need_reload:
+        prev_ui = sys.modules.get("sp_lib.ui")
+        if prev_ui is not None:
+            prev_active = getattr(prev_ui, "_ACTIVE_MODELESS_FORM", None)
+            if prev_active is not None:
+                try:
+                    prev_ui._ACTIVE_MODELESS_FORM = None
+                    f_old = getattr(prev_active, "form", None)
+                    if f_old is not None and (not getattr(f_old, "IsDisposed", False)):
+                        if bool(getattr(f_old, "InvokeRequired", False)) and hasattr(f_old, "BeginInvoke") and hasattr(System, "Action"):
+                            f_old.BeginInvoke(System.Action(f_old.Close))
+                        elif hasattr(f_old, "Close"):
+                            f_old.Close()
+                except Exception:
+                    pass
         for mod_name in list(sys.modules.keys()):
             if mod_name == "sp_lib" or mod_name.startswith("sp_lib."):
                 del sys.modules[mod_name]

@@ -27,7 +27,7 @@ except Exception:
 
 
 MM = 0.001
-APP_VERSION = u"0.19.1"
+APP_VERSION = u"0.19.2"
 APP_TITLE = u"StandardParts SC (v" + APP_VERSION + u")"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 CODE_NEEDS_RELOAD = False
@@ -610,10 +610,15 @@ def sync_code_to_cache(source_base):
     prefix_len = len(src_lib.rstrip(u"\\/")) + 1
     changed = 0
     valid_rel = set()
+    root_init_pair = None
     for src in files:
         rel = src[prefix_len:]
-        valid_rel.add(rel.lower())
+        rel_low = rel.lower()
+        valid_rel.add(rel_low)
         dst = IO.Path.Combine(dst_lib, rel)
+        if rel_low == u"__init__.py":
+            root_init_pair = (src, dst)
+            continue
         if IO.File.Exists(dst) and _files_bytes_equal(src, dst):
             continue
         folder = IO.Path.GetDirectoryName(dst)
@@ -632,6 +637,13 @@ def sync_code_to_cache(source_base):
                 changed += 1
             except Exception:
                 pass
+
+    # Кореневий __init__.py (маркер версії) копіюється строго останнім, щоб обрив мережі не зіпсував кеш
+    if root_init_pair is not None:
+        src_init, dst_init = root_init_pair
+        if not (IO.File.Exists(dst_init) and _files_bytes_equal(src_init, dst_init)):
+            IO.File.Copy(src_init, dst_init, True)
+            changed += 1
 
     if changed > 0:
         CODE_NEEDS_RELOAD = True
@@ -722,11 +734,8 @@ def sync_data_to_cache(source_base, cache_base):
             except Exception:
                 pass
 
-        # Заодно підтягуємо можливі оновлення sp_lib/*.py у локальний кеш
-        try:
-            sync_code_to_cache(source_base)
-        except Exception:
-            pass
+        # Заодно підтягуємо можливі оновлення sp_lib/*.py у локальний кеш (помилку не проковтуємо тихо)
+        sync_code_to_cache(source_base)
 
         return copied
     except Exception:

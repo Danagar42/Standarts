@@ -100,13 +100,16 @@ function Get-RelativePathCompat {
 }
 
 function Sync-Tree {
-    param([string]$SrcDir, [string]$DstDir, [string[]]$AllowedExts, [switch]$IsDryRun)
+    param([string]$SrcDir, [string]$DstDir, [string[]]$AllowedExts, [switch]$IsDryRun, [string[]]$DeferRootFiles = @())
     $stats = @{ Copied = 0; Unchanged = 0; Deleted = 0 }
     if (-not (Test-Path -LiteralPath $SrcDir -PathType Container)) {
         return $stats
     }
 
     $expected = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    $deferSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($dfName in $DeferRootFiles) { [void]$deferSet.Add($dfName) }
+    $deferredPairs = @()
 
     $srcFiles = Get-ChildItem -LiteralPath $SrcDir -Recurse -File | Where-Object {
         $rel = Get-RelativePathCompat $SrcDir $_.FullName
@@ -125,6 +128,10 @@ function Sync-Tree {
         $rel = Get-RelativePathCompat $SrcDir $f.FullName
         [void]$expected.Add($rel)
         $dstFp = Join-Path $DstDir $rel
+        if ($deferSet.Contains($rel)) {
+            $deferredPairs += @{ Src = $f.FullName; Dst = $dstFp }
+            continue
+        }
         $res = Sync-SingleFile -SrcFile $f.FullName -DstFile $dstFp -IsDryRun:$IsDryRun
         $stats.Copied += $res.Copied
         $stats.Unchanged += $res.Unchanged
@@ -136,12 +143,16 @@ function Sync-Tree {
             $parts = $rel -split '[\\/]'
             $skip = $false
             for ($i = 0; $i -lt ($parts.Length - 1); $i++) {
-                if ($parts[$i] -eq "__pycache__") {
+                if ($parts[$i] -eq "__pycache__" -or $parts[$i].StartsWith(".")) {
                     $skip = $true
                     break
                 }
             }
-            -not $skip
+            $nameLow = $_.Name.ToLowerInvariant()
+            if ($nameLow -eq "thumbs.db" -or $nameLow -eq "desktop.ini") {
+                $skip = $true
+            }
+            (-not $skip) -and ($AllowedExts -contains $_.Extension.ToLowerInvariant())
         }
         foreach ($df in $dstFiles) {
             $rel = Get-RelativePathCompat $DstDir $df.FullName
@@ -152,6 +163,12 @@ function Sync-Tree {
                 $stats.Deleted += 1
             }
         }
+    }
+
+    foreach ($pair in $deferredPairs) {
+        $res = Sync-SingleFile -SrcFile $pair.Src -DstFile $pair.Dst -IsDryRun:$IsDryRun
+        $stats.Copied += $res.Copied
+        $stats.Unchanged += $res.Unchanged
     }
 
     return $stats
@@ -178,11 +195,21 @@ try {
     }
 
     $totals = @{ Copied = 0; Unchanged = 0; Deleted = 0 }
+    $deferMap = @{
+        "sp_lib" = @("__init__.py")
+        "data"   = @("catalog.json")
+    }
 
-    foreach ($fname in $RootFiles) {
-        $res = Sync-SingleFile -SrcFile (Join-Path $RepoRoot $fname) -DstFile (Join-Path $Target $fname) -IsDryRun:$DryRun
-        $totals.Copied += $res.Copied
-        $totals.Unchanged += $res.Unchanged
+    foreach ($spec in $DirSpecs) {
+        $srcSub = Join-Path $RepoRoot $spec.Dir
+        if (-not (Test-Path -LiteralPath $srcSub -PathType Container)) {
+            continue
+        }
+        $defer = if ($deferMap.ContainsKey($spec.Dir)) { $deferMap[$spec.Dir] } else { @() }
+        $sub = Sync-Tree -SrcDir $srcSub -DstDir (Join-Path $Target $spec.Dir) -AllowedExts $spec.Exts -IsDryRun:$DryRun -DeferRootFiles $defer
+        $totals.Copied += $sub.Copied
+        $totals.Unchanged += $sub.Unchanged
+        $totals.Deleted += $sub.Deleted
     }
 
     foreach ($item in $ExtraFiles) {
@@ -191,15 +218,10 @@ try {
         $totals.Unchanged += $res.Unchanged
     }
 
-    foreach ($spec in $DirSpecs) {
-        $srcSub = Join-Path $RepoRoot $spec.Dir
-        if (-not (Test-Path -LiteralPath $srcSub -PathType Container)) {
-            continue
-        }
-        $sub = Sync-Tree -SrcDir $srcSub -DstDir (Join-Path $Target $spec.Dir) -AllowedExts $spec.Exts -IsDryRun:$DryRun
-        $totals.Copied += $sub.Copied
-        $totals.Unchanged += $sub.Unchanged
-        $totals.Deleted += $sub.Deleted
+    foreach ($fname in $RootFiles) {
+        $res = Sync-SingleFile -SrcFile (Join-Path $RepoRoot $fname) -DstFile (Join-Path $Target $fname) -IsDryRun:$DryRun
+        $totals.Copied += $res.Copied
+        $totals.Unchanged += $res.Unchanged
     }
 
     $modeLbl = if ($DryRun) { "DRY-RUN" } else { "DEPLOY" }

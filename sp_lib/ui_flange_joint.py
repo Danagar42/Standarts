@@ -73,6 +73,8 @@ class FlangeJointController(object):
         self.face_2 = u"1"
         self.gasket_spec = None
         self.fastener_pack = None
+        self._mate_ok = True
+        self._hint_level = "normal"
 
         self._build_ui(parent_form, card_x, card_y, saved_state or {})
 
@@ -217,8 +219,17 @@ class FlangeJointController(object):
         self.div_j.BackColor = UITheme.DIVIDER
         style_secondary_btn(self.btn_gasket_auto)
         apply_combo_theme(self.cb_fastener_type)
-        for lbl in (self.lbl_g_din, self.lbl_g_dout, self.lbl_g_t, self.lbl_gasket_hint):
+        for lbl in (self.lbl_g_din, self.lbl_g_dout, self.lbl_g_t):
             lbl.ForeColor = UITheme.TEXT_SECONDARY
+        self.lbl_mate_badge.ForeColor = UITheme.ACCENT if self._mate_ok else UITheme.STATUS_ERR
+        if self._hint_level == "err":
+            self.lbl_gasket_hint.ForeColor = UITheme.STATUS_ERR
+        elif self._hint_level == "warn":
+            self.lbl_gasket_hint.ForeColor = UITheme.STATUS_WARN
+        elif self._hint_level == "ok":
+            self.lbl_gasket_hint.ForeColor = UITheme.STATUS_OK
+        else:
+            self.lbl_gasket_hint.ForeColor = UITheme.TEXT_SECONDARY
         for lbl in (self.lbl_fast_type, self.lbl_fast_len):
             lbl.ForeColor = UITheme.TEXT_PRIMARY
         for ctrl in (self.num_g_din, self.num_g_dout, self.num_g_t, self.num_fast_len,
@@ -246,6 +257,8 @@ class FlangeJointController(object):
                 self.face_2 = face_1
                 self.gasket_spec = None
                 self.fastener_pack = None
+                self._mate_ok = False
+                self._hint_level = "err"
                 self.lbl_mate_badge.Text = u"Немає пари для вик. " + to_unicode(face_1)
                 self.lbl_mate_badge.ForeColor = UITheme.STATUS_ERR
                 self.lbl_gasket_hint.Text = u"✖ " + mate_err
@@ -254,6 +267,7 @@ class FlangeJointController(object):
                 self._set_build_enabled(False)
                 return False
 
+            self._mate_ok = True
             self.face_2 = face_2
             s1 = FLANGE_FACE_SHORT.get(face_1, face_1)
             s2 = FLANGE_FACE_SHORT.get(face_2, face_2)
@@ -353,6 +367,14 @@ class FlangeJointController(object):
                     tip_txt = tip_txt + u"\n" + extra_w
             self.lbl_gasket_hint.Text = hint_msg
             self.lbl_gasket_hint.ForeColor = hint_col
+            if hint_col == UITheme.STATUS_ERR:
+                self._hint_level = "err"
+            elif hint_col == UITheme.STATUS_WARN:
+                self._hint_level = "warn"
+            elif hint_col == UITheme.STATUS_OK:
+                self._hint_level = "ok"
+            else:
+                self._hint_level = "normal"
             self._tooltip.SetToolTip(self.lbl_gasket_hint, tip_txt)
             self._set_build_enabled(joint_ok)
             return joint_ok

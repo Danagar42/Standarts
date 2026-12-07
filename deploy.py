@@ -87,12 +87,14 @@ def sync_single_file(src_file, dst_file, dry_run=False):
     return (1, 0)
 
 
-def sync_tree(src_dir, dst_dir, allowed_exts=None, dry_run=False):
+def sync_tree(src_dir, dst_dir, allowed_exts=None, dry_run=False, defer_root_files=()):
     """Дзеркалює папку src_dir -> dst_dir з побайтовим порівнянням та очищенням застарілих файлів."""
     stats = {"copied": 0, "unchanged": 0, "deleted": 0}
     if not os.path.isdir(src_dir):
         return stats
 
+    defer_set = set(os.path.normcase(name) for name in (defer_root_files or ()))
+    deferred_pairs = []
     expected_rel = set()
     for root_p, dirnames, filenames in os.walk(src_dir):
         dirnames[:] = [d for d in dirnames if d != "__pycache__" and not d.startswith(".")]
@@ -101,22 +103,37 @@ def sync_tree(src_dir, dst_dir, allowed_exts=None, dry_run=False):
                 continue
             src_fp = os.path.join(root_p, fn)
             rel_p = os.path.relpath(src_fp, src_dir)
-            expected_rel.add(os.path.normcase(rel_p))
+            rel_norm = os.path.normcase(rel_p)
+            expected_rel.add(rel_norm)
             dst_fp = os.path.join(dst_dir, rel_p)
+            if rel_norm in defer_set:
+                deferred_pairs.append((src_fp, dst_fp))
+                continue
             c, u = sync_single_file(src_fp, dst_fp, dry_run=dry_run)
             stats["copied"] += c
             stats["unchanged"] += u
 
     if os.path.isdir(dst_dir):
         for root_p, dirnames, filenames in os.walk(dst_dir):
-            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+            dirnames[:] = [d for d in dirnames if d != "__pycache__" and not d.startswith(".")]
             for fn in filenames:
+                fn_low = fn.lower()
+                if fn_low in ("thumbs.db", "desktop.ini"):
+                    continue
+                if allowed_exts is not None and not fn_low.endswith(allowed_exts):
+                    continue
                 dst_fp = os.path.join(root_p, fn)
                 rel_p = os.path.normcase(os.path.relpath(dst_fp, dst_dir))
                 if rel_p not in expected_rel:
                     if not dry_run:
                         os.remove(dst_fp)
                     stats["deleted"] += 1
+
+    # Маркерні файли (__init__.py, catalog.json) копіюємо строго останніми після всіх даних і очищення
+    for src_fp, dst_fp in deferred_pairs:
+        c, u = sync_single_file(src_fp, dst_fp, dry_run=dry_run)
+        stats["copied"] += c
+        stats["unchanged"] += u
 
     return stats
 
@@ -149,14 +166,24 @@ def deploy_release(repo_root, target_dir, dry_run=False, skip_build=False, skip_
             )
 
     totals = {"copied": 0, "unchanged": 0, "deleted": 0}
-    for fname in ROOT_FILES:
-        c, u = sync_single_file(
-            os.path.join(repo_root, fname),
-            os.path.join(target_dir, fname),
+    # 1. Спочатку копіюємо директорії з корисними даними та модулями (з відкладеними маркерами __init__.py / catalog.json)
+    defer_map = {
+        "sp_lib": ("__init__.py",),
+        "data": ("catalog.json",),
+    }
+    for rel_dir, exts in DIR_SPECS:
+        src_sub = os.path.join(repo_root, rel_dir)
+        if not os.path.isdir(src_sub):
+            continue
+        sub_stats = sync_tree(
+            src_sub,
+            os.path.join(target_dir, rel_dir),
+            allowed_exts=exts,
             dry_run=dry_run,
+            defer_root_files=defer_map.get(rel_dir, ()),
         )
-        totals["copied"] += c
-        totals["unchanged"] += u
+        for k in totals:
+            totals[k] += sub_stats[k]
 
     for src_rel, dst_rel in EXTRA_FILES:
         c, u = sync_single_file(
@@ -167,13 +194,15 @@ def deploy_release(repo_root, target_dir, dry_run=False, skip_build=False, skip_
         totals["copied"] += c
         totals["unchanged"] += u
 
-    for rel_dir, exts in DIR_SPECS:
-        src_sub = os.path.join(repo_root, rel_dir)
-        if not os.path.isdir(src_sub):
-            continue
-        sub_stats = sync_tree(src_sub, os.path.join(target_dir, rel_dir), allowed_exts=exts, dry_run=dry_run)
-        for k in totals:
-            totals[k] += sub_stats[k]
+    # 2. Кореневі файли (включно з лаунчером із новим LAUNCHER_VERSION) публікуємо останніми
+    for fname in ROOT_FILES:
+        c, u = sync_single_file(
+            os.path.join(repo_root, fname),
+            os.path.join(target_dir, fname),
+            dry_run=dry_run,
+        )
+        totals["copied"] += c
+        totals["unchanged"] += u
 
     mode_lbl = "DRY-RUN" if dry_run else "DEPLOY"
     print(

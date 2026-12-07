@@ -420,7 +420,7 @@ class SearchBarController(object):
         badge_w = 0
         if badge_txt:
             tw = WinForms.TextRenderer.MeasureText(badge_txt, self._font_badge).Width
-            badge_w = min(130, tw + 12)
+            badge_w = min(int(round(130.0 * self._dpi_x)), tw + int(round(12.0 * self._dpi_x)))
             bx = b.Right - badge_w - 8
             by = b.Y + 5
             pill_col = UITheme.ACCENT if is_sel else UITheme.CHIP_BG

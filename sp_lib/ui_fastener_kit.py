@@ -63,6 +63,7 @@ class FastenerKitController(object):
         self._fonts = font_pool if font_pool is not None else FontPool()
         self._owns_fonts = (font_pool is None)
         self._disposed = False
+        self._hint_level = "normal"
 
         self.sizes = []
         self.pack = None
@@ -170,10 +171,13 @@ class FastenerKitController(object):
         self.num_h = make_num_box(self.card, 206, 84, 86, 1, 1000, 1, 2, font_pool=self._fonts)
         set_num_safe(self.num_h, float(saved_state.get("fkit_h", 50.0)))
         self.num_h.ValueChanged += self._on_ctrl_changed
-        self._tooltip.SetToolTip(
-            self.num_h.panel if hasattr(self.num_h, "panel") else self.num_h,
-            u"Відстань між опорними площинами кріплення (сумарна товщина фланців/кришки + прокладки)"
-        )
+        h_tip = u"Відстань між опорними площинами кріплення (сумарна товщина фланців/кришки + прокладки)"
+        if hasattr(self.num_h, "panel"):
+            for h_sub in (self.num_h.panel, self.num_h.txt, self.num_h.btn_minus, self.num_h.btn_plus):
+                if h_sub is not None:
+                    self._tooltip.SetToolTip(h_sub, h_tip)
+        else:
+            self._tooltip.SetToolTip(self.num_h, h_tip)
 
         self.chk_halfstep = make_checkbox(
             self.card, u"Зсув на півкроку", 306, 86,
@@ -233,7 +237,14 @@ class FastenerKitController(object):
         for lbl in (self.lbl_rod, self.lbl_size, self.lbl_nw, self.lbl_comp,
                     self.lbl_d1, self.lbl_n, self.lbl_h, self.lbl_len):
             lbl.ForeColor = UITheme.TEXT_PRIMARY
-        self.lbl_hint.ForeColor = UITheme.TEXT_SECONDARY
+        if self._hint_level == "err":
+            self.lbl_hint.ForeColor = UITheme.STATUS_ERR
+        elif self._hint_level == "warn":
+            self.lbl_hint.ForeColor = UITheme.STATUS_WARN
+        elif self._hint_level == "ok":
+            self.lbl_hint.ForeColor = UITheme.STATUS_OK
+        else:
+            self.lbl_hint.ForeColor = UITheme.TEXT_SECONDARY
         for ctrl in (self.num_d1, self.num_n, self.num_h, self.num_len,
                      self.chk_nut1, self.chk_nut2, self.chk_w1, self.chk_w2,
                      self.chk_halfstep, self.chk_len_auto):
@@ -303,6 +314,7 @@ class FastenerKitController(object):
             sz_idx = self.cb_size.SelectedIndex
             if sz_idx < 0 or sz_idx >= len(self.sizes):
                 self.pack = None
+                self._hint_level = "err"
                 self.lbl_hint.Text = u"✖ У базі відсутні типорозміри для обраного стрижня."
                 self.lbl_hint.ForeColor = UITheme.STATUS_ERR
                 self._set_build_enabled(False)
@@ -375,6 +387,7 @@ class FastenerKitController(object):
 
             self.lbl_hint.Text = msg
             self._tooltip.SetToolTip(self.lbl_hint, tip_txt)
+            self._hint_level = level if level in ("err", "warn", "ok") else "normal"
             if level == "err":
                 self.lbl_hint.ForeColor = UITheme.STATUS_ERR
             elif level == "warn":

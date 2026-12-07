@@ -304,10 +304,15 @@ def style_toggle_pair(btn_a, btn_b, second_active, font_normal, font_bold):
 def _on_flat_combo_draw_item(sender, args):
     """Owner-drawn малювання елементів плоского ComboBox із підсвіткою."""
     idx = args.Index
-    if idx < 0 or idx >= sender.Items.Count:
-        return
     g = args.Graphics
     bounds = args.Bounds
+    if idx < 0 or idx >= sender.Items.Count:
+        empty_br = Drawing.SolidBrush(UITheme.INPUT_BG)
+        try:
+            g.FillRectangle(empty_br, bounds)
+        finally:
+            empty_br.Dispose()
+        return
     state = getattr(args, "State", 0)
     selected_flag = getattr(WinForms, "DrawItemState", None)
     is_sel = False
@@ -330,6 +335,10 @@ def _on_flat_combo_draw_item(sender, args):
     sf = Drawing.StringFormat()
     sf.Alignment = Drawing.StringAlignment.Near
     sf.LineAlignment = Drawing.StringAlignment.Center
+    if hasattr(Drawing, "StringFormatFlags") and hasattr(Drawing.StringFormatFlags, "NoWrap"):
+        sf.FormatFlags = sf.FormatFlags | Drawing.StringFormatFlags.NoWrap
+    if hasattr(Drawing, "StringTrimming") and hasattr(Drawing.StringTrimming, "EllipsisCharacter"):
+        sf.Trimming = Drawing.StringTrimming.EllipsisCharacter
     try:
         g.FillRectangle(bg_brush, bounds)
         txt = to_unicode(sender.Items[idx])
@@ -411,7 +420,17 @@ def style_flat_combo(cb):
     cb.ForeColor = UITheme.TEXT_PRIMARY
     if hasattr(WinForms, "DrawMode") and hasattr(WinForms.DrawMode, "OwnerDrawFixed"):
         cb.DrawMode = WinForms.DrawMode.OwnerDrawFixed
-        cb.ItemHeight = max(20, int(getattr(cb, "ItemHeight", 20)))
+        dpi_y = 1.0
+        if hasattr(cb, "CreateGraphics"):
+            try:
+                gr = cb.CreateGraphics()
+                try:
+                    dpi_y = max(1.0, float(getattr(gr, "DpiY", 96.0)) / 96.0)
+                finally:
+                    gr.Dispose()
+            except Exception:
+                dpi_y = 1.0
+        cb.ItemHeight = max(int(round(20.0 * dpi_y)), int(getattr(cb, "ItemHeight", 20)))
         try:
             cb.DrawItem -= _on_flat_combo_draw_item
         except Exception:
@@ -524,6 +543,7 @@ class FlatStepper(object):
         self._hl_cb = None
         self._repeat_timer = None
         self._repeat_dir = 0
+        self._enabled = True
         self.ValueChanged = _PyEventSlot()
         self.btn_minus = None
         self.btn_plus = None
@@ -695,10 +715,13 @@ class FlatStepper(object):
             self.Value = self._value - self._inc
 
     def _on_txt_commit(self, sender, args):
-        self._commit_text()
+        if self.Enabled:
+            self._commit_text()
         self._on_leave_hl(sender, args)
 
     def _on_txt_keydown(self, sender, args):
+        if not self.Enabled:
+            return
         k = getattr(args, "KeyCode", None)
         if k == WinForms.Keys.Up:
             self.Value = self._value + self._inc
@@ -710,6 +733,8 @@ class FlatStepper(object):
             self._commit_text()
 
     def _commit_text(self):
+        if not self.Enabled:
+            return
         raw = to_unicode(self.txt.Text).strip().replace(u",", u".")
         try:
             parsed = float(raw)
@@ -739,12 +764,13 @@ class FlatStepper(object):
         self._hl_cb = cb
 
     def apply_theme(self):
-        self.panel.BackColor = UITheme.INPUT_BG
-        self.txt.BackColor = UITheme.INPUT_BG
-        self.txt.ForeColor = UITheme.TEXT_PRIMARY if self.Enabled else UITheme.TEXT_SECONDARY
+        bg_col = UITheme.INPUT_BG if self._enabled else UITheme.SURFACE_ALT
+        self.panel.BackColor = bg_col
+        self.txt.BackColor = bg_col
+        self.txt.ForeColor = UITheme.TEXT_PRIMARY if self._enabled else UITheme.TEXT_SECONDARY
         for btn in (self.btn_minus, self.btn_plus):
             btn.BackColor = UITheme.BTN_SEC_BG
-            btn.ForeColor = UITheme.TEXT_PRIMARY if self.Enabled else UITheme.TEXT_SECONDARY
+            btn.ForeColor = UITheme.TEXT_PRIMARY if self._enabled else UITheme.TEXT_SECONDARY
             btn.FlatAppearance.MouseOverBackColor = UITheme.BTN_SEC_HOVER
         self.panel.Invalidate()
 
@@ -804,17 +830,20 @@ class FlatStepper(object):
 
     @property
     def Enabled(self):
-        return self.panel.Enabled
+        return self._enabled
 
     @Enabled.setter
     def Enabled(self, val):
         en = bool(val)
+        self._enabled = en
         if not en:
             self._stop_repeat()
-        self.panel.Enabled = en
         self.btn_minus.Enabled = en
         self.btn_plus.Enabled = en
-        self.txt.Enabled = en
+        if hasattr(self.txt, "ReadOnly"):
+            self.txt.ReadOnly = (not en)
+        if hasattr(self.txt, "TabStop"):
+            self.txt.TabStop = en
         self.apply_theme()
 
     @property
@@ -915,10 +944,23 @@ class FlatToggleSwitch(object):
             raw_h = int(sz.Height) if hasattr(sz, "Height") else int(sz[1])
             if raw_h >= 18:
                 cur_h = raw_h
+        sys_dpi = 1.0
+        if hasattr(self.panel, "CreateGraphics"):
+            try:
+                gr = self.panel.CreateGraphics()
+                try:
+                    sys_dpi = max(1.0, float(getattr(gr, "DpiX", 96.0)) / 96.0)
+                finally:
+                    gr.Dispose()
+            except Exception:
+                sys_dpi = 1.0
+        cur_scale = float(cur_h) / 22.0
         th = max(14.0, round(float(cur_h) * 0.72))
         tw_pill = round(th * 1.85)
-        tw = WinForms.TextRenderer.MeasureText(self._text, self._font).Width
-        self.panel.Size = Drawing.Size(max(44, int(tw + tw_pill + 12)), cur_h)
+        raw_tw = float(WinForms.TextRenderer.MeasureText(self._text, self._font).Width)
+        # Компенсуємо подвійне DPI-масштабування до Form.PerformLayout()
+        tw = raw_tw * (cur_scale / sys_dpi)
+        self.panel.Size = Drawing.Size(max(44, int(round(tw + tw_pill + 12.0 * cur_scale))), cur_h)
 
     def _on_click(self, sender, args):
         if not self.Enabled:
@@ -1134,7 +1176,8 @@ def fill_combo(cb, items):
                         max_w = tw
             except Exception:
                 pass
-        cb.DropDownWidth = min(760, max(cb.Width, max_w))
+        max_cap = max(760, int(cb.Width * 2.2))
+        cb.DropDownWidth = min(max_cap, max(cb.Width, max_w))
     finally:
         cb.EndUpdate()
 

@@ -686,12 +686,14 @@ def format_standard_part_params(bkey, std_meta, row, opts, wrap_fn, headers=None
 
 
 class StandardPartsForm(object):
-    def __init__(self, data_manager, source_base_dir, saved_state, init_warning=None, is_local_mode=False):
+    def __init__(self, data_manager, source_base_dir, saved_state, init_warning=None, is_local_mode=False, need_write_block=False):
         self.dm = data_manager
         self.source_base_dir = to_unicode(source_base_dir)
         self.saved_state = saved_state or {}
         self._init_warning = init_warning
         self._is_local_mode = bool(is_local_mode)
+        self._need_write_block = bool(need_write_block)
+        self._is_syncing = False
         self._default_status_text = (
             u"Локальний режим бази: " + self.source_base_dir
             if self._is_local_mode
@@ -756,7 +758,7 @@ class StandardPartsForm(object):
     def show_dialog(self):
         return self.form.ShowDialog()
 
-    def dispose(self):
+    def dispose(self, dispose_form=True):
         if self._disposed:
             return
         self._disposed = True
@@ -765,11 +767,12 @@ class StandardPartsForm(object):
                 self.search_ctrl._timer.Stop()
         except Exception:
             pass
-        try:
-            if getattr(self, "form", None) is not None:
-                self.form.Dispose()
-        except Exception:
-            pass
+        if dispose_form:
+            try:
+                if getattr(self, "form", None) is not None:
+                    self.form.Dispose()
+            except Exception:
+                pass
         try:
             if getattr(self, "tooltip", None) is not None:
                 self.tooltip.Dispose()
@@ -787,6 +790,12 @@ class StandardPartsForm(object):
             self._fonts.dispose()
         except Exception:
             pass
+
+    def _show_msg_box(self, text, title=APP_TITLE):
+        try:
+            return WinForms.MessageBox.Show(self.form, text, title)
+        except TypeError:
+            return WinForms.MessageBox.Show(text, title)
 
     def _set_status(self, text, color=None):
         self.lbl_status.ForeColor = color if color is not None else UITheme.TEXT_SECONDARY
@@ -1336,7 +1345,10 @@ class StandardPartsForm(object):
         self._dpi_x, self._dpi_y = _detect_dpi_scale(f)
         if self.ui_style == "modern":
             try:
-                f.MinimumSize = Drawing.Size(self._sx(868), self._sy(546))
+                wa = WinForms.Screen.FromControl(f).WorkingArea
+                min_w = min(self._sx(868), max(self._sx(700), int(wa.Width) - self._sx(16)))
+                min_h = min(self._sy(546), max(self._sy(380), int(wa.Height) - self._sy(16)))
+                f.MinimumSize = Drawing.Size(min_w, min_h)
             except Exception:
                 pass
         self._apply_mode_visibility(is_flange=False, is_fkit=False, has_len=False)
@@ -1360,8 +1372,14 @@ class StandardPartsForm(object):
         self.flp_groups.SuspendLayout()
         is_modern = (self.ui_style == "modern")
         try:
+            old_btns = list(self._group_buttons)
             self.flp_groups.Controls.Clear()
             self._group_buttons = []
+            for ob in old_btns:
+                try:
+                    ob.Dispose()
+                except Exception:
+                    pass
             for grp in groups:
                 btn = WinForms.Button()
                 btn.Text = grp
@@ -1447,8 +1465,14 @@ class StandardPartsForm(object):
             return
         self.flp_favorites.SuspendLayout()
         try:
+            old_chips = list(self._fav_chip_buttons)
             self.flp_favorites.Controls.Clear()
             self._fav_chip_buttons = []
+            for oc in old_chips:
+                try:
+                    oc.Dispose()
+                except Exception:
+                    pass
             for entry in self._favorite_items[:10]:
                 btn = WinForms.Button()
                 short_title = to_unicode(entry.get("title", u""))
@@ -1583,23 +1607,39 @@ class StandardPartsForm(object):
             try:
                 if dlg.show_dialog(self.form) == WinForms.DialogResult.OK and 0 <= dlg.selected_index < len(rows):
                     picked = rows[dlg.selected_index]
-                    p_lbl = self.dm._format_flange_pipe_label(picked)
+                    p_lbl = to_unicode(picked.get(u"pipe_label", u"")).strip()
                     if p_lbl in self.current_flange_pipes:
                         self._is_loading = True
                         try:
                             p_i = self.current_flange_pipes.index(p_lbl)
                             self.cb_flange_pipe.SelectedIndex = p_i
                             self._load_flange_pns(p_lbl, restore_state=False)
+                            pk_key = (
+                                to_unicode(picked.get(u"pressure", u"")),
+                                to_unicode(picked.get(u"bolt", u"")),
+                                to_unicode(picked.get(u"h4", u"")),
+                                to_unicode(picked.get(u"D1", u"")),
+                                to_unicode(picked.get(u"bore", u"")),
+                                to_unicode(picked.get(u"D", u"")),
+                            )
                             for pn_i, (_, pn_row) in enumerate(self.current_flange_pn_options):
-                                if pn_row is picked or (
-                                    to_unicode(pn_row.get(u"pressure", u"")) == to_unicode(picked.get(u"pressure", u""))
-                                    and to_unicode(pn_row.get(u"bolt", u"")) == to_unicode(picked.get(u"bolt", u""))
-                                ):
+                                pn_key = (
+                                    to_unicode(pn_row.get(u"pressure", u"")),
+                                    to_unicode(pn_row.get(u"bolt", u"")),
+                                    to_unicode(pn_row.get(u"h4", u"")),
+                                    to_unicode(pn_row.get(u"D1", u"")),
+                                    to_unicode(pn_row.get(u"bore", u"")),
+                                    to_unicode(pn_row.get(u"D", u"")),
+                                )
+                                if pn_row is picked or pn_key == pk_key or (pn_key[0] == pk_key[0] and pn_key[1] == pk_key[1]):
                                     self.cb_flange_pn.SelectedIndex = pn_i
                                     self._load_flange_faces(pn_row, restore_state=False)
                                     break
                         finally:
                             self._is_loading = False
+                        if self.flange_joint_mode:
+                            self._sync_flange_joint(reset_gasket=True)
+                        self._update_params_label(-1)
                         self.pb_preview.Invalidate()
             finally:
                 dlg.dispose()
@@ -1701,13 +1741,20 @@ class StandardPartsForm(object):
 
         row4_used = bool(has_len) or is_elbow or is_single_wall or is_dual_wall
         y_aux = 196 if row4_used else 160
+        has_wall_hint = bool(self.lbl_wall_hint.Visible)
         has_both_var_aux = has_variant and (has_aux1 or has_aux2)
-        y_chk = (y_aux + 34) if has_both_var_aux else (y_aux + 2)
+        if has_both_var_aux:
+            y_chk = y_aux + 34
+        elif has_wall_hint and (has_aux1 or has_aux2):
+            self.lbl_wall_hint.Location = Drawing.Point(self._sx(14), self._sy(192))
+            y_chk = 218
+        else:
+            y_chk = y_aux + 2
         self.lbl_variant.Location = Drawing.Point(self._sx(14), self._sy(y_aux + 3))
         self.cb_variant.Location = Drawing.Point(self._sx(128), self._sy(y_aux))
         self.chk_aux1.Location = Drawing.Point(self._sx(14), self._sy(y_chk))
         self.chk_aux2.Location = Drawing.Point(self._sx(252), self._sy(y_chk))
-        has_row6 = row4_used and has_both_var_aux
+        has_row6 = row4_used and (has_both_var_aux or (has_wall_hint and (has_aux1 or has_aux2)))
         has_row5 = (row4_used and (has_variant or has_aux1 or has_aux2)) or ((not row4_used) and has_both_var_aux)
 
         if is_pipe:
@@ -1818,18 +1865,26 @@ class StandardPartsForm(object):
             foot_h_px = self._sy(58)
             desired_client_h = top_h_px + content_h_px + foot_h_px
             min_w = self._sx(868)
-            if self.ui_style == "modern" and self._custom_client_w >= min_w:
-                client_w = max(min_w, self._custom_client_w)
-                client_h = max(self._sy(500), min(max_client_h, self._custom_client_h or desired_client_h))
+            fws = getattr(WinForms, "FormWindowState", None)
+            is_max = (fws is not None and getattr(self.form, "WindowState", None) == getattr(fws, "Maximized", None))
+            if is_max:
+                cs = self.form.ClientSize
+                cur_cw = int(cs.Width) if hasattr(cs, "Width") else int(cs[0])
+                cur_ch = int(cs.Height) if hasattr(cs, "Height") else int(cs[1])
+                self._layout_window(max(min_w, cur_cw), max(self._sy(400), cur_ch), content_h_px, set_client_size=False)
             else:
-                need_scroll = (desired_client_h > max_client_h)
-                client_h = min(desired_client_h, max_client_h)
-                scroll_pad = WinForms.SystemInformation.VerticalScrollBarWidth if need_scroll else 0
-                client_w = min_w + scroll_pad
+                if self.ui_style == "modern" and self._custom_client_w >= min_w:
+                    client_w = max(min_w, self._custom_client_w)
+                    client_h = max(min(self._sy(500), max_client_h), min(max_client_h, self._custom_client_h or desired_client_h))
+                else:
+                    need_scroll = (desired_client_h > max_client_h)
+                    client_h = min(desired_client_h, max_client_h)
+                    scroll_pad = WinForms.SystemInformation.VerticalScrollBarWidth if need_scroll else 0
+                    client_w = min_w + scroll_pad
 
-            self._layout_window(client_w, client_h, content_h_px, set_client_size=True)
-            if self.form.IsHandleCreated and (self.form.Top + self.form.Height > wa.Bottom):
-                self.form.Top = max(wa.Top, wa.Bottom - self.form.Height)
+                self._layout_window(client_w, client_h, content_h_px, set_client_size=True)
+                if self.form.IsHandleCreated and (self.form.Top + self.form.Height > wa.Bottom):
+                    self.form.Top = max(wa.Top, wa.Bottom - self.form.Height)
 
             self.card_part.Invalidate()
             self.card_prev.Invalidate()
@@ -2030,6 +2085,9 @@ class StandardPartsForm(object):
         h = sender.ClientSize.Height
         if self.fastener_kit_mode:
             extra = self.fkit_ctrl.get_preview_extra()
+            if extra is None:
+                PartPreviewRenderer.render(args.Graphics, w, h, "", None, self.lod, 0.0)
+                return
             extra["highlight_dim"] = self._highlight_dim
             PartPreviewRenderer.render(args.Graphics, w, h, "fastener_circle", None, self.lod, 0.0, extra=extra)
             return
@@ -2071,7 +2129,7 @@ class StandardPartsForm(object):
         if bkey == "pipe_elbow":
             extra["angle_deg"] = self._selected_elbow_angle()
             extra["wall_t"] = float(self.num_wall_t.Value)
-        elif bkey in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket"):
+        elif bkey in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate", "skirt_support"):
             extra["wall_t"] = float(self.num_wall_t.Value)
         elif bkey in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
             extra["wall_t"] = float(self.num_wall_t.Value)
@@ -3072,7 +3130,38 @@ class StandardPartsForm(object):
     # ==========================================================================
     # ЗБЕРЕЖЕННЯ СТАНУ, ОНОВЛЕННЯ БАЗИ ТА ПОБУДОВА 3D
     # ==========================================================================
+    def _commit_all_steppers(self):
+        """Фіксує ручне введення у всіх FlatStepper перед валідацією, збереженням чи побудовою."""
+        steppers = [
+            getattr(self, "num_length", None),
+            getattr(self, "num_wall_t", None),
+            getattr(self, "num_wall_t1", None),
+            getattr(self, "num_fl_pipe_s", None),
+            getattr(self, "num_fl_pipe_l", None),
+        ]
+        if getattr(self, "joint_ctrl", None) is not None:
+            steppers.extend([
+                getattr(self.joint_ctrl, "num_g_din", None),
+                getattr(self.joint_ctrl, "num_g_dout", None),
+                getattr(self.joint_ctrl, "num_g_t", None),
+                getattr(self.joint_ctrl, "num_fast_len", None),
+            ])
+        if getattr(self, "fkit_ctrl", None) is not None:
+            steppers.extend([
+                getattr(self.fkit_ctrl, "num_d1", None),
+                getattr(self.fkit_ctrl, "num_n", None),
+                getattr(self.fkit_ctrl, "num_h", None),
+                getattr(self.fkit_ctrl, "num_len", None),
+            ])
+        for st in steppers:
+            if st is not None and hasattr(st, "commit"):
+                try:
+                    st.commit()
+                except Exception:
+                    pass
+
     def _collect_state(self):
+        self._commit_all_steppers()
         std_id = u""
         idx_s = self.cb_standard.SelectedIndex
         if (not self.fastener_kit_mode) and 0 <= idx_s < len(self.current_standards):
@@ -3135,11 +3224,22 @@ class StandardPartsForm(object):
             StateManager.save(self._collect_state())
 
     def _refresh_database_from_source(self, source_dir, user_selected=False):
+        if self._is_syncing or self._disposed:
+            return
+        self._is_syncing = True
         prev_cursor = self.form.Cursor
+        prev_reload_en = getattr(self.btn_reload, "Enabled", True)
+        prev_browse_en = getattr(self.btn_browse, "Enabled", True)
+        prev_build_en = getattr(self.btn_build, "Enabled", True)
         try:
+            self.btn_reload.Enabled = False
+            self.btn_browse.Enabled = False
+            self.btn_build.Enabled = False
             self.form.Cursor = WinForms.Cursors.WaitCursor
             self._set_status(u"Синхронізація бази...", UITheme.STATUS_INFO)
             WinForms.Application.DoEvents()
+            if self._disposed:
+                return
 
             src_u = to_unicode(source_dir)
             src_cat = IO.Path.Combine(IO.Path.Combine(src_u, u"data"), u"catalog.json")
@@ -3184,11 +3284,21 @@ class StandardPartsForm(object):
             else:
                 self._set_status(u"Базу оновлено! Скопійовано файлів: {0}".format(copied), UITheme.STATUS_OK)
         except Exception as ex:
-            self._set_status(u"Помилка синхронізації бази.", UITheme.STATUS_ERR)
+            if not self._disposed:
+                self._set_status(u"Помилка синхронізації бази.", UITheme.STATUS_ERR)
             print(traceback.format_exc())
-            WinForms.MessageBox.Show(u"Не вдалося оновити базу:\n" + exc_to_unicode(ex), APP_TITLE)
+            if not self._disposed:
+                self._show_msg_box(u"Не вдалося оновити базу:\n" + exc_to_unicode(ex), APP_TITLE)
         finally:
-            self.form.Cursor = prev_cursor
+            self._is_syncing = False
+            if not self._disposed:
+                try:
+                    self.btn_reload.Enabled = prev_reload_en
+                    self.btn_browse.Enabled = prev_browse_en
+                    self.btn_build.Enabled = prev_build_en
+                    self.form.Cursor = prev_cursor
+                except Exception:
+                    pass
 
     def _on_browse_click(self, sender, args):
         dlg = WinForms.FolderBrowserDialog()
@@ -3196,7 +3306,11 @@ class StandardPartsForm(object):
             dlg.Description = u"Оберіть кореневу папку бази стандартних виробів (яка містить папку data)"
             if IO.Directory.Exists(self.source_base_dir):
                 dlg.SelectedPath = self.source_base_dir
-            if dlg.ShowDialog() == WinForms.DialogResult.OK:
+            try:
+                res = dlg.ShowDialog(self.form)
+            except TypeError:
+                res = dlg.ShowDialog()
+            if res == WinForms.DialogResult.OK:
                 self._refresh_database_from_source(dlg.SelectedPath, user_selected=True)
         finally:
             try:
@@ -3208,6 +3322,9 @@ class StandardPartsForm(object):
         self._refresh_database_from_source(self.source_base_dir)
 
     def _on_build_click(self, sender, args):
+        self._commit_all_steppers()
+        if self._has_validation_err or (not getattr(self.btn_build, "Enabled", True)):
+            return
         self._save_current_state()
         prev_cursor = self.form.Cursor
         try:
@@ -3272,7 +3389,7 @@ class StandardPartsForm(object):
                     return
 
                 if builder_key not in BUILDER_REGISTRY:
-                    WinForms.MessageBox.Show(
+                    self._show_msg_box(
                         u"Будівельник '{0}' ще не реалізований.".format(to_unicode(builder_key)),
                         APP_TITLE
                     )
@@ -3323,7 +3440,7 @@ class StandardPartsForm(object):
                 self._record_recent_current()
                 self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
 
-            if self.modeless_mode:
+            if self.modeless_mode or self._need_write_block:
                 _run_sc_write(_do_build)
             else:
                 _do_build()
@@ -3331,7 +3448,7 @@ class StandardPartsForm(object):
             self._set_status(u"Помилка побудови (див. консоль).", UITheme.STATUS_ERR)
             print("=== StandardParts_SC Error ===")
             print(traceback.format_exc())
-            WinForms.MessageBox.Show(u"Помилка побудови:\n" + exc_to_unicode(ex), APP_TITLE)
+            self._show_msg_box(u"Помилка побудови:\n" + exc_to_unicode(ex), APP_TITLE)
         finally:
             self.form.Cursor = prev_cursor
 
@@ -3345,7 +3462,7 @@ class StandardPartsForm(object):
 # ==============================================================================
 # ТОЧКА ВХОДУ СЕСІЇ
 # ==============================================================================
-def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
+def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None, need_write_block=False):
     global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG, _ACTIVE_MODELESS_FORM
 
     if _ACTIVE_MODELESS_FORM is not None:
@@ -3474,7 +3591,8 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
                 form = None
                 try:
                     form = StandardPartsForm(
-                        dm, source_base, state_snapshot, init_warning=init_warning, is_local_mode=is_local_mode
+                        dm, source_base, state_snapshot, init_warning=init_warning,
+                        is_local_mode=is_local_mode, need_write_block=True
                     )
                     _ACTIVE_MODELESS_FORM = form
 
@@ -3484,21 +3602,29 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
                         next_state = None
                         try:
                             reopen = bool(getattr(form, "_reopen_requested", False))
-                            if reopen:
+                            if reopen and form.dm.is_loaded:
                                 next_state = form._collect_state()
                         finally:
                             if _ACTIVE_MODELESS_FORM is form:
                                 _ACTIVE_MODELESS_FORM = None
-                            form.dispose()
+                            form.dispose(dispose_form=False)
                         if reopen and next_state is not None:
                             StateManager.save(next_state)
                             h_re = _get_host_ui_control()
                             if h_re is not None and hasattr(h_re, "BeginInvoke") and hasattr(System, "Action"):
                                 h_re.BeginInvoke(System.Action(
-                                    lambda: run_app(default_base_dir=default_base_dir, local_base_dir=local_base_dir)
+                                    lambda: run_app(
+                                        default_base_dir=default_base_dir,
+                                        local_base_dir=local_base_dir,
+                                        need_write_block=True,
+                                    )
                                 ))
                             else:
-                                run_app(default_base_dir=default_base_dir, local_base_dir=local_base_dir)
+                                run_app(
+                                    default_base_dir=default_base_dir,
+                                    local_base_dir=local_base_dir,
+                                    need_write_block=True,
+                                )
 
                     if hasattr(form.form, "FormClosed"):
                         form.form.FormClosed += _on_modeless_closed
@@ -3545,7 +3671,8 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
                 init_warning = u"Немодальний режим недоступний у цьому середовищі запуску — відкрито модально."
 
         form = StandardPartsForm(
-            dm, source_base, saved_state, init_warning=init_warning, is_local_mode=is_local_mode
+            dm, source_base, saved_state, init_warning=init_warning,
+            is_local_mode=is_local_mode, need_write_block=bool(need_write_block)
         )
         reopen_req = False
         try:
@@ -3557,3 +3684,4 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
             form.dispose()
         if not reopen_req:
             return res
+        need_write_block = bool(need_write_block)

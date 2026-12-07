@@ -63,7 +63,7 @@ _SC_API_NAMES = (
     "CurveSegment", "ITrimmedCurve", "Profile", "Body", "Matrix", "Vector",
     "GetRootPart", "Part", "Component", "DesignBody", "IDesignBody", "IDesignFace",
     "DesignCurve", "IDesignCurve", "DatumPlane", "DatumPlaneCreator",
-    "RevolveFaceOptions", "ExtrudeType", "RevolveFaces", "SplitFace", "ProjectToSolid",
+    "RevolveFaceOptions", "ExtrudeType", "RevolveFaces", "SplitFace", "ProjectToSolid", "ProjectToSolidOptions",
     "Loft", "LoftOptions", "GeometryCommandOptions",
     "FaceSelection", "BodySelection", "ComponentSelection", "CurveSelection", "Selection",
     "Delete", "SetColorOptions", "ColorHelper", "WriteBlock", "Task",
@@ -718,10 +718,16 @@ class GeoPrimitives(object):
                         cir = Circle.Create(lf.frame_at(0.0, 0.0, z_mm), r_target_m)
                         dc = DesignCurve.Create(root, CurveSegment.Create(cir))
                         c_sel = CurveSelection.Create(dc)
-                        try:
-                            ProjectToSolid.Execute(c_sel, f_sel, Selection.Create(root))
-                        except TypeError:
-                            ProjectToSolid.Execute(c_sel, f_sel, Selection.Empty())
+                        if "ProjectToSolidOptions" in globals():
+                            try:
+                                ProjectToSolid.Execute(c_sel, f_sel, Selection.Empty(), ProjectToSolidOptions())
+                            except TypeError:
+                                ProjectToSolid.Execute(c_sel, f_sel, Selection.Create(root))
+                        else:
+                            try:
+                                ProjectToSolid.Execute(c_sel, f_sel, Selection.Create(root))
+                            except TypeError:
+                                ProjectToSolid.Execute(c_sel, f_sel, Selection.Empty())
                     except Exception:
                         pass
                     finally:
@@ -2336,6 +2342,21 @@ class CAEHelper(object):
         return best_face if best_face is not None else candidates[0]
 
     @staticmethod
+    def _resolve_occurrence_bodies(comp, fallback_dbs):
+        """Повертає occurrence-тіла з Component.Content.Bodies у збірці або fallback_dbs."""
+        if comp is not None:
+            try:
+                content = getattr(comp, "Content", None)
+                bodies = getattr(content, "Bodies", None) if content is not None else None
+                if bodies is not None:
+                    occ_list = list(bodies)
+                    if len(occ_list) > 0:
+                        return occ_list
+            except Exception:
+                pass
+        return fallback_dbs
+
+    @staticmethod
     def create_pretension_ns(design_bodies, pretension_spec):
         """Створює Named Selection (групу граней) під Bolt Pretension для масиву або одиночного кріплення."""
         if (
@@ -2396,13 +2417,15 @@ class CAEHelper(object):
                 CAEHelper._set_white_color(created_dbs)
 
             if create_ns and created_dbs:
+                ns_src = CAEHelper._resolve_occurrence_bodies(created_comp, created_dbs)
                 ns_list = List[IDesignBody]()
-                for db in created_dbs:
+                for db in ns_src:
                     ns_list.Add(db)
                 BodySelection.Create(ns_list).CreateAGroup(u"NS_" + to_unicode(group_name))
 
             if pretension_spec and created_dbs:
-                CAEHelper.create_pretension_ns(created_dbs, pretension_spec)
+                pt_src = CAEHelper._resolve_occurrence_bodies(created_comp, created_dbs)
+                CAEHelper.create_pretension_ns(pt_src, pretension_spec)
 
             return created_dbs
         except Exception:
@@ -2446,15 +2469,29 @@ class CAEHelper(object):
             if gasket_dbs and HAS_CLR and Drawing is not None:
                 CAEHelper._set_color(gasket_dbs, Drawing.Color.FromArgb(95, 108, 124))
 
+            fast_comp = None
             if fastener_items:
                 fast_part = Part.Create(root.Document, u"Кріплення")
-                Component.Create(asm_part, fast_part)
+                fast_comp = Component.Create(asm_part, fast_part)
                 for b_name, mod_body in fastener_items:
                     created_fast.extend(CAEHelper._create_design_bodies(fast_part, b_name, mod_body))
                 CAEHelper._set_white_color(created_fast)
 
             if pretension_spec and created_fast:
-                CAEHelper.create_pretension_ns(created_fast, pretension_spec)
+                occ_fast_comp = fast_comp
+                try:
+                    for ch in getattr(asm_comp, "Components", []) or []:
+                        ch_tpl = getattr(ch, "Template", None)
+                        ch_cnt = getattr(ch, "Content", None)
+                        ch_mst = getattr(ch_cnt, "Master", None) if ch_cnt is not None else None
+                        ch_name = to_unicode(getattr(ch, "Name", u""))
+                        if (ch_tpl is fast_part) or (ch_mst is fast_part) or (ch_name == u"Кріплення"):
+                            occ_fast_comp = ch
+                            break
+                except Exception:
+                    pass
+                pt_fast_src = CAEHelper._resolve_occurrence_bodies(occ_fast_comp, created_fast)
+                CAEHelper.create_pretension_ns(pt_fast_src, pretension_spec)
 
             return created_main + created_fast
         except Exception:

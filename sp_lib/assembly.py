@@ -844,7 +844,10 @@ def build_flange_joint(lf, dm, row, options):
         d1_val = req_float(row, u"D1")
         r_pitch = 0.5 * d1_val
         bolt_d = req_float(row, u"bolt")
-        d_hole = opt_float(row, u"d_hole", bolt_d + 2.0, allow_zero=False)
+        if u"d_hole" in row and to_unicode(row.get(u"d_hole", u"")).strip():
+            d_hole = opt_float(row, u"d_hole", bolt_d + 2.0, allow_zero=False)
+        else:
+            d_hole = opt_float(row, u"d", bolt_d + 2.0, allow_zero=False)
         if bolt_d >= d_hole - 1e-4:
             raise ValueError(
                 u"Діаметр болта/шпильки ({0} мм) не менший за отвір фланця d_hole={1} мм.".format(
