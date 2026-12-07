@@ -1727,22 +1727,31 @@ class PartPreviewRenderer(object):
             return (x_off + pt[0] * scale, y_off - pt[1] * scale)
 
         pen_main = ctx["pen_main"]
-        pen_hidden = ctx["pen_hidden"]
         pen_dim = ctx["pen_dim"]
         pen_axis = ctx["pen_axis"]
-        brush_fill = ctx["brush_fill"]
+        brush_hatch = ctx["brush_hatch"]
         brush_dim = ctx["brush_dim"]
         brush_muted = ctx["brush_muted"]
         font_dim = ctx["font_dim"]
         font_sub = ctx["font_sub"]
         sf = ctx["sf_center"]
 
-        body_poly = PartPreviewRenderer._pts([to_px(p) for p in all_m])
-        g.FillPolygon(brush_fill, body_poly)
-        g.DrawPolygon(pen_main, body_poly)
+        # 2D-розріз відводу: штрихуємо лише дві стінки, внутрішній прохід (канал) лишається порожнім
+        w_out_chain = arc_pts(r_w_out, False)
+        w_out_rev = arc_pts(r_w_out, True)
+        w_in_chain = arc_pts(r_w_in, False)
+        outer_wall_poly = PartPreviewRenderer._pts([to_px(p) for p in (outer_chain + w_out_rev)])
+        inner_wall_poly = PartPreviewRenderer._pts([to_px(p) for p in (w_in_chain + inner_chain)])
+        g.FillPolygon(brush_hatch, outer_wall_poly)
+        g.DrawPolygon(pen_main, outer_wall_poly)
+        g.FillPolygon(brush_hatch, inner_wall_poly)
+        g.DrawPolygon(pen_main, inner_wall_poly)
 
-        g.DrawLines(pen_hidden, PartPreviewRenderer._pts([to_px(p) for p in arc_pts(r_w_out, False)]))
-        g.DrawLines(pen_hidden, PartPreviewRenderer._pts([to_px(p) for p in arc_pts(r_w_in, False)]))
+        # Торцеві лінії отвору на обох кінцях відводу
+        p_wo_0, p_wi_0 = to_px(w_out_chain[0]), to_px(w_in_chain[0])
+        p_wo_1, p_wi_1 = to_px(w_out_chain[-1]), to_px(w_in_chain[-1])
+        g.DrawLine(pen_main, p_wo_0[0], p_wo_0[1], p_wi_0[0], p_wi_0[1])
+        g.DrawLine(pen_main, p_wo_1[0], p_wo_1[1], p_wi_1[0], p_wi_1[1])
 
         mid_chain = arc_pts(r_bend, False)
         g.DrawLines(pen_axis, PartPreviewRenderer._pts([to_px(p) for p in mid_chain]))
