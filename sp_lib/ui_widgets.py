@@ -703,6 +703,7 @@ class FlatStepper(object):
         self._repeat_timer = None
         self._repeat_dir = 0
         self._enabled = True
+        self._in_relayout = False
         self.ValueChanged = _PyEventSlot()
         self.btn_minus = None
         self.btn_plus = None
@@ -794,14 +795,31 @@ class FlatStepper(object):
         return fmt.format(float(val))
 
     def _on_paint(self, sender, args):
+        if self.btn_minus is not None and self.btn_plus is not None:
+            sw = int(getattr(sender, "Width", 0))
+            sh = int(getattr(sender, "Height", 0))
+            if sw > 20 and sh > 10:
+                bm_l = int(getattr(self.btn_minus, "Left", 1))
+                bp_r = int(getattr(self.btn_plus, "Right", sw - 1))
+                if bm_l != 1 or bp_r != sw - 1:
+                    self._relayout_children(sw, sh)
         col = UITheme.ACCENT if self._hovered else UITheme.INPUT_BORDER
         pen = Drawing.Pen(col, 1.0)
         div_pen = Drawing.Pen(UITheme.DIVIDER, 1.0)
         try:
             args.Graphics.DrawRectangle(pen, 0, 0, sender.Width - 1, sender.Height - 1)
             if self.btn_minus is not None and self.btn_plus is not None:
-                args.Graphics.DrawLine(div_pen, self.btn_minus.Right, 1, self.btn_minus.Right, sender.Height - 2)
-                args.Graphics.DrawLine(div_pen, self.btn_plus.Left - 1, 1, self.btn_plus.Left - 1, sender.Height - 2)
+                bm_r = getattr(self.btn_minus, "Right", None)
+                if bm_r is None:
+                    bm_loc = self.btn_minus.Location
+                    bm_sz = self.btn_minus.Size
+                    bm_r = (bm_loc.X if hasattr(bm_loc, "X") else bm_loc[0]) + (bm_sz.Width if hasattr(bm_sz, "Width") else bm_sz[0])
+                bp_l = getattr(self.btn_plus, "Left", None)
+                if bp_l is None:
+                    bp_loc = self.btn_plus.Location
+                    bp_l = bp_loc.X if hasattr(bp_loc, "X") else bp_loc[0]
+                args.Graphics.DrawLine(div_pen, bm_r, 1, bm_r, sender.Height - 2)
+                args.Graphics.DrawLine(div_pen, bp_l - 1, 1, bp_l - 1, sender.Height - 2)
         finally:
             pen.Dispose()
             div_pen.Dispose()
@@ -1018,23 +1036,34 @@ class FlatStepper(object):
         return self.panel.Size
 
     def _relayout_children(self, w, h):
-        if self.btn_minus is None or self.btn_plus is None or self.txt is None:
+        if self._in_relayout or self.btn_minus is None or self.btn_plus is None or self.txt is None:
             return
-        btn_w = min(26, max(18, int(w // 4)))
-        bh = max(18, int(h) - 2)
-        self.btn_minus.Location = Drawing.Point(1, 1)
-        self.btn_minus.Size = Drawing.Size(btn_w, bh)
-        self.btn_plus.Location = Drawing.Point(max(btn_w + 8, int(w) - btn_w - 1), 1)
-        self.btn_plus.Size = Drawing.Size(btn_w, bh)
-        th = min(max(16, int(h) - 6), 22)
-        self.txt.Location = Drawing.Point(btn_w + 2, max(2, (int(h) - th) // 2))
-        self.txt.Size = Drawing.Size(max(18, int(w) - 2 * btn_w - 4), th)
+        self._in_relayout = True
+        try:
+            iw = int(w)
+            ih = int(h)
+            bh = max(18, ih - 2)
+            btn_w = min(max(22, bh), max(18, int(iw // 4)))
+            self.btn_minus.Location = Drawing.Point(1, 1)
+            self.btn_minus.Size = Drawing.Size(btn_w, bh)
+            self.btn_plus.Location = Drawing.Point(max(btn_w + 8, iw - btn_w - 1), 1)
+            self.btn_plus.Size = Drawing.Size(btn_w, bh)
+            pref_h = int(getattr(self.txt, "PreferredHeight", 16))
+            th = min(max(14, bh - 2), max(14, pref_h))
+            self.txt.Location = Drawing.Point(btn_w + 2, max(2, (ih - th) // 2))
+            self.txt.Size = Drawing.Size(max(18, iw - 2 * btn_w - 4), th)
+        finally:
+            self._in_relayout = False
 
     def _on_panel_resize(self, sender, args):
         sz = self.panel.Size
         w = int(sz.Width) if hasattr(sz, "Width") else int(sz[0])
         h = int(sz.Height) if hasattr(sz, "Height") else int(sz[1])
         self._relayout_children(w, h)
+
+    def relayout(self):
+        """Примусово вирівнює [-][val][+] після AutoScaleMode.Dpi / PerformLayout."""
+        self._on_panel_resize(self.panel, None)
 
     @Size.setter
     def Size(self, sz):

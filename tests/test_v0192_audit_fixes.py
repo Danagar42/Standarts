@@ -350,6 +350,40 @@ class TestV0192AuditFixes(unittest.TestCase):
         finally:
             sys.modules["System.Drawing"].Font = orig_font
 
+    def test_07_flat_stepper_dpi_child_autoscaling_keeps_plus_button_visible(self):
+        tracker = {"forms": [], "tooltips": [], "timers": [], "fonts": [], "dialogs": [], "messages": []}
+        orig_font = sys.modules["System.Drawing"].Font
+        try:
+            wf_mocks = _make_v019_winforms_mocks(tracker)
+            _pop_ui_modules()
+            with mock.patch.dict(sys.modules, wf_mocks):
+                from sp_lib import ui_widgets as sp_w
+                wf = wf_mocks["System.Windows.Forms"]
+                parent = wf.Panel()
+                st = sp_w.FlatStepper(parent, 188, 234, 88, 0.5, 100.0, decimals=1, inc=0.5)
+
+                # Simulate WinForms AutoScaleMode.Dpi 1.5x: panel becomes 132x36, children get double-scaled
+                st.panel.Width = 132
+                st.panel.Height = 36
+                st.panel.Size = (132, 36)
+                st.btn_minus.Left = 2
+                st.btn_plus.Left = 147
+                st.btn_plus.Right = 197
+
+                # Self-healing on paint restores btn_minus & btn_plus inside [1 .. Width-1]
+                paint_args = types.SimpleNamespace(Graphics=_FakeGraphics())
+                st._on_paint(st.panel, paint_args)
+                bm_x = st.btn_minus.Location[0] if isinstance(st.btn_minus.Location, tuple) else st.btn_minus.Location.X
+                bp_x = st.btn_plus.Location[0] if isinstance(st.btn_plus.Location, tuple) else st.btn_plus.Location.X
+                bp_w = st.btn_plus.Size[0] if isinstance(st.btn_plus.Size, tuple) else st.btn_plus.Size.Width
+                self.assertEqual(bm_x, 1)
+                self.assertEqual(bp_x + bp_w, 131)
+
+                st.dispose()
+                _pop_ui_modules()
+        finally:
+            sys.modules["System.Drawing"].Font = orig_font
+
 
 if __name__ == "__main__":
     unittest.main()

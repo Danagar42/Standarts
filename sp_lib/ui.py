@@ -1343,6 +1343,7 @@ class StandardPartsForm(object):
         f.ResumeLayout(False)
         f.PerformLayout()
         self._dpi_x, self._dpi_y = _detect_dpi_scale(f)
+        self._relayout_all_steppers()
         if self.ui_style == "modern":
             try:
                 wa = WinForms.Screen.FromControl(f).WorkingArea
@@ -3134,8 +3135,8 @@ class StandardPartsForm(object):
     # ==========================================================================
     # ЗБЕРЕЖЕННЯ СТАНУ, ОНОВЛЕННЯ БАЗИ ТА ПОБУДОВА 3D
     # ==========================================================================
-    def _commit_all_steppers(self):
-        """Фіксує ручне введення у всіх FlatStepper перед валідацією, збереженням чи побудовою."""
+    def _iter_steppers(self):
+        """Повертає всі екземпляри FlatStepper у формі та підконтролерах."""
         steppers = [
             getattr(self, "num_length", None),
             getattr(self, "num_wall_t", None),
@@ -3157,8 +3158,21 @@ class StandardPartsForm(object):
                 getattr(self.fkit_ctrl, "num_h", None),
                 getattr(self.fkit_ctrl, "num_len", None),
             ])
-        for st in steppers:
-            if st is not None and hasattr(st, "commit"):
+        return [st for st in steppers if st is not None]
+
+    def _relayout_all_steppers(self):
+        """Вирівнює кнопки [-] та [+] усіх FlatStepper після AutoScaleMode.Dpi."""
+        for st in self._iter_steppers():
+            if hasattr(st, "relayout"):
+                try:
+                    st.relayout()
+                except Exception:
+                    pass
+
+    def _commit_all_steppers(self):
+        """Фіксує ручне введення у всіх FlatStepper перед валідацією, збереженням чи побудовою."""
+        for st in self._iter_steppers():
+            if hasattr(st, "commit"):
                 try:
                     st.commit()
                 except Exception:
