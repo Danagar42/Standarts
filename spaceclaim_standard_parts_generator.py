@@ -1,10 +1,11 @@
 # Python Script, API Version = V252
 # -*- coding: utf-8 -*-
 """
-StandardParts_SC (v0.19.0) — Компактний лаунчер для Ansys SpaceClaim (API V252).
+StandardParts_SC (v0.19.1) — Компактний лаунчер для Ansys SpaceClaim (API V252).
 Уся логіка винесена в пакет `sp_lib/`, що прискорює запуск і кешує модулі та дані в RAM.
 """
 
+import re
 import sys
 
 _PREV_TRACE = None
@@ -28,7 +29,7 @@ import System.IO as IO
 from System.IO import SearchOption
 import System.Text as Text
 
-LAUNCHER_VERSION = u"0.19.0"
+LAUNCHER_VERSION = u"0.19.1"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
 # Постав True лише під час активної розробки sp_lib/, щоб перечитувати модулі без перезапуску SpaceClaim
 DEV_RELOAD_MODULES = False
@@ -52,12 +53,38 @@ REQUIRED_LIB_MODULES = (
     u"ui_fastener_kit.py",
 )
 
+_VER_ASSIGN_RE = re.compile(r'__version__\s*=\s*u?["\']([^"\']+)["\']')
+_VER_DIGITS_RE = re.compile(r"\d+")
+
 
 def _get_app_root():
     local_app = System.Environment.GetFolderPath(
         System.Environment.SpecialFolder.LocalApplicationData
     )
     return IO.Path.Combine(local_app, u"StandardParts_SC")
+
+
+def _parse_version_tuple(ver_str):
+    """Перетворює рядок версії ('0.19.1') у кортеж (0, 19, 1) для коректного порівняння SemVer."""
+    if not ver_str:
+        return None
+    parts = _VER_DIGITS_RE.findall(ver_str)
+    if not parts:
+        return None
+    nums = [int(p) for p in parts[:3]]
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums)
+
+
+def _extract_init_version(init_txt):
+    """Зчитує __version__ із тексту sp_lib/__init__.py."""
+    if not init_txt:
+        return None
+    m = _VER_ASSIGN_RE.search(init_txt)
+    if m is None:
+        return None
+    return _parse_version_tuple(m.group(1))
 
 
 def _read_saved_base_dir():
@@ -77,17 +104,29 @@ def _read_saved_base_dir():
 
 
 def _sync_lib_folder(src_lib, dst_lib):
+    """
+    Рекурсивно синхронізує sp_lib/*.py у локальний кеш.
+    Кореневий __init__.py копіюється строго останнім як маркер завершеного оновлення,
+    щоб при обриві мережі в кеші не лишалася змішана версія модулів.
+    """
     if not IO.Directory.Exists(src_lib):
         return False
     if not IO.Directory.Exists(dst_lib):
         IO.Directory.CreateDirectory(dst_lib)
+
     files = IO.Directory.GetFiles(src_lib, u"*.py", SearchOption.AllDirectories)
     prefix_len = len(src_lib.rstrip(u"\\/")) + 1
     valid_rel = set()
+    root_init_pair = None
+
     for src in files:
         rel = src[prefix_len:]
-        valid_rel.add(rel.lower())
+        rel_low = rel.lower()
+        valid_rel.add(rel_low)
         dst = IO.Path.Combine(dst_lib, rel)
+        if rel_low == u"__init__.py":
+            root_init_pair = (src, dst)
+            continue
         folder = IO.Path.GetDirectoryName(dst)
         if not IO.Directory.Exists(folder):
             IO.Directory.CreateDirectory(folder)
@@ -101,6 +140,11 @@ def _sync_lib_folder(src_lib, dst_lib):
                 IO.File.Delete(existing)
             except Exception:
                 pass
+
+    # Копіюємо __init__.py останнім після всіх модулів та очищення застарілих файлів
+    if root_init_pair is not None:
+        IO.File.Copy(root_init_pair[0], root_init_pair[1], True)
+
     return True
 
 
@@ -110,7 +154,8 @@ def _resolve_lib_root():
     1) Якщо скрипт запущено з локального (не мережевого) диска і поруч є sp_lib/ — використовує його,
        а якщо поруч ще й є data/catalog.json — повертає цю папку як local_data_base.
     2) Інакше використовує локальний кеш %LOCALAPPDATA%\\StandardParts_SC\\Code\\sp_lib
-       (синхронізує з мережевої папки Y: лише на першому запуску або при DEV_RELOAD_MODULES).
+       (синхронізує з мережевої папки Y: лише на першому запуску, при версії кешу < LAUNCHER_VERSION
+       або при DEV_RELOAD_MODULES).
     """
     try:
         script_dir = IO.Path.GetDirectoryName(IO.Path.GetFullPath(__file__))
@@ -137,7 +182,13 @@ def _resolve_lib_root():
     if cache_ready and (not DEV_RELOAD_MODULES):
         try:
             init_txt = IO.File.ReadAllText(IO.Path.Combine(cached_lib, u"__init__.py"), Text.Encoding.UTF8)
-            if LAUNCHER_VERSION not in init_txt:
+            cached_ver = _extract_init_version(init_txt)
+            launcher_ver = _parse_version_tuple(LAUNCHER_VERSION)
+            if cached_ver is not None and launcher_ver is not None:
+                # Дозволяємо новішу версію в кеші (після кнопки «Оновити» у колег із кнопкою Publish as Tool)
+                if cached_ver < launcher_ver:
+                    cache_ready = False
+            elif LAUNCHER_VERSION not in init_txt:
                 cache_ready = False
         except Exception:
             cache_ready = False
@@ -161,20 +212,28 @@ def _resolve_lib_root():
 
 
 def _compute_lib_signature(lib_root):
-    """Обчислює підпис файлів sp_lib/*.py для автоперезавантаження при оновленні коду без рестарту SpaceClaim."""
+    """
+    Обчислює повний підпис файлів sp_lib/*.py (ім'я, розмір, mtime) для надійного
+    автоперезавантаження модулів у RAM навіть при відкаті окремого файлу на старішу версію.
+    """
     sp_dir = IO.Path.Combine(lib_root, u"sp_lib")
     if not IO.Directory.Exists(sp_dir):
-        return (lib_root.lower(), 0, 0)
+        return (lib_root.lower(), ())
     try:
         files = IO.Directory.GetFiles(sp_dir, u"*.py", SearchOption.AllDirectories)
-        max_ticks = 0
+        prefix_len = len(sp_dir.rstrip(u"\\/")) + 1
+        entries = []
         for fp in files:
-            t = IO.File.GetLastWriteTimeUtc(fp).Ticks
-            if t > max_ticks:
-                max_ticks = t
-        return (lib_root.lower(), int(files.Length), int(max_ticks))
+            fi = IO.FileInfo(fp)
+            entries.append((
+                fp[prefix_len:].lower(),
+                int(fi.Length),
+                int(fi.LastWriteTimeUtc.Ticks),
+            ))
+        entries.sort()
+        return (lib_root.lower(), tuple(entries))
     except Exception:
-        return (lib_root.lower(), 0, 0)
+        return (lib_root.lower(), ())
 
 
 def _launch():

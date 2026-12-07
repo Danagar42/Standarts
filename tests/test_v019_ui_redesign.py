@@ -21,7 +21,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from tests.mock_sc_env import install_mock_clr, _FakeGraphics  # noqa: E402
+from tests.mock_sc_env import install_mock_clr, bind_mock_sc_api, _FakeGraphics  # noqa: E402
 from tests.test_wave5_launcher_and_resources import (  # noqa: E402
     _make_wave5_winforms_mocks,
     _pop_ui_modules,
@@ -40,9 +40,21 @@ def _make_v019_winforms_mocks(tracker):
             self.handlers.append(fn)
             return self
 
+        def __isub__(self, fn):
+            try:
+                self.handlers.remove(fn)
+            except ValueError:
+                pass
+            return self
+
         def fire(self, sender, args=None):
             for fn in list(self.handlers):
                 fn(sender, args)
+
+    class _OpenFormsCollection(list):
+        @property
+        def Count(self):
+            return len(self)
 
     orig_form = wf.Form
 
@@ -51,13 +63,18 @@ def _make_v019_winforms_mocks(tracker):
             super(_V019Form, self).__init__()
             self.TopMost = False
             self.MinimumSize = None
+            self.WindowState = 0
+            self.IsDisposed = False
             self.Resize = _EventSlot()
             self.FormClosed = _EventSlot()
             self.shown_modeless = False
+            self.shown_owner = None
             self.activated = False
 
-        def Show(self):
+        def Show(self, owner=None):
             self.shown_modeless = True
+            self.shown_owner = owner
+            self.Visible = True
             fn = tracker.get("show_modeless_fn")
             if fn is not None:
                 fn(self)
@@ -66,13 +83,24 @@ def _make_v019_winforms_mocks(tracker):
             self.activated = True
 
         def Close(self):
+            self.Visible = False
             self.FormClosed.fire(self, None)
 
+        def Dispose(self):
+            self.IsDisposed = True
+            super(_V019Form, self).Dispose()
+
     wf.Form = _V019Form
+    wf.Application = type("App", (), {
+        "DoEvents": staticmethod(lambda: None),
+        "MessageLoop": bool(tracker.get("message_loop", True)),
+        "OpenForms": _OpenFormsCollection(tracker.get("open_forms", [])),
+    })
+    wf.FormWindowState = type("FWS", (), {"Normal": 0, "Minimized": 1, "Maximized": 2})
     wf.FormBorderStyle = type("FBS", (), {"FixedDialog": 3, "Sizable": 4})
     wf.FormStartPosition = type("FSP", (), {"CenterScreen": 1, "CenterParent": 4})
     wf.HorizontalAlignment = type("HA", (), {"Center": 2})
-    wf.DrawItemState = type("DIS", (), {"Selected": 1})
+    wf.DrawItemState = type("DIS", (), {"Selected": 1, "ComboBoxEdit": 4096})
     return wf_mocks
 
 
@@ -300,13 +328,18 @@ class TestV019UiRedesign(unittest.TestCase):
             sys.modules["System.Drawing"].Font = orig_font
 
     def test_6_modeless_single_instance_and_closed_disposal(self):
-        tracker = {"forms": [], "tooltips": [], "timers": [], "fonts": [], "dialogs": [], "messages": []}
         orig_font = sys.modules["System.Drawing"].Font
         try:
+            # 6a. MessageLoop = True: single-instance reuse, restore from Minimized, FormClosed disposal
+            tracker = {
+                "forms": [], "tooltips": [], "timers": [], "fonts": [],
+                "dialogs": [], "messages": [], "message_loop": True, "open_forms": [],
+            }
             wf_mocks = _make_v019_winforms_mocks(tracker)
             _pop_ui_modules()
             with mock.patch.dict(sys.modules, wf_mocks):
                 from sp_lib import ui as sp_ui
+                wf = wf_mocks["System.Windows.Forms"]
                 sp_ui._SESSION_DM = None
                 sp_ui._SESSION_CACHE_DIR = None
                 sp_ui._SESSION_DATA_SIG = None
@@ -321,9 +354,11 @@ class TestV019UiRedesign(unittest.TestCase):
                     self.assertTrue(active.form.shown_modeless)
                     self.assertTrue(active.form.TopMost)
 
-                    # Second run_app activates existing window instead of creating another
+                    # Second run_app restores from Minimized & activates existing window
+                    active.form.WindowState = wf.FormWindowState.Minimized
                     sp_ui.run_app(local_base_dir=ROOT_DIR)
                     self.assertEqual(len(tracker["forms"]), 1)
+                    self.assertEqual(active.form.WindowState, wf.FormWindowState.Normal)
                     self.assertTrue(active.form.activated)
 
                     # Closing disposes and clears _ACTIVE_MODELESS_FORM
@@ -331,6 +366,78 @@ class TestV019UiRedesign(unittest.TestCase):
                     self.assertIsNone(sp_ui._ACTIVE_MODELESS_FORM)
                     self.assertTrue(active._disposed)
                     self.assertTrue(all(f.disposed for f in tracker["fonts"]))
+                _pop_ui_modules()
+
+            # 6b. Background script thread (MessageLoop=False) with SpaceClaim host form: dispatches via BeginInvoke
+            dispatched = []
+
+            class _FakeHostForm(object):
+                IsDisposed = False
+                IsHandleCreated = True
+
+                def BeginInvoke(self, action):
+                    dispatched.append(action)
+                    action()
+
+            host_frm = _FakeHostForm()
+            tracker_bg = {
+                "forms": [], "tooltips": [], "timers": [], "fonts": [],
+                "dialogs": [], "messages": [], "message_loop": False, "open_forms": [host_frm],
+            }
+            wf_mocks_bg = _make_v019_winforms_mocks(tracker_bg)
+            _pop_ui_modules()
+            with mock.patch.dict(sys.modules, wf_mocks_bg):
+                import System as sys_net
+                orig_action = getattr(sys_net, "Action", None)
+                sys_net.Action = lambda fn: fn
+                try:
+                    from sp_lib import ui as sp_ui
+                    sp_ui._SESSION_DM = None
+                    sp_ui._SESSION_CACHE_DIR = None
+                    sp_ui._SESSION_DATA_SIG = None
+                    sp_ui._ACTIVE_MODELESS_FORM = None
+
+                    with mock.patch.object(sp_ui.StateManager, "load", return_value={"modeless_mode": True}), \
+                         mock.patch.object(sp_ui.StateManager, "save"):
+                        sp_ui.run_app(local_base_dir=ROOT_DIR)
+                        self.assertEqual(len(dispatched), 1)
+                        active_bg = sp_ui._ACTIVE_MODELESS_FORM
+                        self.assertIsNotNone(active_bg)
+                        self.assertIs(active_bg.form.shown_owner, host_frm)
+                        active_bg.form.Close()
+                        self.assertIsNone(sp_ui._ACTIVE_MODELESS_FORM)
+                finally:
+                    if orig_action is None:
+                        try:
+                            delattr(sys_net, "Action")
+                        except Exception:
+                            pass
+                    else:
+                        sys_net.Action = orig_action
+                _pop_ui_modules()
+
+            # 6c. No MessageLoop and no host form: safe fallback to modal ShowDialog (no freeze)
+            modal_called = []
+            tracker_fb = {
+                "forms": [], "tooltips": [], "timers": [], "fonts": [],
+                "dialogs": [], "messages": [], "message_loop": False, "open_forms": [],
+                "show_dialog_fn": lambda f: (modal_called.append(f), 1)[1],
+            }
+            wf_mocks_fb = _make_v019_winforms_mocks(tracker_fb)
+            _pop_ui_modules()
+            with mock.patch.dict(sys.modules, wf_mocks_fb):
+                from sp_lib import ui as sp_ui
+                sp_ui._SESSION_DM = None
+                sp_ui._SESSION_CACHE_DIR = None
+                sp_ui._SESSION_DATA_SIG = None
+                sp_ui._ACTIVE_MODELESS_FORM = None
+
+                with mock.patch.object(sp_ui.StateManager, "load", return_value={"modeless_mode": True}), \
+                     mock.patch.object(sp_ui.StateManager, "save"):
+                    sp_ui.run_app(local_base_dir=ROOT_DIR)
+                    self.assertEqual(len(modal_called), 1)
+                    self.assertIsNone(sp_ui._ACTIVE_MODELESS_FORM)
+                    self.assertTrue(all(f.disposed for f in tracker_fb["fonts"]))
                 _pop_ui_modules()
         finally:
             sys.modules["System.Drawing"].Font = orig_font
@@ -445,6 +552,318 @@ class TestV019UiRedesign(unittest.TestCase):
                 _pop_ui_modules()
         finally:
             sys.modules["System.Drawing"].Font = orig_font
+
+    def test_10_v0191_clr_safety_stepper_combo_and_writeblock(self):
+        # 10a. AST audit: no dynamic private/lowercase attributes on non-self objects in sp_lib/ui*.py
+        import glob
+        for path in sorted(glob.glob(os.path.join(ROOT_DIR, "sp_lib", "ui*.py"))):
+            with open(path, "rb") as f:
+                src = f.read().decode("utf-8")
+            tree = ast.parse(src, filename=path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign):
+                    for t in node.targets:
+                        if isinstance(t, ast.Attribute) and (t.attr[0].islower() or t.attr.startswith("_")):
+                            is_safe = isinstance(t.value, ast.Name) and t.value.id in ("self", "UITheme")
+                            self.assertTrue(
+                                is_safe,
+                                "Dynamic attr forbidden on CLR control in {0}:{1}".format(os.path.basename(path), node.lineno),
+                            )
+
+        # 10b. Strict __slots__ WinForms controls (like IronPython CLR) for create_card/update_card_theme/style_flat_combo
+        tracker = {"forms": [], "tooltips": [], "timers": [], "fonts": [], "dialogs": [], "messages": []}
+        orig_font = sys.modules["System.Drawing"].Font
+        try:
+            wf_mocks = _make_v019_winforms_mocks(tracker)
+            wf = wf_mocks["System.Windows.Forms"]
+
+            class _SlotEvent(object):
+                __slots__ = ("handlers",)
+
+                def __init__(self):
+                    self.handlers = []
+
+                def __iadd__(self, fn):
+                    self.handlers.append(fn)
+                    return self
+
+                def __isub__(self, fn):
+                    try:
+                        self.handlers.remove(fn)
+                    except ValueError:
+                        pass
+                    return self
+
+                def fire(self, sender, args=None):
+                    for fn in list(self.handlers):
+                        fn(sender, args)
+
+            class _StrictControls(list):
+                def Add(self, item):
+                    self.append(item)
+                    if hasattr(item, "Parent"):
+                        item.Parent = self._owner
+                    if hasattr(item, "Resize"):
+                        item.Resize.fire(item, None)
+
+                def __init__(self, owner):
+                    super(_StrictControls, self).__init__()
+                    self._owner = owner
+
+            class _StrictPanel(object):
+                __slots__ = (
+                    "Name", "Location", "Size", "BackColor", "ForeColor", "BorderStyle",
+                    "Controls", "Paint", "Resize", "Parent", "Visible", "Enabled",
+                    "Width", "Height", "MouseWheel",
+                )
+
+                def __init__(self):
+                    self.Name = u""
+                    self.Location = (0, 0)
+                    self.Size = (100, 24)
+                    self.Width = 100
+                    self.Height = 24
+                    self.BackColor = None
+                    self.ForeColor = None
+                    self.BorderStyle = 0
+                    self.Parent = None
+                    self.Visible = True
+                    self.Enabled = True
+                    self.Controls = _StrictControls(self)
+                    self.Paint = _SlotEvent()
+                    self.Resize = _SlotEvent()
+                    self.MouseWheel = _SlotEvent()
+
+                def SuspendLayout(self):
+                    pass
+
+                def ResumeLayout(self, *a):
+                    pass
+
+                def Invalidate(self):
+                    pass
+
+            class _StrictItems(list):
+                @property
+                def Count(self):
+                    return len(self)
+
+            class _StrictCombo(object):
+                __slots__ = (
+                    "Name", "Location", "Size", "BackColor", "ForeColor", "FlatStyle",
+                    "DrawMode", "ItemHeight", "DropDownStyle", "Parent", "Visible",
+                    "Enabled", "Focused", "Items", "SelectedIndex", "Font",
+                    "DrawItem", "ParentChanged", "Enter", "Leave", "VisibleChanged",
+                    "LocationChanged", "SizeChanged", "EnabledChanged",
+                )
+
+                def __init__(self):
+                    self.Name = u""
+                    self.Location = (0, 0)
+                    self.Size = (120, 24)
+                    self.BackColor = None
+                    self.ForeColor = None
+                    self.FlatStyle = 0
+                    self.DrawMode = 0
+                    self.ItemHeight = 18
+                    self.DropDownStyle = 2
+                    self.Parent = None
+                    self.Visible = True
+                    self.Enabled = True
+                    self.Focused = False
+                    self.Font = None
+                    self.Items = _StrictItems([u"M16", u"M20"])
+                    self.SelectedIndex = 0
+                    self.DrawItem = _SlotEvent()
+                    self.ParentChanged = _SlotEvent()
+                    self.Enter = _SlotEvent()
+                    self.Leave = _SlotEvent()
+                    self.VisibleChanged = _SlotEvent()
+                    self.LocationChanged = _SlotEvent()
+                    self.SizeChanged = _SlotEvent()
+                    self.EnabledChanged = _SlotEvent()
+
+                def Invalidate(self):
+                    pass
+
+            wf.Panel = _StrictPanel
+            wf.ComboBox = _StrictCombo
+            _pop_ui_modules()
+            with mock.patch.dict(sys.modules, wf_mocks):
+                from sp_lib import preview as sp_prev
+                from sp_lib import ui_widgets as sp_w
+                from sp_lib import ui as sp_ui
+                import System.Drawing as Drawing
+
+                sp_prev.UITheme.apply("light", "modern")
+                root_pnl = wf.Panel()
+                card = sp_w.create_card(root_pnl, 0, 0, 300, 120, u"Картка")
+                sp_w.update_card_theme(card, inner_w=280)
+                self.assertIsNotNone(sp_w._find_child_control(card, sp_w._CARD_TITLE_NAME))
+                self.assertIsNotNone(sp_w._find_child_control(card, sp_w._CARD_DIV_NAME))
+
+                # ComboBox styling is idempotent and DrawItem uses INPUT_BG for ComboBoxEdit
+                cb = wf.ComboBox()
+                sp_w.style_flat_combo(cb)
+                sp_w.style_flat_combo(cb)
+                self.assertEqual(len(cb.DrawItem.handlers), 1)
+                card.Controls.Add(cb)
+                sp_w._attach_combo_parent_border(cb)
+
+                seen_bg = []
+                orig_sb = Drawing.SolidBrush
+                fake_g = types.SimpleNamespace(
+                    FillRectangle=lambda *a: None,
+                    DrawString=lambda *a: None,
+                )
+                with mock.patch.object(Drawing, "SolidBrush", side_effect=lambda c: (seen_bg.append(c), orig_sb(c))[1]):
+                    draw_args = types.SimpleNamespace(
+                        Index=0,
+                        Bounds=types.SimpleNamespace(X=0, Y=0, Width=120, Height=22),
+                        State=int(wf.DrawItemState.Selected) | int(wf.DrawItemState.ComboBoxEdit),
+                        Graphics=fake_g,
+                        Font=Drawing.Font("Segoe UI", 9.0),
+                    )
+                    sp_w._on_flat_combo_draw_item(cb, draw_args)
+                self.assertEqual(seen_bg[0], sp_prev.UITheme.INPUT_BG)
+
+                # FlatStepper handles immediate Resize on Controls.Add + commit()
+                stepper = sp_w.FlatStepper(card, 10, 40, 120, 10.0, 200.0, decimals=1, inc=5.0)
+                stepper.txt.Text = u"75,5"
+                stepper.commit()
+                self.assertEqual(stepper.Value, 75.5)
+                stepper.dispose()
+
+                # _run_sc_write passes SpaceClaim Task delegate (not System.Action) to WriteBlock.ExecuteTask
+                called_wb = []
+
+                class _FakeTask(object):
+                    def __init__(self, fn):
+                        self.fn = fn
+
+                class _FakeWriteBlock(object):
+                    @staticmethod
+                    def ExecuteTask(name, task_obj):
+                        called_wb.append((name, task_obj))
+                        task_obj.fn()
+
+                ran = []
+                with mock.patch.object(sp_ui, "_resolve_write_block", return_value=(_FakeWriteBlock, _FakeTask)):
+                    sp_ui._run_sc_write(lambda: ran.append(True))
+                self.assertEqual(len(ran), 1)
+                self.assertEqual(len(called_wb), 1)
+                self.assertIsInstance(called_wb[0][1], _FakeTask)
+                _pop_ui_modules()
+        finally:
+            sys.modules["System.Drawing"].Font = orig_font
+
+    def test_11_v0191_geometry_and_launcher_cache(self):
+        import importlib.util
+        import shutil
+        import tempfile
+        from sp_lib import builders, builders_extra, builders_npp
+        from tests.test_wave5_launcher_and_resources import _make_dotnet_io_mock
+
+        # 11a. Detailed rolling bearing calls GeoPrimitives.sphere() and returns rings + balls
+        bind_mock_sc_api(builders)
+        lf = builders.LocalFrame.world()
+        row_brg = {u"code": u"6205", u"d": u"25", u"D": u"52", u"B": u"15", u"r": u"1.0"}
+        with mock.patch.object(builders.GeoPrimitives, "sphere", wraps=builders.GeoPrimitives.sphere) as spy_sph:
+            built_brg = builders_extra.build_rolling_bearing(lf, row_brg, {"lod": "FEA", "variant": "detailed"})
+            self.assertGreaterEqual(spy_sph.call_count, 1)
+            self.assertGreaterEqual(len(built_brg), 8)
+
+        # 11b. Seismic anchors HST3 & HDA produce connected single-piece revolved body (no disjoint gap)
+        for kind in (u"hst3", u"hda"):
+            row_anc = {u"size": u"M16", u"d": u"16", u"h_ef": u"85", u"d_drill": u"18", u"anchor_kind": kind}
+            res_anc = builders_npp.build_seismic_anchor(lf, row_anc, {"length": 140.0, "lod": "FEA"})
+            self.assertGreaterEqual(len(res_anc), 1)
+            for _nm, body in res_anc:
+                self.assertFalse(getattr(body, "_disjoint", False), "Disjoint anchor for " + kind)
+
+        # 11c. Launcher SemVer comparison, atomic __init__.py copy order, and full _compute_lib_signature
+        tmp_dir = tempfile.mkdtemp(prefix="sp_v0191_launcher_")
+        try:
+            src_lib = os.path.join(tmp_dir, "src", "sp_lib")
+            dst_lib = os.path.join(tmp_dir, "dst", "sp_lib")
+            os.makedirs(src_lib)
+            with open(os.path.join(src_lib, "__init__.py"), "wb") as f:
+                f.write(b'__version__ = "0.19.1"\n')
+            with open(os.path.join(src_lib, "core.py"), "wb") as f:
+                f.write(b"APP_VERSION = u'0.19.1'\n")
+            with open(os.path.join(src_lib, "ui.py"), "wb") as f:
+                f.write(b"# ui\n")
+
+            io_mod = _make_dotnet_io_mock()
+
+            class _FakeFileInfo(object):
+                def __init__(self, fp):
+                    self.Length = os.path.getsize(fp)
+                    self.LastWriteTimeUtc = io_mod.File.GetLastWriteTimeUtc(fp)
+
+            io_mod.FileInfo = _FakeFileInfo
+            copy_order = []
+            orig_copy = io_mod.File.Copy
+
+            def _tracked_copy(s, d, ov=True):
+                copy_order.append(os.path.basename(d).lower())
+                return orig_copy(s, d, ov)
+
+            io_mod.File.Copy = staticmethod(_tracked_copy)
+
+            launcher_path = os.path.join(ROOT_DIR, "spaceclaim_standard_parts_generator.py")
+            with open(launcher_path, "rb") as f:
+                launcher_src = f.read().decode("utf-8")
+            diag_mod = types.ModuleType("System.Diagnostics")
+
+            class _FakeSW(object):
+                def Start(self):
+                    pass
+
+            diag_mod.Stopwatch = _FakeSW
+            text_mod = types.ModuleType("System.Text")
+            text_mod.Encoding = type("Enc", (), {"UTF8": "utf-8"})
+
+            # Execute only helper definitions (stop before `def _launch():`)
+            cutoff = launcher_src.index("def _launch():")
+            ns = {
+                "__file__": launcher_path,
+                "__name__": "launcher_test",
+            }
+            orig_sys_io = getattr(sys.modules["System"], "IO", None)
+            with mock.patch.dict(sys.modules, {
+                "System.IO": io_mod,
+                "System.Diagnostics": diag_mod,
+                "System.Text": text_mod,
+            }):
+                sys.modules["System"].IO = io_mod
+                try:
+                    exec(compile(launcher_src[:cutoff], launcher_path, "exec"), ns)
+                finally:
+                    if orig_sys_io is not None:
+                        sys.modules["System"].IO = orig_sys_io
+
+            # SemVer helpers
+            self.assertEqual(ns["_parse_version_tuple"](u"0.19.1"), (0, 19, 1))
+            self.assertEqual(ns["_extract_init_version"](u'__version__ = "0.20.0"'), (0, 20, 0))
+            self.assertFalse(ns["_extract_init_version"](u'__version__ = "0.20.0"') < ns["_parse_version_tuple"](u"0.19.1"))
+            self.assertTrue(ns["_extract_init_version"](u'__version__ = "0.19.0"') < ns["_parse_version_tuple"](u"0.19.1"))
+
+            # Atomic copy order: __init__.py strictly last
+            ok = ns["_sync_lib_folder"](src_lib, dst_lib)
+            self.assertTrue(ok)
+            self.assertEqual(copy_order[-1], "__init__.py")
+
+            # Full signature detects rollback of a single file to an older mtime
+            dst_root = os.path.dirname(dst_lib)
+            sig1 = ns["_compute_lib_signature"](dst_root)
+            ui_dst = os.path.join(dst_lib, "ui.py")
+            st = os.stat(ui_dst)
+            os.utime(ui_dst, (st.st_atime - 600, st.st_mtime - 600))
+            sig2 = ns["_compute_lib_signature"](dst_root)
+            self.assertNotEqual(sig1, sig2)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

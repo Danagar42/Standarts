@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Додаткові 3D-будівельники стандартних деталей для StandardParts_SC (v0.17.0):
+Додаткові 3D-будівельники стандартних деталей для StandardParts_SC (v0.19.0):
 - Ексцентричні переходи (ГОСТ 17378-2001)
 - Окремі прокладки (ГОСТ 15180-86, СНП, овальні RTJ, лінзові)
 - Гнуті швелери (ГОСТ 8278-83)
 - Нове кріплення: анкерні болти ГОСТ 24379.1, фланцеві болти/гайки DIN 6921/6923,
   ковпачкові та самоконтрящі гайки, потайні та установчі гвинти, шпонки, штифти, стопорні кільця
-- Обладнання: підшипники кочення, бобишки КВПіА, хомути трубні, вушка стропові,
-  лапи вертикальних апаратів, сідлові опори горизонтальних апаратів.
+- Обладнання: підшипники кочення (з тороїдальними доріжками та точними сферами),
+  бобишки КВПіА, хомути трубні, вушка стропові, лапи вертикальних апаратів, сідлові опори.
 
 УВАГА: Усі класи SpaceClaim API викликаються через LocalFrame / GeoPrimitives
 (які беруть їх із простору імен sp_lib.builders після bind_sc_api()).
@@ -175,7 +175,6 @@ def build_standalone_gasket(lf, row, options):
         return [(u"Прокладка_СНП_DN" + dn_s, body)]
 
     if shape == u"oval":
-        h_half = 0.5 * t_val
         hw = 0.5 * (r_out - r_in)
         r_c = 0.5 * (r_in + r_out)
         bev_z = min(0.32 * t_val, hw * 0.85)
@@ -459,7 +458,6 @@ def build_anchor_bolt(lf, row, options):
     """
     sw = make_stopwatch()
     opts = options or {}
-    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     d_nom = req_float(row, u"d")
     btype = to_unicode(row.get(u"bolt_type", u"straight")).strip().lower()
     raw_len = opts.get("length", opt_float(row, u"def_len", 600.0, allow_zero=False))
@@ -549,7 +547,6 @@ def build_parallel_key(lf, row, options):
     length = resolve_effective_length("parallel_key", row, opts.get("length", opt_float(row, u"def_len", 45.0, allow_zero=False)))
     variant = to_unicode(opts.get("variant", u"A")).strip().upper()
     Geo = _b.GeoPrimitives
-    LF = _b.LocalFrame
 
     if variant == u"B":
         body = Geo.box(lf, -0.5 * b_w, 0.5 * b_w, -0.5 * h_v, 0.5 * h_v, 0.0, length)
@@ -609,7 +606,6 @@ def build_circlip(lf, row, options):
 
     if lod == u"FULL":
         r_lug = max(0.5 * d_hole + 0.8, 0.55 * b_lug)
-        r_mid = 0.5 * (r_in + r_out)
         r_lc = (r_out + 0.15 * r_lug) if rkind == u"external" else max(r_lug + 0.5, r_in - 0.15 * r_lug)
         min_half_ang = math.asin(min(0.95, (r_lug + 0.75) / max(r_lc, r_lug + 1.0)))
         ang_off = max(gap_half + math.radians(6.0), min_half_ang)
@@ -634,8 +630,10 @@ def build_rolling_bearing(lf, row, options):
     Підшипник кочення кульковий радіальний (ГОСТ 8338-75 / ISO 15):
     - variant='solid': суцільне розрахункове кільце d×D×B (під Ansys Rotor/Joint);
     - variant='rings_block': 3 тіла (внутр. кільце + еквівалентний блок кочення + зовн. кільце);
-    - variant='detailed': внутр. кільце + зовн. кільце + масив кульок.
+    - variant='detailed': внутр. і зовн. кільця з тороїдальними доріжками кочення й фасками r
+      та масив точних аналітичних кульок (без фасетування).
     """
+    sw = make_stopwatch()
     opts = options or {}
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     variant = to_unicode(opts.get("variant", u"solid")).strip().lower()
@@ -650,51 +648,83 @@ def build_rolling_bearing(lf, row, options):
     r_o = 0.5 * d_out
     dr = r_o - r_i
 
-    def _ring_body(ri, ro):
-        if lod == u"FULL" and r_ch > 0.15 and r_ch < 0.35 * min(b_w, ro - ri):
-            pts = [
-                (ri + r_ch, 0.0), (ro - r_ch, 0.0), (ro, r_ch),
-                (ro, b_w - r_ch), (ro - r_ch, b_w), (ri + r_ch, b_w),
-                (ri, b_w - r_ch), (ri, r_ch),
-            ]
-            return Geo.revolve_rz_profile(lf, pts)
-        return Geo.hollow_cylinder(lf, ri, ro, 0.0, b_w)
+    def _ring_body(ri, ro, ch_in=0.0, ch_out=0.0):
+        c_in = min(float(ch_in), 0.30 * b_w, 0.35 * (ro - ri)) if ch_in > 0.12 else 0.0
+        c_out = min(float(ch_out), 0.30 * b_w, 0.35 * (ro - ri)) if ch_out > 0.12 else 0.0
+        if c_in <= 0.0 and c_out <= 0.0:
+            return Geo.hollow_cylinder(lf, ri, ro, 0.0, b_w)
+        pts = []
+        if c_in > 0.0:
+            pts.append((ri + c_in, 0.0))
+        else:
+            pts.append((ri, 0.0))
+        if c_out > 0.0:
+            pts.extend([(ro - c_out, 0.0), (ro, c_out), (ro, b_w - c_out), (ro - c_out, b_w)])
+        else:
+            pts.extend([(ro, 0.0), (ro, b_w)])
+        if c_in > 0.0:
+            pts.extend([(ri + c_in, b_w), (ri, b_w - c_in), (ri, c_in)])
+        else:
+            pts.extend([(ri, b_w)])
+        return Geo.revolve_rz_profile(lf, pts)
+
+    ch_mount = r_ch if (lod == u"FULL" and r_ch > 0.15) else 0.0
 
     if variant == u"solid":
-        return [(u"Підшипник_" + code, _ring_body(r_i, r_o))]
-
-    r_m1 = r_i + 0.30 * dr
-    r_m2 = r_o - 0.30 * dr
-    inner_ring = _ring_body(r_i, r_m1)
-    outer_ring = _ring_body(r_m2, r_o)
+        return [(u"Підшипник_" + code, _ring_body(r_i, r_o, ch_in=ch_mount, ch_out=ch_mount))]
 
     if variant == u"rings_block":
-        mid_block = Geo.hollow_cylinder(lf, r_m1, r_m2, 0.1 * b_w, 0.9 * b_w)
+        r_m1 = r_i + 0.30 * dr
+        r_m2 = r_o - 0.30 * dr
+        inner_ring = _ring_body(r_i, r_m1, ch_in=ch_mount, ch_out=0.0)
+        outer_ring = _ring_body(r_m2, r_o, ch_in=0.0, ch_out=ch_mount)
+        mid_block = Geo.hollow_cylinder(lf, r_m1, r_m2, 0.10 * b_w, 0.90 * b_w)
         return [
             (u"Кільце_внутр_" + code, inner_ring),
             (u"Блок_кочення_" + code, mid_block),
             (u"Кільце_зовн_" + code, outer_ring),
         ]
 
-    # Detailed: кільця + масив кульок
+    # Detailed: реалістичні кільця з тороїдальними доріжками кочення + гладкі сферичні кульки
     r_pitch = 0.5 * (r_i + r_o)
-    r_ball = min(0.42 * b_w, 0.28 * dr)
-    n_balls = max(7, min(14, int(round(0.65 * math.pi * r_pitch / max(1.0, r_ball)))))
-    n_seg = 10 if lod == u"FULL" else 6
-    ball_pts = []
-    for k in range(n_seg + 1):
-        ang = -0.5 * math.pi + math.pi * (float(k) / float(n_seg))
-        r_p = 0.0 if (k == 0 or k == n_seg) else r_ball * math.cos(ang)
-        z_p = 0.5 * b_w + r_ball * math.sin(ang)
-        ball_pts.append((r_p, z_p))
-    ball_proto = Geo.revolve_rz_profile(lf, ball_pts)
+    r_ball = min(0.36 * b_w, 0.29 * dr)
+    r_groove = r_ball * 1.02
+
+    # Бортики доріжок кочення (залишаємо достатню товщину стінки під дном жолоба)
+    r_in_land = min(r_pitch - 0.56 * r_ball, r_o - 0.5 * dr - 0.5 * r_ball)
+    r_in_land = max(r_i + 0.28 * dr, r_in_land)
+    r_out_land = max(r_pitch + 0.56 * r_ball, r_i + 0.5 * dr + 0.5 * r_ball)
+    r_out_land = min(r_o - 0.28 * dr, r_out_land)
+
+    ch_det = min(r_ch, 0.22 * b_w, 0.16 * dr) if r_ch > 0.15 else 0.0
+    ch_shld = (0.35 * ch_det) if (lod == u"FULL" and ch_det > 0.3) else 0.0
+    inner_ring = _ring_body(r_i, r_in_land, ch_in=ch_det, ch_out=ch_shld)
+    outer_ring = _ring_body(r_out_land, r_o, ch_in=ch_shld, ch_out=ch_det)
+
+    # Виріз тороїдальних доріжок кочення на обох кільцях
+    if r_pitch > r_groove + 0.2 and (r_pitch - r_groove) > (r_i + 0.3) and (r_pitch + r_groove) < (r_o - 0.3):
+        lf_mid = _b.LocalFrame(
+            (lf.o[0] + 0.5 * b_w * lf.z[0],
+             lf.o[1] + 0.5 * b_w * lf.z[1],
+             lf.o[2] + 0.5 * b_w * lf.z[2]),
+            lf.z, lf.x
+        )
+        groove_torus = Geo.revolve_disk_arc(lf_mid, r_pitch, r_groove, 2.0 * math.pi)
+        inner_ring.Subtract(Geo._body_list([groove_torus.Copy()]))
+        outer_ring.Subtract(Geo._body_list([groove_torus]))
+
+    # Точні сферичні кульки (без фасетування)
+    n_balls = max(7, min(14, int(round(2.0 * math.pi * r_pitch / max(1.0, 3.3 * r_ball)))))
+    ball_proto = Geo.sphere(lf, r_ball, 0.0, 0.0, 0.5 * b_w)
     balls = Geo.clone_body_circle(lf, ball_proto, r_pitch, n_balls, half_step=False)
+
     res = [
         (u"Кільце_внутр_" + code, inner_ring),
         (u"Кільце_зовн_" + code, outer_ring),
     ]
     for idx, bb in enumerate(balls, start=1):
         res.append((u"Кулька_{0}_{1}".format(code, idx), bb))
+    print("[BUILD] Bearing {0} ({1}, {2} balls): {3} ms".format(code, variant, n_balls, sw.ElapsedMilliseconds))
     return res
 
 
@@ -742,7 +772,6 @@ def build_pipe_clamp(lf, row, options):
     h_leg = req_float(row, u"H_leg")
     with_kit = bool(opts.get("aux_opt1", True))
     Geo = _b.GeoPrimitives
-    LF = _b.LocalFrame
 
     r_bend = 0.5 * c_span
     r_wire = 0.5 * d_rod
@@ -783,7 +812,6 @@ def build_lifting_lug(lf, row, options):
     s_th = req_float(row, u"S_thick")
     with_pad = bool(opts.get("aux_opt1", True))
     Geo = _b.GeoPrimitives
-    LF = _b.LocalFrame
 
     # Контур вушка в площині XZ (витягуємо вздовж Y ∈ [-S/2; +S/2])
     lf_xz = lf.xz_plane_frame()
@@ -826,7 +854,6 @@ def build_vessel_lug(lf, row, options):
     rib_gap = req_float(row, u"rib_gap")
     with_pad = bool(opts.get("aux_opt1", True))
     Geo = _b.GeoPrimitives
-    LF = _b.LocalFrame
 
     # 1. Опорна плита Z ∈ [0; s_base], X ∈ [0; L_out], Y ∈ [-B/2; +B/2]
     base = Geo.box(lf, 0.0, L_out, -0.5 * B, 0.5 * B, 0.0, s_base)
@@ -876,7 +903,6 @@ def build_saddle_support(lf, row, options):
     n_bolts = req_int(row, u"n_bolts", min_val=2)
     with_pad = bool(opts.get("aux_opt1", True))
     Geo = _b.GeoPrimitives
-    LF = _b.LocalFrame
 
     r_ves = 0.5 * d_ves
     r_cradle = r_ves + (s_pad if with_pad else 0.0)

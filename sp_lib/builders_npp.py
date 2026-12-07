@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-3D-будівельники для пакету обладнання українських АЕС (v0.18.0):
+3D-будівельники для пакету обладнання українських АЕС (v0.19.0):
 - power_stud: шпильки енергетичні з проточкою та/або осьовим отвором (ГОСТ 9066-75 Б/В/ГД, ГОСТ 20700-75, ОСТ 26-2040-96)
 - seismic_anchor: сейсмостійкі анкери Hilti HST3 / HDA / HIT-RE 500
 - branch_nozzle: приварні штуцери відгалужень (ОСТ 24.125.11-89, ОСТ 34-10-761-97)
@@ -174,23 +174,32 @@ def build_seismic_anchor(lf, row, options):
         bodies_out.append((u"Стрижень_HAS_{0}x{1}".format(to_unicode(row[u"size"]), int(round(length))), rod))
         bodies_out.append((u"Розчин_HIT_RE_{0}".format(to_unicode(row[u"size"])), mortar))
     else:
-        # Розпірний (HST3) або підрізний (HDA) анкер: конус на дні + розпірна гільза + стрижень
+        # Розпірний (HST3) або підрізний (HDA) анкер: єдиний зв'язний профіль (конус + гільза + стрижень)
         l_cone = min(1.5 * d_nom, 0.35 * h_ef)
+        r_slv = 0.5 * max(d_cone, d_drill)
+        z_slv_top = min(-2.0, z_bot + l_cone + l_slv)
+        has_slv = (z_slv_top > z_bot + l_cone + 1.0) and (r_slv > r_rod + 0.2)
+
         pts = [
             (0.0, z_bot),
             (r_cone, z_bot),
             (r_rod, z_bot + l_cone),
+        ]
+        if has_slv:
+            pts.extend([
+                (r_slv, z_bot + l_cone),
+                (r_slv, z_slv_top),
+                (r_rod, z_slv_top),
+            ])
+        pts.extend([
             (r_rod, z_top),
             (0.0, z_top),
-        ]
+        ])
         rod = _b.GeoPrimitives.revolve_rz_profile(lf, pts)
-        r_slv = 0.5 * max(d_cone, d_drill)
-        z_slv_top = min(-2.0, z_bot + l_cone + l_slv)
-        if z_slv_top > z_bot + l_cone + 1.0 and r_slv > r_rod + 0.2:
-            slv = _b.GeoPrimitives.hollow_cylinder(lf, r_rod + 0.05, r_slv, z_bot + l_cone, z_slv_top)
-            rod.Unite(_b.GeoPrimitives._body_list([slv]))
         if do_split and z_top > 6.0:
-            rod = _b.GeoPrimitives.split_shank_faces(lf, rod, r_rod, (2.0, min(t_fix, z_top - 4.0)))
+            z_pt_top = min(t_fix, z_top - 4.0)
+            if z_pt_top > 2.5:
+                rod = _b.GeoPrimitives.split_shank_faces(lf, rod, r_rod, (2.0, z_pt_top))
         bodies_out.append((u"Анкер_{0}_{1}x{2}".format(kind.upper(), to_unicode(row[u"size"]), int(round(length))), rod))
 
     if with_kit:
@@ -363,8 +372,10 @@ def build_anchor_plate(lf, row, options):
         studs = []
         for cx, cy in ((-sx, -sy), (sx, -sy), (sx, sy), (-sx, sy)):
             lf_s = _shift_lf(lf, cx, cy, 0.0)
-            studs.append(_b.GeoPrimitives.cylinder(lf_s, r_st, -l_stud, 0.5))
-            studs.append(_b.GeoPrimitives.cylinder(lf_s, r_hd, -l_stud - h_hd, -l_stud))
+            st_b = _b.GeoPrimitives.cylinder(lf_s, r_st, -l_stud, 0.5)
+            hd_b = _b.GeoPrimitives.cylinder(lf_s, r_hd, -l_stud - h_hd, -l_stud + 0.5)
+            st_b.Unite(_b.GeoPrimitives._body_list([hd_b]))
+            studs.append(st_b)
         plate.Unite(_b.GeoPrimitives._body_list(studs))
 
     name = u"Плита_опорна_{0}x{1}x{2}_{3}отв".format(int(round(b_w)), int(round(l_len)), _fmt_short(t_val), variant)
@@ -409,8 +420,9 @@ def build_tubular_leg_support(lf, row, options):
     r_out = 0.5 * d_pipe
     r_in = r_out - s_pipe
     leg = _b.GeoPrimitives.hollow_cylinder(lf, r_in, r_out, s_base - 0.5, h_top)
-    unite_list = [leg]
+    body.Unite(_b.GeoPrimitives._body_list([leg]))
 
+    unite_list = []
     if with_pad:
         pad = _b.GeoPrimitives.cylinder(lf, 0.5 * d_pad, h_top - 0.5, h_top + s_pad)
         unite_list.append(pad)
@@ -425,7 +437,8 @@ def build_tubular_leg_support(lf, row, options):
                 rf_r = lf_rot.xz_plane_frame()
                 unite_list.append(_b.GeoPrimitives.extrude_polygon_xy(rf_r, pts_r, -0.5 * s_rib, 0.5 * s_rib))
 
-    body.Unite(_b.GeoPrimitives._body_list(unite_list))
+    if unite_list:
+        body.Unite(_b.GeoPrimitives._body_list(unite_list))
     name = u"Опора_стійка_Q{0}кН_H{1}".format(_fmt_short(row[u"load_kn"]), int(round(h_tot)))
     print(u"[BUILD] TubularLeg {0}: {1} ms".format(name, sw.ElapsedMilliseconds))
     return [(name, body)]

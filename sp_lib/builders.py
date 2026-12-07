@@ -4,7 +4,7 @@
 будівельники стандартних деталей (болти, гвинти, шпильки з розрізанням стержня під Bolt Pretension,
 гайки, шайби, фланці з патрубками, труби ГОСТ 8732/10704/EN 10220, відводи ГОСТ 17375,
 переходи ГОСТ 17378, трійники ГОСТ 17376, металопрокат ГОСТ 8240 / 8239 / 26020 / 8509 / 8510 / 8639 / 8645)
-та CAEHelper (v0.14.0).
+та CAEHelper (v0.19.0).
 """
 
 import math
@@ -66,7 +66,7 @@ _SC_API_NAMES = (
     "RevolveFaceOptions", "ExtrudeType", "RevolveFaces", "SplitFace", "ProjectToSolid",
     "Loft", "LoftOptions", "GeometryCommandOptions",
     "FaceSelection", "BodySelection", "ComponentSelection", "CurveSelection", "Selection",
-    "Delete", "SetColorOptions", "ColorHelper",
+    "Delete", "SetColorOptions", "ColorHelper", "WriteBlock", "Task",
 )
 
 
@@ -497,7 +497,7 @@ class GeoPrimitives(object):
     def revolve_disk_arc(lf, r_bend_mm, r_sec_mm, angle_rad):
         """
         Обертає круг радіусом r_sec_mm із центром у (r_bend_mm, 0, 0) у площині XZ
-        навколо осі Z на кут angle_rad (радіани) — для побудови крутовигнутих відводів.
+        навколо осі Z на кут angle_rad (радіани) — для побудови відводів і тороїдальних доріжок.
         """
         if r_bend_mm <= r_sec_mm + 0.1:
             raise ValueError(u"Радіус згину R ({0}) має бути більшим за радіус труби ({1}).".format(r_bend_mm, r_sec_mm))
@@ -536,6 +536,83 @@ class GeoPrimitives(object):
                 new_bodies = [b for b in root.Bodies if b not in existing and b != temp_surf]
                 if not new_bodies:
                     raise RuntimeError(u"RevolveFaces не створив дугове тіло відводу.")
+                rev_db = new_bodies[-1]
+                created_temps.extend(new_bodies)
+
+            return rev_db.Shape.Copy()
+        finally:
+            to_delete = List[IDesignBody]()
+            seen = set()
+            for cand in [temp_surf] + created_temps:
+                if cand is not None and cand not in seen:
+                    seen.add(cand)
+                    try:
+                        if cand in root.Bodies:
+                            to_delete.Add(cand)
+                    except Exception:
+                        pass
+            if to_delete.Count > 0:
+                try:
+                    Delete.Execute(BodySelection.Create(to_delete))
+                except Exception:
+                    pass
+
+    @staticmethod
+    def sphere(lf, radius_mm, cx_mm=0.0, cy_mm=0.0, cz_mm=0.0):
+        """
+        Створює точну аналітичну сферу (обертання істинного півкола на 360° навколо осі Z)
+        без багатогранної апроксимації — одна гладка сферична грань.
+        """
+        r = float(radius_mm)
+        if r <= 1e-4:
+            raise ValueError(u"Радіус сфери має бути > 0 (отримано {0}).".format(radius_mm))
+
+        ox = lf.o[0] + cx_mm * lf.x[0] + cy_mm * lf.y[0] + cz_mm * lf.z[0]
+        oy = lf.o[1] + cx_mm * lf.x[1] + cy_mm * lf.y[1] + cz_mm * lf.z[1]
+        oz = lf.o[2] + cx_mm * lf.x[2] + cy_mm * lf.y[2] + cz_mm * lf.z[2]
+        lf_c = LocalFrame((ox, oy, oz), lf.z, lf.x)
+
+        p_bot = lf_c.pt(0.0, 0.0, -r)
+        p_top = lf_c.pt(0.0, 0.0, r)
+        segs = List[ITrimmedCurve]()
+        if "Interval" in globals():
+            # У системі (u = -z, v = +x) дуга [0; pi] іде від (0, 0, -r) через (+r, 0, 0) до (0, 0, +r)
+            u_dir = Direction.Create(-lf_c.z[0], -lf_c.z[1], -lf_c.z[2])
+            arc_frame = Frame.Create(lf_c.pt(0.0, 0.0, 0.0), u_dir, lf_c.x_dir)
+            arc_circle = Circle.Create(arc_frame, r * MM)
+            segs.Add(CurveSegment.Create(arc_circle, Interval.Create(0.0, math.pi)))
+        else:
+            arc_axis = Direction.Create(-lf_c.y[0], -lf_c.y[1], -lf_c.y[2])
+            segs.Add(CurveSegment.CreateArc(lf_c.pt(0.0, 0.0, 0.0), p_bot, p_top, arc_axis))
+        segs.Add(CurveSegment.Create(p_top, p_bot))
+
+        root = GetRootPart()
+        existing = set(root.Bodies)
+        temp_surf = None
+        created_temps = []
+
+        try:
+            planar = Body.CreatePlanarBody(lf_c.plane_xz(), segs)
+            temp_surf = DesignBody.Create(root, "_Temp_Sphere_Surf", planar)
+
+            opts = RevolveFaceOptions()
+            opts.ExtrudeType = ExtrudeType.ForceIndependent
+            res = RevolveFaces.Execute(
+                FaceSelection.Create(temp_surf.Faces),
+                lf_c.axis_z(),
+                2.0 * math.pi,
+                opts,
+            )
+
+            rev_db = None
+            if res is not None and hasattr(res, "CreatedBodies") and res.CreatedBodies.Count > 0:
+                rev_db = res.CreatedBodies[0]
+                for cb in res.CreatedBodies:
+                    created_temps.append(cb)
+            else:
+                new_bodies = [b for b in root.Bodies if b not in existing and b != temp_surf]
+                if not new_bodies:
+                    raise RuntimeError(u"RevolveFaces не створив сферичне тіло.")
                 rev_db = new_bodies[-1]
                 created_temps.extend(new_bodies)
 
@@ -2123,6 +2200,27 @@ class CAEHelper(object):
     """Створення тіл/збірок у дереві побудови, призначення кольорів та Named Selections."""
 
     @staticmethod
+    def _create_design_bodies(target_part, b_name, mod_body):
+        """
+        Створює DesignBody з Mod.Body; якщо тіло виявилось роз'єднаним (disjoint),
+        безпечно розділяє його через SeparatePieces() на окремі DesignBody.
+        """
+        u_name = to_unicode(b_name)
+        try:
+            return [DesignBody.Create(target_part, u_name, mod_body)]
+        except Exception as ex:
+            err_l = exc_to_unicode(ex).lower()
+            if (u"disjoint" in err_l) and hasattr(mod_body, "SeparatePieces"):
+                pieces = list(mod_body.SeparatePieces())
+                if len(pieces) > 1:
+                    dbs = []
+                    for idx, piece in enumerate(pieces):
+                        p_name = u_name if idx == 0 else u"{0}_{1}".format(u_name, idx + 1)
+                        dbs.append(DesignBody.Create(target_part, p_name, piece))
+                    return dbs
+            raise
+
+    @staticmethod
     def _set_color(design_bodies, color_obj):
         if not design_bodies or color_obj is None:
             return
@@ -2292,8 +2390,7 @@ class CAEHelper(object):
                 target_part = new_part
 
             for b_name, mod_body in body_items:
-                db = DesignBody.Create(target_part, to_unicode(b_name), mod_body)
-                created_dbs.append(db)
+                created_dbs.extend(CAEHelper._create_design_bodies(target_part, b_name, mod_body))
 
             if white_color:
                 CAEHelper._set_white_color(created_dbs)
@@ -2341,10 +2438,10 @@ class CAEHelper(object):
             gasket_dbs = []
             for b_name, mod_body in (main_items or []):
                 u_name = to_unicode(b_name)
-                db = DesignBody.Create(asm_part, u_name, mod_body)
-                created_main.append(db)
+                dbs = CAEHelper._create_design_bodies(asm_part, u_name, mod_body)
+                created_main.extend(dbs)
                 if u_name.startswith(u"Прокладка") or u_name.startswith(u"Gasket"):
-                    gasket_dbs.append(db)
+                    gasket_dbs.extend(dbs)
 
             if gasket_dbs and HAS_CLR and Drawing is not None:
                 CAEHelper._set_color(gasket_dbs, Drawing.Color.FromArgb(95, 108, 124))
@@ -2353,8 +2450,7 @@ class CAEHelper(object):
                 fast_part = Part.Create(root.Document, u"Кріплення")
                 Component.Create(asm_part, fast_part)
                 for b_name, mod_body in fastener_items:
-                    db = DesignBody.Create(fast_part, to_unicode(b_name), mod_body)
-                    created_fast.append(db)
+                    created_fast.extend(CAEHelper._create_design_bodies(fast_part, b_name, mod_body))
                 CAEHelper._set_white_color(created_fast)
 
             if pretension_spec and created_fast:

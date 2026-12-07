@@ -26,6 +26,32 @@ from sp_lib.preview import UITheme
 # Колір м'яких інженерних попереджень (темно-бурштиновий)
 WARN_COLOR = Drawing.Color.FromArgb(180, 95, 0)
 
+# Службові імена дочірніх елементів картки (замість Python-атрибутів на .NET Panel)
+_CARD_TITLE_NAME = u"_card_title_lbl"
+_CARD_DIV_NAME = u"_card_div"
+
+
+def _find_child_control(parent, name):
+    """Знаходить дочірній контрол за .Name (сумісно з WinForms ControlCollection і mock-списками)."""
+    if parent is None:
+        return None
+    ctrls = getattr(parent, "Controls", None)
+    if ctrls is None:
+        return None
+    try:
+        found = ctrls[name]
+        if found is not None:
+            return found
+    except Exception:
+        pass
+    try:
+        for ctrl in ctrls:
+            if getattr(ctrl, "Name", None) == name:
+                return ctrl
+    except Exception:
+        pass
+    return None
+
 
 class _PyEventSlot(object):
     """Легкий IronPython-сумісний слот подій із підтримкою += / -=."""
@@ -144,6 +170,7 @@ def create_card(parent, x, y, w, h, title_text, font_pool=None):
     parent.Controls.Add(pnl)
 
     lbl_t = WinForms.Label()
+    lbl_t.Name = _CARD_TITLE_NAME
     lbl_t.Text = to_unicode(title_text)
     lbl_t.Font = font_pool.get("Segoe UI", 8.5, Drawing.FontStyle.Bold) if font_pool is not None else Drawing.Font("Segoe UI", 8.5, Drawing.FontStyle.Bold)
     lbl_t.ForeColor = UITheme.TEXT_SECONDARY
@@ -152,13 +179,12 @@ def create_card(parent, x, y, w, h, title_text, font_pool=None):
     pnl.Controls.Add(lbl_t)
 
     div = WinForms.Panel()
+    div.Name = _CARD_DIV_NAME
     div.BackColor = UITheme.DIVIDER
     div.Location = Drawing.Point(14, 36)
     div.Size = Drawing.Size(w - 28, 1)
     pnl.Controls.Add(div)
 
-    pnl._card_title_lbl = lbl_t
-    pnl._card_div = div
     return pnl
 
 
@@ -167,10 +193,10 @@ def update_card_theme(pnl, inner_w=None):
     if pnl is None:
         return
     pnl.BackColor = UITheme.CARD_BG
-    lbl = getattr(pnl, "_card_title_lbl", None)
+    lbl = _find_child_control(pnl, _CARD_TITLE_NAME)
     if lbl is not None:
         lbl.ForeColor = UITheme.TEXT_SECONDARY
-    div = getattr(pnl, "_card_div", None)
+    div = _find_child_control(pnl, _CARD_DIV_NAME)
     if div is not None:
         div.BackColor = UITheme.DIVIDER
         if inner_w is not None:
@@ -285,11 +311,19 @@ def _on_flat_combo_draw_item(sender, args):
     state = getattr(args, "State", 0)
     selected_flag = getattr(WinForms, "DrawItemState", None)
     is_sel = False
-    if selected_flag is not None and hasattr(selected_flag, "Selected"):
-        is_sel = bool(int(state) & int(selected_flag.Selected))
+    is_edit = False
+    if selected_flag is not None:
+        if hasattr(selected_flag, "Selected"):
+            is_sel = bool(int(state) & int(selected_flag.Selected))
+        if hasattr(selected_flag, "ComboBoxEdit"):
+            is_edit = bool(int(state) & int(selected_flag.ComboBoxEdit))
 
-    bg_col = UITheme.ACCENT_SOFT if is_sel else UITheme.INPUT_BG
-    fg_col = UITheme.ACCENT if is_sel else UITheme.TEXT_PRIMARY
+    if is_edit:
+        bg_col = UITheme.INPUT_BG
+        fg_col = UITheme.TEXT_PRIMARY if getattr(sender, "Enabled", True) else UITheme.TEXT_SECONDARY
+    else:
+        bg_col = UITheme.ACCENT_SOFT if is_sel else UITheme.INPUT_BG
+        fg_col = UITheme.ACCENT if is_sel else UITheme.TEXT_PRIMARY
 
     bg_brush = Drawing.SolidBrush(bg_col)
     fg_brush = Drawing.SolidBrush(fg_col)
@@ -307,6 +341,63 @@ def _on_flat_combo_draw_item(sender, args):
         sf.Dispose()
 
 
+def _paint_parent_combo_borders(sender, args):
+    """Малює чіткі 1px контури навколо видимих плоских ComboBox усередині контейнера."""
+    if getattr(UITheme, "UI_STYLE", "modern") == "classic":
+        return
+    ctrls = getattr(sender, "Controls", None)
+    if ctrls is None:
+        return
+    g = args.Graphics
+    for ctrl in ctrls:
+        if not isinstance(ctrl, WinForms.ComboBox):
+            continue
+        if not getattr(ctrl, "Visible", True):
+            continue
+        if getattr(ctrl, "FlatStyle", None) != WinForms.FlatStyle.Flat:
+            continue
+        if not getattr(ctrl, "Enabled", True):
+            col = UITheme.DIVIDER
+        elif getattr(ctrl, "Focused", False):
+            col = UITheme.ACCENT
+        else:
+            col = UITheme.INPUT_BORDER
+        pen = Drawing.Pen(col, 1.0)
+        try:
+            g.DrawRectangle(pen, ctrl.Left - 1, ctrl.Top - 1, ctrl.Width + 1, ctrl.Height + 1)
+        finally:
+            pen.Dispose()
+
+
+def _attach_combo_parent_border(cb):
+    """Підписує батьківський контейнер ComboBox на малювання його 1px контуру."""
+    parent = getattr(cb, "Parent", None)
+    if parent is None or not hasattr(parent, "Paint"):
+        return
+    try:
+        parent.Paint -= _paint_parent_combo_borders
+    except Exception:
+        pass
+    parent.Paint += _paint_parent_combo_borders
+    try:
+        parent.Invalidate()
+    except Exception:
+        pass
+
+
+def _on_combo_parent_changed(sender, args):
+    _attach_combo_parent_border(sender)
+
+
+def _invalidate_combo_parent(sender, args):
+    parent = getattr(sender, "Parent", None)
+    if parent is not None and hasattr(parent, "Invalidate"):
+        try:
+            parent.Invalidate()
+        except Exception:
+            pass
+
+
 def style_flat_combo(cb):
     """Застосовує плоский owner-drawn стиль до ComboBox у Modern UI (або системний у Classic)."""
     if getattr(UITheme, "UI_STYLE", "modern") == "classic":
@@ -321,9 +412,55 @@ def style_flat_combo(cb):
     if hasattr(WinForms, "DrawMode") and hasattr(WinForms.DrawMode, "OwnerDrawFixed"):
         cb.DrawMode = WinForms.DrawMode.OwnerDrawFixed
         cb.ItemHeight = max(20, int(getattr(cb, "ItemHeight", 20)))
-        if not getattr(cb, "_flat_draw_bound", False):
-            cb.DrawItem += _on_flat_combo_draw_item
-            cb._flat_draw_bound = True
+        try:
+            cb.DrawItem -= _on_flat_combo_draw_item
+        except Exception:
+            pass
+        cb.DrawItem += _on_flat_combo_draw_item
+
+    if hasattr(cb, "ParentChanged"):
+        try:
+            cb.ParentChanged -= _on_combo_parent_changed
+        except Exception:
+            pass
+        cb.ParentChanged += _on_combo_parent_changed
+    if hasattr(cb, "Enter"):
+        try:
+            cb.Enter -= _invalidate_combo_parent
+        except Exception:
+            pass
+        cb.Enter += _invalidate_combo_parent
+    if hasattr(cb, "Leave"):
+        try:
+            cb.Leave -= _invalidate_combo_parent
+        except Exception:
+            pass
+        cb.Leave += _invalidate_combo_parent
+    if hasattr(cb, "VisibleChanged"):
+        try:
+            cb.VisibleChanged -= _invalidate_combo_parent
+        except Exception:
+            pass
+        cb.VisibleChanged += _invalidate_combo_parent
+    if hasattr(cb, "LocationChanged"):
+        try:
+            cb.LocationChanged -= _invalidate_combo_parent
+        except Exception:
+            pass
+        cb.LocationChanged += _invalidate_combo_parent
+    if hasattr(cb, "SizeChanged"):
+        try:
+            cb.SizeChanged -= _invalidate_combo_parent
+        except Exception:
+            pass
+        cb.SizeChanged += _invalidate_combo_parent
+    if hasattr(cb, "EnabledChanged"):
+        try:
+            cb.EnabledChanged -= _invalidate_combo_parent
+        except Exception:
+            pass
+        cb.EnabledChanged += _invalidate_combo_parent
+    _attach_combo_parent_border(cb)
 
 
 def apply_combo_theme(cb):
@@ -337,6 +474,12 @@ def apply_combo_theme(cb):
         cb.BackColor = UITheme.INPUT_BG
         cb.ForeColor = UITheme.TEXT_PRIMARY
     cb.Invalidate()
+    parent = getattr(cb, "Parent", None)
+    if parent is not None and hasattr(parent, "Invalidate"):
+        try:
+            parent.Invalidate()
+        except Exception:
+            pass
 
 
 def add_combo_row_pair(parent, label_text, y_pos, cb_x=128, cb_w=374):
@@ -354,6 +497,7 @@ def add_combo_row_pair(parent, label_text, y_pos, cb_x=128, cb_w=374):
     cb.Size = Drawing.Size(cb_w, 24)
     style_flat_combo(cb)
     parent.Controls.Add(cb)
+    _attach_combo_parent_border(cb)
     return (lbl, cb)
 
 
@@ -381,15 +525,16 @@ class FlatStepper(object):
         self._repeat_timer = None
         self._repeat_dir = 0
         self.ValueChanged = _PyEventSlot()
+        self.btn_minus = None
+        self.btn_plus = None
+        self.txt = None
 
         self.panel = WinForms.Panel()
+        self.panel.SuspendLayout()
         self.panel.Location = Drawing.Point(int(x), int(y))
         self.panel.Size = Drawing.Size(int(w), 24)
         self.panel.BackColor = UITheme.INPUT_BG
         self.panel.Paint += self._on_paint
-        if hasattr(self.panel, "Resize"):
-            self.panel.Resize += self._on_panel_resize
-        parent.Controls.Add(self.panel)
 
         btn_w = min(26, max(18, int(w // 4)))
         font_txt = font_pool.get("Segoe UI", 8.8) if font_pool is not None else Drawing.Font("Segoe UI", 8.8)
@@ -444,6 +589,10 @@ class FlatStepper(object):
         self.txt.Enter += self._on_enter_hl
         self.panel.Controls.Add(self.txt)
         self._relayout_children(int(w), 24)
+        self.panel.ResumeLayout(False)
+        if hasattr(self.panel, "Resize"):
+            self.panel.Resize += self._on_panel_resize
+        parent.Controls.Add(self.panel)
 
         for ctrl in (self.panel, self.btn_minus, self.btn_plus, self.txt):
             if hasattr(ctrl, "MouseWheel"):
@@ -468,10 +617,15 @@ class FlatStepper(object):
     def _on_paint(self, sender, args):
         col = UITheme.ACCENT if self._hovered else UITheme.INPUT_BORDER
         pen = Drawing.Pen(col, 1.0)
+        div_pen = Drawing.Pen(UITheme.DIVIDER, 1.0)
         try:
             args.Graphics.DrawRectangle(pen, 0, 0, sender.Width - 1, sender.Height - 1)
+            if self.btn_minus is not None and self.btn_plus is not None:
+                args.Graphics.DrawLine(div_pen, self.btn_minus.Right, 1, self.btn_minus.Right, sender.Height - 2)
+                args.Graphics.DrawLine(div_pen, self.btn_plus.Left - 1, 1, self.btn_plus.Left - 1, sender.Height - 2)
         finally:
             pen.Dispose()
+            div_pen.Dispose()
 
     def _on_minus(self, sender, args):
         self.Value = self._value - self._inc
@@ -563,6 +717,10 @@ class FlatStepper(object):
             self.txt.Text = self._fmt_val(self._value)
             return
         self.Value = parsed
+
+    def commit(self):
+        """Публічна фіксація ручного введення (наприклад, перед побудовою по Enter)."""
+        self._commit_text()
 
     def _on_enter_hl(self, sender, args):
         self._hovered = True
@@ -672,6 +830,8 @@ class FlatStepper(object):
         return self.panel.Size
 
     def _relayout_children(self, w, h):
+        if self.btn_minus is None or self.btn_plus is None or self.txt is None:
+            return
         btn_w = min(26, max(18, int(w // 4)))
         bh = max(18, int(h) - 2)
         self.btn_minus.Location = Drawing.Point(1, 1)

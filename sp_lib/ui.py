@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Головне вікно (StandardPartsForm) та точка входу сесії (run_app) для StandardParts_SC (v0.16.0).
+Головне вікно (StandardPartsForm) та точка входу сесії (run_app) для StandardParts_SC (v0.19.0).
 Координує розділи каталогу, глобальний швидкий пошук (Ctrl+F), одиночні стандартні вироби
 (кріплення, фланці з патрубками, труби, відводи, переходи, трійники, заглушки, днища, металопрокат),
 контролер фланцевого з'єднання (ui_flange_joint) та контролер кругового кріплення (ui_fastener_kit).
@@ -89,22 +89,69 @@ _SESSION_DATA_SIG = None
 _ACTIVE_MODELESS_FORM = None
 
 
-def _run_sc_write(action_fn):
-    """Виконує побудову в SpaceClaim WriteBlock (для немодального режиму), або напряму."""
+def _resolve_write_block():
+    """Знаходить SpaceClaim WriteBlock і делегат Task у доступних просторах імен (для побудови з немодального вікна)."""
     wb = globals().get("WriteBlock", None)
-    if wb is None:
-        try:
-            import __main__ as _main_mod
-            wb = getattr(_main_mod, "WriteBlock", None)
-        except Exception:
-            wb = None
-    if wb is not None and hasattr(wb, "ExecuteTask") and hasattr(System, "Action"):
-        try:
-            wb.ExecuteTask(u"StandardParts_SC", System.Action(action_fn))
-            return
-        except Exception:
-            pass
+    if wb is not None:
+        return (wb, globals().get("Task", None))
+    try:
+        from sp_lib import builders as _b_mod
+        wb = getattr(_b_mod, "WriteBlock", None)
+        if wb is not None:
+            return (wb, getattr(_b_mod, "Task", None))
+    except Exception:
+        pass
+    try:
+        import __main__ as _main_mod
+        wb = getattr(_main_mod, "WriteBlock", None)
+        if wb is not None:
+            return (wb, getattr(_main_mod, "Task", None))
+    except Exception:
+        pass
+    try:
+        import SpaceClaim.Api.V252 as _sc_api
+        wb = getattr(_sc_api, "WriteBlock", None)
+        if wb is not None:
+            return (wb, getattr(_sc_api, "Task", None))
+    except Exception:
+        pass
+    return (None, None)
+
+
+def _run_sc_write(action_fn):
+    """Виконує побудову в SpaceClaim WriteBlock через делегат SpaceClaim Task (для немодального режиму), або напряму."""
+    wb, sc_task = _resolve_write_block()
+    if wb is not None and hasattr(wb, "ExecuteTask"):
+        if sc_task is None:
+            try:
+                import SpaceClaim.Api.V252 as _sc_api
+                sc_task = getattr(_sc_api, "Task", None)
+            except Exception:
+                sc_task = None
+        if sc_task is not None:
+            wb.ExecuteTask(u"StandardParts_SC", sc_task(action_fn))
+        else:
+            wb.ExecuteTask(u"StandardParts_SC", action_fn)
+        return
     action_fn()
+
+
+def _get_host_ui_control():
+    """Повертає живий WinForms-контрол головного UI-потоку SpaceClaim для безпечного BeginInvoke."""
+    try:
+        open_forms = WinForms.Application.OpenForms
+        if open_forms is not None and open_forms.Count > 0:
+            for i in range(open_forms.Count):
+                frm = open_forms[i]
+                if (
+                    frm is not None
+                    and (not getattr(frm, "IsDisposed", False))
+                    and bool(getattr(frm, "IsHandleCreated", False))
+                ):
+                    return frm
+    except Exception:
+        pass
+    return None
 
 
 def _compute_data_signature(data_base_dir):
@@ -155,6 +202,7 @@ def _update_session_dm_cache(dm, data_base_dir):
     _SESSION_DM = dm
     _SESSION_CACHE_DIR = to_unicode(data_base_dir)
     _SESSION_DATA_SIG = _compute_data_signature(data_base_dir)
+
 
 ELBOW_ANGLE_ITEMS = [
     (90.0, u"90°"),
@@ -2045,7 +2093,6 @@ class StandardPartsForm(object):
 
         std_meta = self.current_standards[std_idx]
         bkey = str(std_meta.get("builder", ""))
-        has_len = bool(std_meta.get("has_length", False))
 
         # 1. Фланці (одиночний або з'єднання)
         if bkey == "flange":
@@ -3301,16 +3348,38 @@ class StandardPartsForm(object):
 def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
     global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG, _ACTIVE_MODELESS_FORM
 
-    if _ACTIVE_MODELESS_FORM is not None and not getattr(_ACTIVE_MODELESS_FORM, "_disposed", True):
+    if _ACTIVE_MODELESS_FORM is not None:
+        is_alive = False
         try:
-            f_act = _ACTIVE_MODELESS_FORM.form
-            if hasattr(f_act, "Activate"):
-                f_act.Activate()
-            if hasattr(f_act, "BringToFront"):
-                f_act.BringToFront()
-            return 0
+            f_act = getattr(_ACTIVE_MODELESS_FORM, "form", None)
+            if (
+                f_act is not None
+                and (not getattr(_ACTIVE_MODELESS_FORM, "_disposed", True))
+                and (not getattr(f_act, "IsDisposed", False))
+                and bool(getattr(f_act, "Visible", False))
+            ):
+                def _activate_existing():
+                    try:
+                        if getattr(f_act, "WindowState", None) == WinForms.FormWindowState.Minimized:
+                            f_act.WindowState = WinForms.FormWindowState.Normal
+                        if hasattr(f_act, "BringToFront"):
+                            f_act.BringToFront()
+                        if hasattr(f_act, "Activate"):
+                            f_act.Activate()
+                    except Exception:
+                        pass
+
+                if bool(getattr(f_act, "InvokeRequired", False)) and hasattr(f_act, "BeginInvoke") and hasattr(System, "Action"):
+                    f_act.BeginInvoke(System.Action(_activate_existing))
+                else:
+                    _activate_existing()
+                is_alive = True
+                startup_mark("Re-activated existing modeless window")
         except Exception:
-            _ACTIVE_MODELESS_FORM = None
+            is_alive = False
+        if is_alive:
+            return 0
+        _ACTIVE_MODELESS_FORM = None
 
     saved_state = StateManager.load()
     startup_mark("State load")
@@ -3392,32 +3461,92 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None):
         startup_mark("DataManager / catalog load")
 
     while True:
+        cur_style = "classic" if saved_state.get("ui_style") == "classic" else "modern"
+        want_modeless = bool(saved_state.get("modeless_mode", False)) and (cur_style == "modern")
+        has_msg_loop = bool(getattr(WinForms.Application, "MessageLoop", False))
+        host_ctrl = _get_host_ui_control()
+
+        if want_modeless and (has_msg_loop or (host_ctrl is not None and hasattr(host_ctrl, "BeginInvoke") and hasattr(System, "Action"))):
+            state_snapshot = dict(saved_state)
+
+            def _open_modeless_on_ui():
+                global _ACTIVE_MODELESS_FORM
+                form = None
+                try:
+                    form = StandardPartsForm(
+                        dm, source_base, state_snapshot, init_warning=init_warning, is_local_mode=is_local_mode
+                    )
+                    _ACTIVE_MODELESS_FORM = form
+
+                    def _on_modeless_closed(sender, args):
+                        global _ACTIVE_MODELESS_FORM
+                        reopen = False
+                        next_state = None
+                        try:
+                            reopen = bool(getattr(form, "_reopen_requested", False))
+                            if reopen:
+                                next_state = form._collect_state()
+                        finally:
+                            if _ACTIVE_MODELESS_FORM is form:
+                                _ACTIVE_MODELESS_FORM = None
+                            form.dispose()
+                        if reopen and next_state is not None:
+                            StateManager.save(next_state)
+                            h_re = _get_host_ui_control()
+                            if h_re is not None and hasattr(h_re, "BeginInvoke") and hasattr(System, "Action"):
+                                h_re.BeginInvoke(System.Action(
+                                    lambda: run_app(default_base_dir=default_base_dir, local_base_dir=local_base_dir)
+                                ))
+                            else:
+                                run_app(default_base_dir=default_base_dir, local_base_dir=local_base_dir)
+
+                    if hasattr(form.form, "FormClosed"):
+                        form.form.FormClosed += _on_modeless_closed
+
+                    owner_frm = _get_host_ui_control()
+                    if owner_frm is not None and owner_frm is not form.form:
+                        try:
+                            form.form.Show(owner_frm)
+                        except Exception:
+                            form.form.TopMost = bool(form.topmost_pinned)
+                            form.form.Show()
+                    else:
+                        try:
+                            form.form.TopMost = bool(form.topmost_pinned)
+                        except Exception:
+                            pass
+                        form.form.Show()
+                except Exception as ex:
+                    if _ACTIVE_MODELESS_FORM is form:
+                        _ACTIVE_MODELESS_FORM = None
+                    if form is not None:
+                        try:
+                            form.dispose()
+                        except Exception:
+                            pass
+                    print("=== StandardParts_SC Modeless Error ===")
+                    print(traceback.format_exc())
+                    try:
+                        WinForms.MessageBox.Show(u"Помилка відкриття вікна:\n" + exc_to_unicode(ex), APP_TITLE)
+                    except Exception:
+                        pass
+
+            if has_msg_loop:
+                _open_modeless_on_ui()
+            else:
+                host_ctrl.BeginInvoke(System.Action(_open_modeless_on_ui))
+            return 0
+
+        if want_modeless:
+            # У фоновому потоці без WinForms MessageLoop і без host-форми Show() зависає — безпечно відкриваємо модально
+            saved_state = dict(saved_state)
+            saved_state["modeless_mode"] = False
+            if init_warning is None:
+                init_warning = u"Немодальний режим недоступний у цьому середовищі запуску — відкрито модально."
+
         form = StandardPartsForm(
             dm, source_base, saved_state, init_warning=init_warning, is_local_mode=is_local_mode
         )
-        if form.modeless_mode and hasattr(form.form, "Show"):
-            _ACTIVE_MODELESS_FORM = form
-            try:
-                form.form.TopMost = bool(form.topmost_pinned)
-            except Exception:
-                pass
-
-            def _on_modeless_closed(sender, args):
-                global _ACTIVE_MODELESS_FORM
-                reopen = bool(getattr(form, "_reopen_requested", False))
-                next_state = form._collect_state() if reopen else None
-                _ACTIVE_MODELESS_FORM = None
-                form.dispose()
-                if reopen and next_state is not None:
-                    # Повторне відкриття у новому режимі (Classic <-> Modern або Modal)
-                    StateManager.save(next_state)
-                    run_app(default_base_dir=default_base_dir, local_base_dir=local_base_dir)
-
-            if hasattr(form.form, "FormClosed"):
-                form.form.FormClosed += _on_modeless_closed
-            form.form.Show()
-            return 0
-
         reopen_req = False
         try:
             res = form.show_dialog()

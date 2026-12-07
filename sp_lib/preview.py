@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Кольорова тема інтерфейсу (UITheme) та векторний 2D-рендерер креслень деталей (GDI+) v0.12.1.
+Кольорова тема інтерфейсу (UITheme) та векторний 2D-рендерер креслень деталей (GDI+) v0.19.0.
 Підтримує: плоскі та пружинні шайби, гайки, болти, гвинти з внутр. шестигранником,
 шпильки (фланцеві та корпусні), фланці (з патрубками), повні фланцеві з'єднання,
 кругові кріпильні вузли без фланців, крутовигнуті відводи, концентричні переходи
@@ -43,13 +43,13 @@ class UITheme(object):
     BORDER_HEADER_BTN = Drawing.Color.FromArgb(78, 97, 124)
 
     CARD_BG = Drawing.Color.White
-    CARD_BORDER = Drawing.Color.FromArgb(216, 223, 232)
-    DIVIDER = Drawing.Color.FromArgb(228, 233, 240)
+    CARD_BORDER = Drawing.Color.FromArgb(204, 214, 226)
+    DIVIDER = Drawing.Color.FromArgb(224, 230, 238)
     SURFACE_ALT = Drawing.Color.FromArgb(248, 250, 252)
     INPUT_BG = Drawing.Color.White
-    INPUT_BORDER = Drawing.Color.FromArgb(196, 206, 219)
+    INPUT_BORDER = Drawing.Color.FromArgb(178, 192, 209)
     CHIP_BG = Drawing.Color.FromArgb(241, 245, 249)
-    CHIP_BORDER = Drawing.Color.FromArgb(203, 213, 225)
+    CHIP_BORDER = Drawing.Color.FromArgb(196, 208, 222)
 
     ACCENT = Drawing.Color.FromArgb(0, 114, 206)
     ACCENT_HOVER = Drawing.Color.FromArgb(0, 94, 174)
@@ -57,7 +57,7 @@ class UITheme(object):
 
     BTN_SEC_BG = Drawing.Color.FromArgb(245, 247, 250)
     BTN_SEC_HOVER = Drawing.Color.FromArgb(231, 237, 244)
-    BTN_SEC_BORDER = Drawing.Color.FromArgb(202, 211, 222)
+    BTN_SEC_BORDER = Drawing.Color.FromArgb(192, 203, 216)
 
     TEXT_PRIMARY = Drawing.Color.FromArgb(28, 37, 48)
     TEXT_SECONDARY = Drawing.Color.FromArgb(95, 109, 126)
@@ -102,13 +102,13 @@ class UITheme(object):
             cls.BORDER_HEADER_BTN = c_rgb(65, 80, 99)
 
             cls.CARD_BG = c_rgb(37, 45, 55)
-            cls.CARD_BORDER = c_rgb(54, 65, 80)
-            cls.DIVIDER = c_rgb(51, 62, 76)
+            cls.CARD_BORDER = c_rgb(60, 73, 89)
+            cls.DIVIDER = c_rgb(54, 66, 80)
             cls.SURFACE_ALT = c_rgb(43, 52, 64)
             cls.INPUT_BG = c_rgb(27, 33, 41)
-            cls.INPUT_BORDER = c_rgb(61, 75, 92)
+            cls.INPUT_BORDER = c_rgb(76, 92, 112)
             cls.CHIP_BG = c_rgb(29, 36, 45)
-            cls.CHIP_BORDER = c_rgb(61, 75, 92)
+            cls.CHIP_BORDER = c_rgb(68, 83, 102)
 
             cls.ACCENT = c_rgb(14, 165, 233)
             cls.ACCENT_HOVER = c_rgb(2, 132, 199)
@@ -116,7 +116,7 @@ class UITheme(object):
 
             cls.BTN_SEC_BG = c_rgb(44, 53, 66)
             cls.BTN_SEC_HOVER = c_rgb(55, 67, 83)
-            cls.BTN_SEC_BORDER = c_rgb(68, 82, 102)
+            cls.BTN_SEC_BORDER = c_rgb(74, 89, 110)
 
             cls.TEXT_PRIMARY = c_rgb(232, 238, 245)
             cls.TEXT_SECONDARY = c_rgb(154, 168, 186)
@@ -147,13 +147,13 @@ class UITheme(object):
             cls.BORDER_HEADER_BTN = c_rgb(78, 97, 124)
 
             cls.CARD_BG = Drawing.Color.White
-            cls.CARD_BORDER = c_rgb(216, 223, 232)
-            cls.DIVIDER = c_rgb(228, 233, 240)
+            cls.CARD_BORDER = c_rgb(204, 214, 226)
+            cls.DIVIDER = c_rgb(224, 230, 238)
             cls.SURFACE_ALT = c_rgb(248, 250, 252)
             cls.INPUT_BG = Drawing.Color.White
-            cls.INPUT_BORDER = c_rgb(196, 206, 219)
+            cls.INPUT_BORDER = c_rgb(178, 192, 209)
             cls.CHIP_BG = c_rgb(241, 245, 249)
-            cls.CHIP_BORDER = c_rgb(203, 213, 225)
+            cls.CHIP_BORDER = c_rgb(196, 208, 222)
 
             cls.ACCENT = c_rgb(0, 114, 206)
             cls.ACCENT_HOVER = c_rgb(0, 94, 174)
@@ -161,7 +161,7 @@ class UITheme(object):
 
             cls.BTN_SEC_BG = c_rgb(245, 247, 250)
             cls.BTN_SEC_HOVER = c_rgb(231, 237, 244)
-            cls.BTN_SEC_BORDER = c_rgb(202, 211, 222)
+            cls.BTN_SEC_BORDER = c_rgb(192, 203, 216)
 
             cls.TEXT_PRIMARY = c_rgb(28, 37, 48)
             cls.TEXT_SECONDARY = c_rgb(95, 109, 126)
@@ -216,7 +216,7 @@ class PartPreviewRenderer(object):
         if hl_key == "angle":
             return (u"θ" in t) or (u"°" in t)
         if hl_key == "size":
-            for tok in (u"Ø", u"D=", u"D =", u"M", u"h=", u"b=", u"DN", u"B=", u"A="):
+            for tok in (u"Ø", u"D=", u"D =", u"M", u"S=", u"S =", u"h=", u"b=", u"DN", u"B=", u"A="):
                 if tok in t:
                     return True
             return False
@@ -773,16 +773,21 @@ class PartPreviewRenderer(object):
         brush_fill, brush_fill_alt = ctx["brush_fill"], ctx["brush_fill_alt"]
         brush_dim, font_dim, sf = ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"]
 
-        cy = float(h) * 0.52
-        x_start = 24.0
-        k_px = 34.0
-        l_px = min(float(w) - 86.0, max(100.0, 100.0 + (length_val / 250.0) * 60.0))
+        pad_l, pad_r = 56.0, 50.0
+        avail_w = max(110.0, float(w) - pad_l - pad_r)
+        k_px = max(36.0, min(58.0, avail_w * 0.21))
+        len_frac = max(0.0, min(1.0, (float(length_val) - 20.0) / 220.0))
+        l_px = max(72.0, min(avail_w - k_px, avail_w * (0.55 + 0.24 * len_frac)))
+        total_px = k_px + l_px
+
+        x_start = pad_l + 0.5 * (avail_w - total_px)
         x_sh = x_start + k_px
         x_end = x_sh + l_px
-        r_head = min(float(h) * 0.21, 40.0)
+        cy = float(h) * 0.51
+        r_head = min(float(h) * 0.215, 52.0)
         r_shank = r_head * max(0.32, min(0.62, d_val / (s_val * 1.15) if s_val > 0 else 0.50))
-        ch = 5.0 if is_full else 0.0
-        c_tip = min(4.0, r_shank * 0.28) if is_full else 0.0
+        ch = min(6.0, r_head * 0.14) if is_full else 0.0
+        c_tip = min(4.5, r_shank * 0.28) if is_full else 0.0
 
         head_poly = PartPreviewRenderer._pts([
             (x_start + ch, cy - r_head), (x_sh, cy - r_head),
@@ -804,26 +809,50 @@ class PartPreviewRenderer(object):
 
         if is_full:
             x_thr = x_sh + l_px * 0.38
-            r_in_thr = max(3.0, r_shank - 2.6)
+            r_in_thr = max(3.0, r_shank - 2.8)
             g.DrawLine(pen_main, x_thr, cy - r_shank, x_thr, cy + r_shank)
             g.DrawLine(pen_thin, x_thr, cy - r_in_thr, x_end - c_tip, cy - r_in_thr)
             g.DrawLine(pen_thin, x_thr, cy + r_in_thr, x_end - c_tip, cy + r_in_thr)
             g.DrawLine(pen_thin, x_end - c_tip, cy - r_shank, x_end - c_tip, cy + r_shank)
 
-        g.DrawLine(pen_axis, x_start - 9.0, cy, x_end + 10.0, cy)
+        g.DrawLine(pen_axis, x_start - 10.0, cy, x_end + 10.0, cy)
 
-        PartPreviewRenderer._draw_dim_h(
-            g, pen_dim, brush_dim, font_dim, sf,
-            x_start, x_sh, 28.0, cy - r_head, cy - r_head,
-            u"k=" + PartPreviewRenderer._fmt(k_val), text_above=True
-        )
-        PartPreviewRenderer._draw_dim_h(
-            g, pen_dim, brush_dim, font_dim, sf,
-            x_sh, x_end, 28.0, cy - r_head, cy - r_shank,
-            u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
-        )
-        g.DrawString(u"S=" + PartPreviewRenderer._fmt(s_val), font_dim, brush_dim, Drawing.PointF(x_start + k_px * 0.5, float(h) - 27.0), sf)
-        g.DrawString(u"M" + PartPreviewRenderer._fmt(d_val), font_dim, brush_dim, Drawing.PointF(x_sh + l_px * 0.5, float(h) - 27.0), sf)
+        y_top_dim = max(24.0, cy - r_head - 20.0)
+        y_bot_dim = min(float(h) - 24.0, cy + r_head + 18.0)
+
+        sf_left = Drawing.StringFormat()
+        sf_left.Alignment = Drawing.StringAlignment.Near
+        sf_left.LineAlignment = Drawing.StringAlignment.Near
+        sf_right = Drawing.StringFormat()
+        sf_right.Alignment = Drawing.StringAlignment.Far
+        sf_right.LineAlignment = Drawing.StringAlignment.Near
+        try:
+            PartPreviewRenderer._draw_dim_h(
+                g, pen_dim, brush_dim, font_dim, sf,
+                x_sh, x_end, y_top_dim, cy - r_head, cy - r_shank,
+                u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
+            )
+            PartPreviewRenderer._draw_dim_h(
+                g, pen_dim, brush_dim, font_dim, sf,
+                x_start, x_sh, y_bot_dim, cy + r_head, cy + r_head,
+                u"k=" + PartPreviewRenderer._fmt(k_val), text_above=False
+            )
+            PartPreviewRenderer._draw_dim_v(
+                g, pen_dim, brush_dim, font_dim, sf_right,
+                cy - r_head, cy + r_head, x_start - 11.0, x_start, x_start,
+                u"S=" + PartPreviewRenderer._fmt(s_val), text_left=True
+            )
+            PartPreviewRenderer._draw_dim_v(
+                g, pen_dim, brush_dim, font_dim, sf_left,
+                cy - r_shank, cy + r_shank, x_end + 11.0, x_end, x_end,
+                u"M" + PartPreviewRenderer._fmt(d_val), text_left=False
+            )
+        finally:
+            for sf_obj in (sf_left, sf_right):
+                try:
+                    sf_obj.Dispose()
+                except Exception:
+                    pass
 
     @staticmethod
     def _draw_eye_bolt(g, w, h, row, lod, ctx):
@@ -921,16 +950,21 @@ class PartPreviewRenderer(object):
         brush_dim, brush_muted = ctx["brush_dim"], ctx["brush_muted"]
         font_dim, font_sub, sf = ctx["font_dim"], ctx["font_sub"], ctx["sf_center"]
 
-        cy = float(h) * 0.52
-        x_start = 24.0
-        k_px = 38.0
-        l_px = min(float(w) - 90.0, max(96.0, 96.0 + (length_val / 200.0) * 64.0))
+        pad_l, pad_r = 56.0, 50.0
+        avail_w = max(110.0, float(w) - pad_l - pad_r)
+        k_px = max(38.0, min(60.0, avail_w * 0.22))
+        len_frac = max(0.0, min(1.0, (float(length_val) - 20.0) / 200.0))
+        l_px = max(72.0, min(avail_w - k_px, avail_w * (0.54 + 0.24 * len_frac)))
+        total_px = k_px + l_px
+
+        x_start = pad_l + 0.5 * (avail_w - total_px)
         x_sh = x_start + k_px
         x_end = x_sh + l_px
-        r_head = min(float(h) * 0.20, 36.0)
+        cy = float(h) * 0.50
+        r_head = min(float(h) * 0.205, 48.0)
         r_shank = r_head * max(0.35, min(0.70, d_val / dk_val if dk_val > 0 else 0.62))
-        ch = 3.5 if is_full else 0.0
-        c_tip = min(4.0, r_shank * 0.28) if is_full else 0.0
+        ch = min(4.5, r_head * 0.11) if is_full else 0.0
+        c_tip = min(4.5, r_shank * 0.28) if is_full else 0.0
 
         head_poly = PartPreviewRenderer._pts([
             (x_start + ch, cy - r_head), (x_sh, cy - r_head),
@@ -962,27 +996,48 @@ class PartPreviewRenderer(object):
             g.DrawLine(pen_thin, x_thr, cy - r_in_thr, x_end - c_tip, cy - r_in_thr)
             g.DrawLine(pen_thin, x_thr, cy + r_in_thr, x_end - c_tip, cy + r_in_thr)
 
-        g.DrawLine(pen_axis, x_start - 9.0, cy, x_end + 10.0, cy)
+        g.DrawLine(pen_axis, x_start - 10.0, cy, x_end + 10.0, cy)
 
-        PartPreviewRenderer._draw_dim_h(
-            g, pen_dim, brush_dim, font_dim, sf,
-            x_start, x_sh, 28.0, cy - r_head, cy - r_head,
-            u"k=" + PartPreviewRenderer._fmt(k_val), text_above=True
-        )
-        PartPreviewRenderer._draw_dim_h(
-            g, pen_dim, brush_dim, font_dim, sf,
-            x_sh, x_end, 28.0, cy - r_head, cy - r_shank,
-            u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
-        )
-        # Розносимо підписи Ø головки та M/S із гарантованим зазором при великих діаметрах (M42/M48)
-        x_head_lbl = x_start + k_px * 0.5
-        x_shank_lbl = max(x_sh + l_px * 0.5, x_head_lbl + 76.0)
-        x_shank_lbl = min(x_shank_lbl, float(w) - 58.0)
-        g.DrawString(u"Ø" + PartPreviewRenderer._fmt(dk_val), font_dim, brush_dim, Drawing.PointF(x_head_lbl, float(h) - 27.0), sf)
-        g.DrawString(
-            u"M{0}; S={1}".format(PartPreviewRenderer._fmt(d_val), PartPreviewRenderer._fmt(s_val)),
-            font_sub, brush_muted, Drawing.PointF(x_shank_lbl, float(h) - 26.0), sf
-        )
+        y_top_dim = max(24.0, cy - r_head - 20.0)
+        y_bot_dim = min(float(h) - 26.0, cy + r_head + 16.0)
+
+        sf_left = Drawing.StringFormat()
+        sf_left.Alignment = Drawing.StringAlignment.Near
+        sf_left.LineAlignment = Drawing.StringAlignment.Near
+        sf_right = Drawing.StringFormat()
+        sf_right.Alignment = Drawing.StringAlignment.Far
+        sf_right.LineAlignment = Drawing.StringAlignment.Near
+        try:
+            PartPreviewRenderer._draw_dim_h(
+                g, pen_dim, brush_dim, font_dim, sf,
+                x_sh, x_end, y_top_dim, cy - r_head, cy - r_shank,
+                u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
+            )
+            PartPreviewRenderer._draw_dim_h(
+                g, pen_dim, brush_dim, font_dim, sf,
+                x_start, x_sh, y_bot_dim, cy + r_head, cy + r_head,
+                u"k=" + PartPreviewRenderer._fmt(k_val), text_above=False
+            )
+            PartPreviewRenderer._draw_dim_v(
+                g, pen_dim, brush_dim, font_dim, sf_right,
+                cy - r_head, cy + r_head, x_start - 11.0, x_start, x_start,
+                u"Ø" + PartPreviewRenderer._fmt(dk_val), text_left=True
+            )
+            PartPreviewRenderer._draw_dim_v(
+                g, pen_dim, brush_dim, font_dim, sf_left,
+                cy - r_shank, cy + r_shank, x_end + 11.0, x_end, x_end,
+                u"M" + PartPreviewRenderer._fmt(d_val), text_left=False
+            )
+            g.DrawString(
+                u"ключ S=" + PartPreviewRenderer._fmt(s_val),
+                font_sub, brush_muted, Drawing.PointF(x_sh + l_px * 0.5, min(float(h) - 21.0, y_bot_dim + 2.0)), sf
+            )
+        finally:
+            for sf_obj in (sf_left, sf_right):
+                try:
+                    sf_obj.Dispose()
+                except Exception:
+                    pass
 
     @staticmethod
     def _draw_stud(g, w, h, row, lod, length_val, ctx):
@@ -996,11 +1051,13 @@ class PartPreviewRenderer(object):
         font_dim, font_sub, sf = ctx["font_dim"], ctx["font_sub"], ctx["sf_center"]
 
         cy = float(h) * 0.52
-        x0 = 26.0
-        l_px = float(w) - 52.0
+        margin_x = max(28.0, float(w) * 0.09)
+        x0 = margin_x
+        l_px = max(100.0, float(w) - 2.0 * margin_x)
         x1 = x0 + l_px
-        r_sh = min(float(h) * 0.13, 22.0)
+        r_sh = min(float(h) * 0.135, 28.0)
         c = 4.5 if is_full else 0.0
+        y_top_dim = max(24.0, cy - r_sh - 26.0)
 
         stud_poly = PartPreviewRenderer._pts([
             (x0 + c, cy - r_sh), (x1 - c, cy - r_sh),
@@ -1026,12 +1083,12 @@ class PartPreviewRenderer(object):
                 g.DrawLine(pen_thin, x_r_thr, cy + r_in_thr, x1 - c, cy + r_in_thr)
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                x0, x_datum, 28.0, cy - r_sh, cy - r_sh,
+                x0, x_datum, y_top_dim, cy - r_sh, cy - r_sh,
                 u"b₁=" + PartPreviewRenderer._fmt(b1_val), text_above=True
             )
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                x_datum, x1, 28.0, cy - r_sh, cy - r_sh,
+                x_datum, x1, y_top_dim, cy - r_sh, cy - r_sh,
                 u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
             )
         else:
@@ -1046,7 +1103,7 @@ class PartPreviewRenderer(object):
                 g.DrawLine(pen_thin, x1 - c, cy - r_sh, x1 - c, cy + r_sh)
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                x0, x1, 28.0, cy - r_sh, cy - r_sh,
+                x0, x1, y_top_dim, cy - r_sh, cy - r_sh,
                 u"L=" + PartPreviewRenderer._fmt(length_val), text_above=True
             )
 
@@ -1084,8 +1141,8 @@ class PartPreviewRenderer(object):
         brush_hatch, brush_dim, brush_muted = ctx["brush_hatch"], ctx["brush_dim"], ctx["brush_muted"]
         font_dim, font_sub, sf = ctx["font_dim"], ctx["font_sub"], ctx["sf_center"]
 
-        cy = float(h) * 0.47
-        r_max_px = min(float(h) * 0.255, 50.0)
+        cy = float(h) * 0.48
+        r_max_px = min(float(h) * 0.265, 72.0)
         r_bore = 0.5 * eff_bore
         r_rim = 0.5 * d_outer
         r_span = max(1e-4, r_rim - r_bore)
@@ -1106,9 +1163,9 @@ class PartPreviewRenderer(object):
         z_min_body = -h4_val if h4_val > 1e-4 else -b_val
         total_body_mm = max(1e-3, -z_min_body)
         if h4_val > 1e-4:
-            body_px = max(54.0, min(82.0, 48.0 + h4_val * 0.22))
+            body_px = max(54.0, min(92.0, 48.0 + h4_val * 0.24))
         else:
-            body_px = max(24.0, min(42.0, 22.0 + b_val * 0.42))
+            body_px = max(26.0, min(48.0, 22.0 + b_val * 0.46))
         scale_z_body = body_px / total_body_mm
 
         z_face_max = max([0.0] + [p[1] for p in pts])
@@ -1119,7 +1176,7 @@ class PartPreviewRenderer(object):
             face_px = 0.0
             scale_z_face = scale_z_body
 
-        stub_px = max(22.0, min(36.0, 20.0 + stub_l * 0.08)) if has_stub else 0.0
+        stub_px = max(24.0, min(44.0, 22.0 + stub_l * 0.09)) if has_stub else 0.0
         x_prof_left = 68.0
         x_prof_right = float(w) - 66.0
         x_center = 0.5 * (x_prof_left + x_prof_right)
@@ -1175,6 +1232,10 @@ class PartPreviewRenderer(object):
             g.DrawLine(pen_hidden, x_disc_left, y_c + r_d_px, x_base, y_c + r_d_px)
             g.DrawLine(pen_axis, x_disc_left - 5.0, y_c, x_base + 5.0, y_c)
 
+        x_dim_l = max(58.0, x_stub_left - 14.0)
+        x_dim_r = min(float(w) - 54.0, x_face_max + 16.0)
+        y_top_dim = max(22.0, cy - r_max_px - 18.0)
+
         sf_left = Drawing.StringFormat()
         sf_left.Alignment = Drawing.StringAlignment.Near
         sf_left.LineAlignment = Drawing.StringAlignment.Near
@@ -1184,17 +1245,17 @@ class PartPreviewRenderer(object):
         try:
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                x_disc_left, x_base, 25.0, cy - r_max_px, cy - r_max_px,
+                x_disc_left, x_base, y_top_dim, cy - r_max_px, cy - r_max_px,
                 u"b=" + PartPreviewRenderer._fmt(b_val), text_above=True
             )
             PartPreviewRenderer._draw_dim_v(
                 g, pen_dim, brush_dim, font_dim, sf_right,
-                cy - r_d1_px, cy + r_d1_px, 60.0, x_disc_left, x_disc_left,
+                cy - r_d1_px, cy + r_d1_px, x_dim_l, x_disc_left, x_disc_left,
                 u"D₁=" + PartPreviewRenderer._fmt(d1_val), text_left=True
             )
             PartPreviewRenderer._draw_dim_v(
                 g, pen_dim, brush_dim, font_dim, sf_left,
-                cy - r_max_px, cy + r_max_px, float(w) - 56.0, x_base, x_base,
+                cy - r_max_px, cy + r_max_px, x_dim_r, x_base, x_base,
                 u"D=" + PartPreviewRenderer._fmt(d_outer), text_left=False
             )
             if has_stub:
@@ -1288,7 +1349,7 @@ class PartPreviewRenderer(object):
         sf = ctx["sf_center"]
 
         cy = float(h) * 0.50
-        r_max_px = min(float(h) * 0.30, 88.0)
+        r_max_px = min(float(h) * 0.31, 110.0)
         r_bore = 0.5 * eff_bore
         r_rim = 0.5 * d_outer
         r_span = max(1e-4, r_rim - r_bore)
@@ -1984,8 +2045,6 @@ class PartPreviewRenderer(object):
         r_out_px = 0.5 * d_outer * scale
 
         # Повний симетричний розріз (верхня та нижня дуги без центрального шва)
-        n_half = len(pts)
-        # pts: (a_in,0) -> (a_out,0) -> ... -> (0, h_tot) -> (0, h_tot-t) -> ... -> (a_in, h_skirt)
         pole_idx = 0
         for i, p in enumerate(pts):
             if p[0] <= 1e-6:
@@ -2044,7 +2103,7 @@ class PartPreviewRenderer(object):
         font_dim, font_sub, sf = ctx["font_dim"], ctx["font_sub"], ctx["sf_center"]
 
         cy = float(h) * 0.49
-        r_max_px = min(float(h) * 0.28, 56.0)
+        r_max_px = min(float(h) * 0.28, 64.0)
         scale_r = r_max_px / max(1.0, 0.5 * d_outer)
         r2_px = 0.5 * d2_val * scale_r
         r1_px = 0.5 * d1_val * scale_r
@@ -2079,7 +2138,7 @@ class PartPreviewRenderer(object):
         try:
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                x_back, x_base, 24.0, cy - r_max_px, cy - r_max_px,
+                x_back, x_base, max(22.0, cy - r_max_px - 18.0), cy - r_max_px, cy - r_max_px,
                 u"b=" + PartPreviewRenderer._fmt(b_val), text_above=True
             )
             PartPreviewRenderer._draw_dim_v(

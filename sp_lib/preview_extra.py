@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-Додаткові векторні 2D-рендерери (GDI+) для нових стандартів v0.17.0:
+Додаткові векторні 2D-рендерери (GDI+) для стандартів StandardParts_SC (v0.19.0):
 ексцентричні переходи, окремі прокладки, гнуті швелери, анкерні болти,
 фланцеві болти/гайки, ковпачкові та самоконтрящі гайки, потайні та установчі гвинти,
-шпонки, штифти, стопорні кільця, підшипники, бобишки КВПіА, хомути, вушка, опори.
+шпонки, штифти, стопорні кільця, підшипники (із доріжками кочення), бобишки КВПіА,
+хомути, вушка (із точною дотичною дугою R та розмірами), лапи та сідлові опори.
 """
 
 import math
@@ -400,16 +401,19 @@ def _draw_shaft_part(R, g, w, h, bkey, row, lod, length_val, extra, ctx):
 
 
 def _draw_bearing(R, g, w, h, row, extra, ctx):
+    """2D-розріз підшипника кочення (solid / rings_block / detailed із доріжками кочення й фасками)."""
     d_in = R._safe_num(row, u"d", 40.0)
     d_out = R._safe_num(row, u"D", 80.0)
     b_w = R._safe_num(row, u"B", 18.0)
     var = to_unicode(extra.get("variant", u"solid")).strip().lower()
 
-    cx, cy = float(w) * 0.5, float(h) * 0.50
-    ro = min(float(h) * 0.30, 56.0)
-    ri = ro * max(0.32, min(0.72, d_in / max(1.0, d_out)))
-    bw = max(24.0, min(52.0, ro * 2.0 * (b_w / max(1.0, d_out)) * 1.4))
+    cx, cy = float(w) * 0.5, float(h) * 0.51
+    ro = min(float(h) * 0.30, 64.0)
+    ri = ro * max(0.32, min(0.70, d_in / max(1.0, d_out)))
+    bw = max(28.0, min(58.0, ro * 2.0 * (b_w / max(1.0, d_out)) * 1.45))
     xl, xr = cx - 0.5 * bw, cx + 0.5 * bw
+    dr_px = ro - ri
+    ch_px = min(3.5, 0.10 * bw, 0.14 * dr_px)
 
     for sgn in (-1.0, 1.0):
         y1, y2 = cy + sgn * ri, cy + sgn * ro
@@ -417,33 +421,88 @@ def _draw_bearing(R, g, w, h, row, extra, ctx):
         if var == u"solid":
             g.FillRectangle(ctx["brush_hatch"], xl, ya, bw, yb - ya)
             g.DrawRectangle(ctx["pen_main"], xl, ya, bw, yb - ya)
-        else:
+        elif var == u"rings_block":
             dh = (yb - ya) * 0.30
             g.FillRectangle(ctx["brush_hatch"], xl, ya, bw, dh)
             g.DrawRectangle(ctx["pen_main"], xl, ya, bw, dh)
             g.FillRectangle(ctx["brush_hatch"], xl, yb - dh, bw, dh)
             g.DrawRectangle(ctx["pen_main"], xl, yb - dh, bw, dh)
+            g.FillRectangle(ctx["brush_fill_alt"], xl + 3.0, ya + dh, bw - 6.0, yb - ya - 2.0 * dh)
+            g.DrawRectangle(ctx["pen_main"], xl + 3.0, ya + dh, bw - 6.0, yb - ya - 2.0 * dh)
+        else:
+            # Детальний: кільця з дуговими доріжками кочення + кульки
             ym = 0.5 * (ya + yb)
-            rb = min(0.45 * (yb - ya - 2.0 * dh), 0.38 * bw)
-            if var == u"detailed":
-                g.FillEllipse(ctx["brush_fill_alt"], cx - rb, ym - rb, 2.0 * rb, 2.0 * rb)
-                g.DrawEllipse(ctx["pen_main"], cx - rb, ym - rb, 2.0 * rb, 2.0 * rb)
-            else:
-                g.FillRectangle(ctx["brush_fill_alt"], xl + 3.0, ya + dh, bw - 6.0, yb - ya - 2.0 * dh)
-                g.DrawRectangle(ctx["pen_main"], xl + 3.0, ya + dh, bw - 6.0, yb - ya - 2.0 * dh)
+            rb = min(0.36 * bw, 0.29 * dr_px)
+            rg = rb * 1.05
+            land_off = 0.56 * rb
+            half_gw = math.sqrt(max(1.0, rg * rg - land_off * land_off))
+            half_gw = min(half_gw, 0.42 * bw)
+
+            # Внутрішнє кільце (ближче до осі cy) та зовнішнє (далі від осі cy)
+            y_in_edge = y1
+            y_in_land = ym - sgn * land_off
+            y_out_edge = y2
+            y_out_land = ym + sgn * land_off
+
+            def _draw_grooved_ring(y_edge, y_land, is_outer):
+                # Напрямок від центру кульки ym до стінки кільця
+                dir_y = 1.0 if (y_edge > ym) else -1.0
+                # Дуга жолоба від (cx - half_gw, y_land) через дно жолоба до (cx + half_gw, y_land)
+                a0 = math.atan2(y_land - ym, -half_gw)
+                a1 = math.atan2(y_land - ym, half_gw)
+                # Вибираємо короткий шлях дуги через сторону dir_y
+                if dir_y > 0.0:
+                    if a0 < 0.0:
+                        a0 += 2.0 * math.pi
+                    if a1 < 0.0:
+                        a1 += 2.0 * math.pi
+                else:
+                    if a0 > 0.0:
+                        a0 -= 2.0 * math.pi
+                    if a1 > 0.0:
+                        a1 -= 2.0 * math.pi
+                pts = [
+                    (xl + ch_px, y_edge),
+                    (xr - ch_px, y_edge),
+                    (xr, y_edge - dir_y * ch_px),
+                    (xr, y_land),
+                    (cx + half_gw, y_land),
+                ]
+                n_a = 12
+                for k in range(n_a + 1):
+                    ang = a1 + (a0 - a1) * (float(k) / float(n_a))
+                    pts.append((cx + rg * math.cos(ang), ym + rg * math.sin(ang)))
+                pts.extend([
+                    (xl, y_land),
+                    (xl, y_edge - dir_y * ch_px),
+                ])
+                poly = R._pts(pts)
+                g.FillPolygon(ctx["brush_hatch"], poly)
+                g.DrawPolygon(ctx["pen_main"], poly)
+
+            _draw_grooved_ring(y_in_edge, y_in_land, False)
+            _draw_grooved_ring(y_out_edge, y_out_land, True)
+            g.FillEllipse(ctx["brush_fill_alt"], cx - rb, ym - rb, 2.0 * rb, 2.0 * rb)
+            g.DrawEllipse(ctx["pen_main"], cx - rb, ym - rb, 2.0 * rb, 2.0 * rb)
 
     g.DrawLine(ctx["pen_axis"], xl - 12.0, cy, xr + 12.0, cy)
+    y_top_dim = max(22.0, cy - ro - 16.0)
     R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
-                  xl, xr, 24.0, cy - ro, cy - ro, u"B=" + R._fmt(b_w), text_above=True)
+                  xl, xr, y_top_dim, cy - ro, cy - ro, u"B=" + R._fmt(b_w), text_above=True)
     sf_l = Drawing.StringFormat()
     sf_l.Alignment = Drawing.StringAlignment.Near
+    sf_r = Drawing.StringFormat()
+    sf_r.Alignment = Drawing.StringAlignment.Far
     try:
+        R._draw_dim_v(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], sf_r,
+                      cy - ri, cy + ri, xl - 12.0, xl, xl, u"d=" + R._fmt(d_in), text_left=True)
         R._draw_dim_v(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], sf_l,
                       cy - ro, cy + ro, xr + 12.0, xr, xr, u"D=" + R._fmt(d_out), text_left=False)
     finally:
         sf_l.Dispose()
+        sf_r.Dispose()
     g.DrawString(u"d={0}; D={1}; B={2}".format(R._fmt(d_in), R._fmt(d_out), R._fmt(b_w)),
-                 ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 21.0), ctx["sf_center"])
+                 ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 20.0), ctx["sf_center"])
 
 
 def _draw_boss(R, g, w, h, row, length_val, extra, ctx):
@@ -520,26 +579,113 @@ def _draw_pipe_clamp(R, g, w, h, row, extra, ctx):
 
 
 def _draw_lifting_lug(R, g, w, h, row, extra, ctx):
-    cx, y_base = float(w) * 0.5, float(h) - 42.0
-    yc = y_base - 68.0
-    rt = 30.0
-    hb = 48.0
-    poly = R._pts([(cx - hb, y_base), (cx + hb, y_base), (cx + rt, yc), (cx, yc - rt), (cx - rt, yc)])
+    """2D-ескіз монтажного вушка ГОСТ 13716-73 із точною дотичною дугою R, отвором Ø та розмірами."""
+    b_base = max(10.0, R._safe_num(row, u"B_base", 90.0))
+    h_c = max(10.0, R._safe_num(row, u"H_center", 55.0))
+    r_top = max(5.0, R._safe_num(row, u"R_top", 32.0))
+    d_eye = max(4.0, R._safe_num(row, u"d_eye", 26.0))
+    s_th = R._safe_num(row, u"S_thick", 10.0)
+    q_ton = R._safe_num(row, u"q_ton", 1.0)
+    with_pad = bool(extra.get("aux_opt1", True))
+    pad_l = max(b_base, R._safe_num(row, u"pad_L", 1.5 * b_base))
+    pad_s = max(2.0, R._safe_num(row, u"pad_s", 0.6 * s_th))
+
+    hb = 0.5 * b_base
+    dist_t = math.hypot(hb, h_c)
+    th = (math.atan2(-h_c, hb) + math.acos(r_top / dist_t)) if dist_t > (r_top + 1e-3) else 0.0
+
+    # Точний контур вушка: бічні дотичні + плавна верхня дуга радіуса R_top
+    n_arc = 28
+    a_start = th
+    a_end = math.pi - th
+    contour_mm = [(-hb, 0.0), (hb, 0.0)]
+    for k in range(n_arc + 1):
+        ang = a_start + (a_end - a_start) * (float(k) / float(n_arc))
+        contour_mm.append((r_top * math.cos(ang), h_c + r_top * math.sin(ang)))
+
+    tot_w_mm = pad_l if with_pad else max(b_base, 2.0 * r_top)
+    pad_vis_mm = max(pad_s, 0.07 * (h_c + r_top)) if with_pad else 0.0
+    tot_h_mm = (h_c + r_top) + pad_vis_mm
+
+    pad_l_px, pad_r_px, pad_t_px, pad_b_px = 46.0, 56.0, 26.0, 44.0
+    avail_w = max(60.0, float(w) - pad_l_px - pad_r_px)
+    avail_h = max(60.0, float(h) - pad_t_px - pad_b_px)
+    scale = min(avail_w / max(10.0, tot_w_mm), avail_h / max(10.0, tot_h_mm))
+
+    cx = pad_l_px + 0.5 * avail_w
+    y_base = pad_t_px + 0.5 * (avail_h - tot_h_mm * scale) + (h_c + r_top) * scale
+    yc = y_base - h_c * scale
+    r_top_px = r_top * scale
+    r_eye_px = max(4.0, 0.5 * d_eye * scale)
+    hb_px = hb * scale
+
+    def to_px(xm, ym):
+        return (cx + xm * scale, y_base - ym * scale)
+
+    poly = R._pts([to_px(xm, ym) for xm, ym in contour_mm])
     g.FillPolygon(ctx["brush_fill"], poly)
     g.DrawPolygon(ctx["pen_main"], poly)
+
+    # Отвір під строп
     bg = Drawing.SolidBrush(UITheme.PREVIEW_BG)
     try:
-        g.FillEllipse(bg, cx - 14.0, yc - 14.0, 28.0, 28.0)
+        g.FillEllipse(bg, cx - r_eye_px, yc - r_eye_px, 2.0 * r_eye_px, 2.0 * r_eye_px)
     finally:
         bg.Dispose()
-    g.DrawEllipse(ctx["pen_main"], cx - 14.0, yc - 14.0, 28.0, 28.0)
-    if bool(extra.get("aux_opt1", True)):
-        g.FillRectangle(ctx["brush_hatch"], cx - hb - 12.0, y_base, 2.0 * (hb + 12.0), 8.0)
-        g.DrawRectangle(ctx["pen_main"], cx - hb - 12.0, y_base, 2.0 * (hb + 12.0), 8.0)
-    g.DrawLine(ctx["pen_axis"], cx, yc - rt - 8.0, cx, y_base + 14.0)
-    g.DrawString(u"Q={0} т; Ø{1}; S={2}".format(
-        R._fmt(R._safe_num(row, u"q_ton", 4.0)), R._fmt(R._safe_num(row, u"d_eye", 50.0)), R._fmt(R._safe_num(row, u"S_thick", 24.0))
-    ), ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 20.0), ctx["sf_center"])
+    g.DrawEllipse(ctx["pen_main"], cx - r_eye_px, yc - r_eye_px, 2.0 * r_eye_px, 2.0 * r_eye_px)
+
+    # Підкладний лист знизу
+    pad_h_px = 0.0
+    if with_pad:
+        pad_w_px = pad_l * scale
+        pad_h_px = max(5.0, pad_vis_mm * scale)
+        g.FillRectangle(ctx["brush_hatch"], cx - 0.5 * pad_w_px, y_base, pad_w_px, pad_h_px)
+        g.DrawRectangle(ctx["pen_main"], cx - 0.5 * pad_w_px, y_base, pad_w_px, pad_h_px)
+
+    # Осьові лінії
+    g.DrawLine(ctx["pen_axis"], cx, yc - r_top_px - 7.0, cx, y_base + pad_h_px + 6.0)
+    g.DrawLine(ctx["pen_axis"], cx - r_top_px - 6.0, yc, cx + r_top_px + 6.0, yc)
+
+    # Стрілка радіуса R під 135°
+    ang_r = math.radians(135.0)
+    rx_end = cx + r_top_px * math.cos(ang_r)
+    ry_end = yc - r_top_px * math.sin(ang_r)
+    dx_r, dy_r = rx_end - cx, ry_end - yc
+    len_r = max(1.0, math.hypot(dx_r, dy_r))
+    g.DrawLine(ctx["pen_dim"], cx, yc, rx_end, ry_end)
+    R._draw_arrow(g, ctx["brush_dim"], rx_end, ry_end, dx_r / len_r, dy_r / len_r)
+
+    sf_left = Drawing.StringFormat()
+    sf_left.Alignment = Drawing.StringAlignment.Near
+    sf_left.LineAlignment = Drawing.StringAlignment.Near
+    sf_right = Drawing.StringFormat()
+    sf_right.Alignment = Drawing.StringAlignment.Far
+    sf_right.LineAlignment = Drawing.StringAlignment.Near
+    try:
+        g.DrawString(
+            u"R=" + R._fmt(r_top),
+            ctx["font_dim"], ctx["brush_dim"],
+            Drawing.PointF(rx_end - 4.0, ry_end - 11.0), sf_right
+        )
+        x_dim_h = max(cx + hb_px, cx + (0.5 * pad_l * scale if with_pad else hb_px)) + 10.0
+        x_dim_h = min(float(w) - 44.0, x_dim_h)
+        R._draw_dim_v(
+            g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], sf_left,
+            yc, y_base, x_dim_h, cx + r_top_px, cx + hb_px,
+            u"H=" + R._fmt(h_c), text_left=False
+        )
+        y_dim_b = min(float(h) - 24.0, y_base + pad_h_px + 10.0)
+        R._draw_dim_h(
+            g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
+            cx - hb_px, cx + hb_px, y_dim_b, y_base, y_base,
+            u"B=" + R._fmt(b_base), text_above=False
+        )
+        top_txt = u"Q={0} т; Ø{1}; S={2} мм".format(R._fmt(q_ton), R._fmt(d_eye), R._fmt(s_th))
+        g.DrawString(top_txt, ctx["font_sub"], ctx["brush_muted"],
+                     Drawing.PointF(float(w) * 0.5, 6.0), ctx["sf_center"])
+    finally:
+        sf_left.Dispose()
+        sf_right.Dispose()
 
 
 def _draw_vessel_lug(R, g, w, h, row, extra, ctx):
