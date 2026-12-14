@@ -207,6 +207,7 @@ class SearchBarController(object):
         pop_w = int(round(460.0 * self._dpi_x))
         pop_h = cnt * self.lst_results.ItemHeight + 4
         self.pnl_popup.Size = Drawing.Size(pop_w, pop_h)
+        self.lst_results.Location = Drawing.Point(1, 1)
         self.lst_results.Size = Drawing.Size(pop_w - 2, pop_h - 2)
         self.pnl_popup.Visible = True
         self.pnl_popup.BringToFront()
@@ -410,7 +411,13 @@ class SearchBarController(object):
         if args.Index >= len(self._results):
             muted_br = Drawing.SolidBrush(UITheme.TEXT_SECONDARY)
             try:
-                g.DrawString(u"Нічого не знайдено за цим запитом", self._font_sub, muted_br, b.X + 12, b.Y + 11)
+                g.DrawString(
+                    u"Нічого не знайдено за цим запитом",
+                    self._font_sub,
+                    muted_br,
+                    b.X + int(round(12.0 * self._dpi_x)),
+                    b.Y + int(round(11.0 * self._dpi_y)),
+                )
             finally:
                 muted_br.Dispose()
             return
@@ -421,8 +428,8 @@ class SearchBarController(object):
         if badge_txt:
             tw = WinForms.TextRenderer.MeasureText(badge_txt, self._font_badge).Width
             badge_w = min(int(round(130.0 * self._dpi_x)), tw + int(round(12.0 * self._dpi_x)))
-            bx = b.Right - badge_w - 8
-            by = b.Y + 5
+            bx = b.Right - badge_w - int(round(8.0 * self._dpi_x))
+            by = b.Y + int(round(5.0 * self._dpi_y))
             pill_col = UITheme.ACCENT if is_sel else UITheme.CHIP_BG
             txt_col = Drawing.Color.White if is_sel else UITheme.TEXT_SECONDARY
             if (not is_sel) and entry.get("_quick_kind") == "favorite":
@@ -449,16 +456,18 @@ class SearchBarController(object):
         sub_br = Drawing.SolidBrush(UITheme.TEXT_SECONDARY)
         div_pen = Drawing.Pen(UITheme.DIVIDER, 1.0)
         try:
-            title_w = max(80.0, float(b.Width - badge_w - 24))
+            pad_x = int(round(10.0 * self._dpi_x))
+            pad_div = int(round(8.0 * self._dpi_x))
+            title_w = max(80.0 * self._dpi_x, float(b.Width - badge_w - int(round(24.0 * self._dpi_x))))
             g.DrawString(
                 entry["title"], self._font_title, title_br,
-                Drawing.RectangleF(float(b.X + 10), float(b.Y + int(round(4.0 * self._dpi_y))), title_w, 17.0 * self._dpi_y), sf_ell
+                Drawing.RectangleF(float(b.X + pad_x), float(b.Y + int(round(4.0 * self._dpi_y))), title_w, 17.0 * self._dpi_y), sf_ell
             )
             g.DrawString(
                 entry["subtitle"], self._font_sub, sub_br,
-                Drawing.RectangleF(float(b.X + 10), float(b.Y + int(round(21.0 * self._dpi_y))), float(b.Width - 20), 15.0 * self._dpi_y), sf_ell
+                Drawing.RectangleF(float(b.X + pad_x), float(b.Y + int(round(21.0 * self._dpi_y))), float(b.Width - 2 * pad_x), 15.0 * self._dpi_y), sf_ell
             )
-            g.DrawLine(div_pen, b.X + 8, b.Bottom - 1, b.Right - 8, b.Bottom - 1)
+            g.DrawLine(div_pen, b.X + pad_div, b.Bottom - 1, b.Right - pad_div, b.Bottom - 1)
         finally:
             sf_ell.Dispose()
             title_br.Dispose()

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Глобальний швидкий пошук по каталогу StandardParts_SC (v0.16.0).
+Глобальний швидкий пошук по каталогу StandardParts_SC (v0.19.2).
 Підтримує пошук за номером стандарту (ГОСТ/ISO/DIN/EN/АТК), типом виробу,
 типорозміром (M20, DN100, 24П, 80×40, Ø159, IPE 200 тощо), тиском PN фланців,
 а також синонімами та змішаною розкладкою (кирилиця/латиниця).
@@ -649,6 +649,9 @@ class CatalogSearchIndex(object):
 
         scored.sort(key=lambda item: (-item[0], item[1], item[2].get("_order", 999999)))
 
+        limit_i = int(limit)
+        if limit_i <= 0:
+            return []
         results = []
         seen_keys = set()
         for _, _, entry in scored:
@@ -664,7 +667,7 @@ class CatalogSearchIndex(object):
                 continue
             seen_keys.add(dedup_key)
             results.append(entry)
-            if len(results) >= int(limit):
+            if len(results) >= limit_i:
                 break
 
         return results
@@ -692,12 +695,15 @@ def make_quick_item_key(entry):
         mode_tag = u"joint" if bool(entry.get("joint_mode", False)) else u"single"
         return u"flange|{0}|{1}|{2}|{3}|{4}".format(std_id, pipe_lbl, pn_lbl, face_id, mode_tag)
     size_u = to_unicode(entry.get("size", u"")).strip()
+    if builder:
+        return u"item|{0}|{1}|{2}".format(std_id, builder, size_u)
     return u"item|{0}|{1}".format(std_id, size_u)
 
 
 def normalize_quick_items(raw_list, max_items):
     """Очищає, дедуплікує та обмежує список збережених елементів швидкого доступу."""
-    if not isinstance(raw_list, (list, tuple)):
+    max_i = int(max_items)
+    if not isinstance(raw_list, (list, tuple)) or max_i <= 0:
         return []
     out = []
     seen = set()
@@ -715,23 +721,30 @@ def normalize_quick_items(raw_list, max_items):
         item["key"] = key
         seen.add(key)
         out.append(item)
-        if len(out) >= int(max_items):
+        if len(out) >= max_i:
             break
     return out
 
 
 def push_recent_item(recents, entry, max_items=MAX_RECENT_ITEMS):
     """Додає елемент на початок списку Нещодавніх із дедуплікацією та обмеженням довжини."""
+    max_i = int(max_items)
+    if max_i <= 0:
+        return []
     if not isinstance(entry, dict):
-        return normalize_quick_items(recents, max_items)
+        return normalize_quick_items(recents, max_i)
+    kind = to_unicode(entry.get("kind", u"")).strip()
+    title = to_unicode(entry.get("title", u"")).strip()
+    if not kind or not title:
+        return normalize_quick_items(recents, max_i)
     item = dict(entry)
     key = make_quick_item_key(item)
     if not key:
-        return normalize_quick_items(recents, max_items)
+        return normalize_quick_items(recents, max_i)
     item["key"] = key
-    cleaned = [it for it in normalize_quick_items(recents, max_items) if it.get("key") != key]
+    cleaned = [it for it in normalize_quick_items(recents, max_i) if it.get("key") != key]
     cleaned.insert(0, item)
-    return cleaned[:int(max_items)]
+    return cleaned[:max_i]
 
 
 def is_favorite_item(favorites, key):

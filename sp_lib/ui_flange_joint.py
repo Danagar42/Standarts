@@ -481,9 +481,8 @@ class FlangeJointController(object):
             "joint_fastener_len": float(self.num_fast_len.Value),
         }
 
-    def build_and_commit(self, dm, std_meta, row, face_1, lod, pipe_stub_opts=None):
-        """Будує 3D-збірку фланцевого з'єднання та додає її у дерево SpaceClaim."""
-        sw = make_stopwatch()
+    def snapshot_build_opts(self, std_meta, face_1, lod, pipe_stub_opts=None):
+        """Зчитує параметри фланцевого з'єднання з WinForms-контролів на UI-потоці."""
         opts = {
             "lod": lod,
             "flange_type": to_unicode(std_meta.get("flange_type", u"flat")),
@@ -501,6 +500,11 @@ class FlangeJointController(object):
             opts["has_pipe_stub"] = bool(pipe_stub_opts.get("has_pipe_stub", False))
             opts["pipe_wall_t"] = float(pipe_stub_opts.get("pipe_wall_t", 4.0))
             opts["pipe_length"] = float(pipe_stub_opts.get("pipe_length", 100.0))
+        return opts
+
+    def build_and_commit_from_opts(self, dm, std_meta, row, opts):
+        """Будує 3D-збірку фланцевого з'єднання з готового словника параметрів та додає у SpaceClaim."""
+        sw = make_stopwatch()
         res = build_flange_joint(LocalFrame.world(), dm, row, opts)
         t_build = sw.ElapsedMilliseconds
         sw.Restart()
@@ -522,3 +526,8 @@ class FlangeJointController(object):
         t_commit = sw.ElapsedMilliseconds
         print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, t_commit))
         return asm_name
+
+    def build_and_commit(self, dm, std_meta, row, face_1, lod, pipe_stub_opts=None):
+        """Будує 3D-збірку фланцевого з'єднання та додає її у дерево SpaceClaim."""
+        opts = self.snapshot_build_opts(std_meta, face_1, lod, pipe_stub_opts=pipe_stub_opts)
+        return self.build_and_commit_from_opts(dm, std_meta, row, opts)

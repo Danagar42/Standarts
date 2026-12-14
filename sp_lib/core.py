@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-Базові константи, профайлер запуску, сувора валідація параметрів CSV,
-збереження стану користувача та атомарна синхронізація локального кешу бази й коду.
+r"""
+Базові константи, профайлер запуску, сувора валідація параметрів CSV
+та локальне збереження стану користувача (last_state.json у %LOCALAPPDATA%).
+Код і база даних читаються напряму з робочої папки (включно з Y:\) без дискового кешу.
 """
 
 import json
@@ -13,7 +14,6 @@ try:
     import clr
     import System
     import System.IO as IO
-    from System.IO import SearchOption
     import System.Text as Text
     from System.Diagnostics import Stopwatch
     HAS_CLR = True
@@ -21,7 +21,6 @@ except Exception:
     HAS_CLR = False
     System = None
     IO = None
-    SearchOption = None
     Text = None
     Stopwatch = None
 
@@ -30,7 +29,6 @@ MM = 0.001
 APP_VERSION = u"0.19.2"
 APP_TITLE = u"StandardParts SC (v" + APP_VERSION + u")"
 DEFAULT_BASE_DIR = u"Y:\\Exchange\\Демиденко\\База\\Скрипти\\Стандартні вироби"
-CODE_NEEDS_RELOAD = False
 
 try:
     _STR_TYPE = basestring
@@ -41,14 +39,14 @@ except NameError:
 # ==============================================================================
 # ПРОФАЙЛЕР ЗАПУСКУ
 # ==============================================================================
-_total_offset_ms = 0
-_step_t0 = time.clock() if hasattr(time, "clock") else time.time()
-_sw_total = None
-_sw_step = None
-
-
 def _now_ms():
     return int(round((time.clock() if hasattr(time, "clock") else time.time()) * 1000.0))
+
+
+_total_offset_ms = 0
+_step_t0 = _now_ms()
+_sw_total = None
+_sw_step = None
 
 
 def reset_startup_timer(initial_elapsed_ms=0):
@@ -527,7 +525,11 @@ def get_parsed_faces(row):
     if not faces_raw:
         parsed = {}
     else:
-        parsed = json.loads(faces_raw)
+        try:
+            loaded = json.loads(faces_raw)
+            parsed = loaded if isinstance(loaded, dict) else {}
+        except Exception:
+            parsed = {}
     try:
         row[u"_faces_parsed"] = parsed
     except Exception:
@@ -536,24 +538,8 @@ def get_parsed_faces(row):
 
 
 # ==============================================================================
-# ЗБЕРЕЖЕННЯ СТАНУ ТА АТОМАРНЕ ЛОКАЛЬНЕ КЕШУВАННЯ (%LOCALAPPDATA%)
+# ОСОБИСТИЙ СТАН КОРИСТУВАЧА (%LOCALAPPDATA%\StandardParts_SC\last_state.json)
 # ==============================================================================
-def is_network_path(path):
-    """Перевіряє, чи вказує шлях на мережевий ресурс (UNC або мережевий диск)."""
-    p = to_unicode(path).strip()
-    if not p:
-        return False
-    if p.startswith(u"\\\\") or p.startswith(u"//"):
-        return True
-    if HAS_CLR and IO is not None:
-        try:
-            drive_root = IO.Path.GetPathRoot(p)
-            if drive_root:
-                di = IO.DriveInfo(drive_root)
-                return di.DriveType == IO.DriveType.Network
-        except Exception:
-            pass
-    return False
 
 
 def get_app_data_root():
@@ -563,192 +549,8 @@ def get_app_data_root():
     return IO.Path.Combine(local_app, u"StandardParts_SC")
 
 
-def get_cache_dir():
-    return IO.Path.Combine(get_app_data_root(), u"Database")
-
-
-def get_code_cache_dir():
-    return IO.Path.Combine(get_app_data_root(), u"Code")
-
-
-def _files_bytes_equal(path_a, path_b):
-    """Порівнює два файли побайтно через .NET File.ReadAllBytes (працює в IronPython 2.7 і Python 3)."""
-    if not (IO.File.Exists(path_a) and IO.File.Exists(path_b)):
-        return False
-    try:
-        b1 = IO.File.ReadAllBytes(path_a)
-        b2 = IO.File.ReadAllBytes(path_b)
-        if len(b1) != len(b2):
-            return False
-        return bytearray(b1) == bytearray(b2)
-    except Exception:
-        return False
-
-
-def sync_code_to_cache(source_base):
-    """
-    Оновлює локальну копію sp_lib/ із джерела лише для фактично змінених файлів
-    та видаляє застарілі .py-файли, яких більше немає у джерелі.
-    """
-    global CODE_NEEDS_RELOAD
-    if not HAS_CLR:
-        return 0
-    src_lib = IO.Path.Combine(to_unicode(source_base), u"sp_lib")
-    if not IO.Directory.Exists(src_lib):
-        return 0
-    dst_lib = IO.Path.Combine(get_code_cache_dir(), u"sp_lib")
-    try:
-        src_norm = IO.Path.GetFullPath(src_lib).rstrip(u"\\/").lower()
-        dst_norm = IO.Path.GetFullPath(dst_lib).rstrip(u"\\/").lower()
-        if src_norm == dst_norm:
-            return 0
-    except Exception:
-        pass
-    if not IO.Directory.Exists(dst_lib):
-        IO.Directory.CreateDirectory(dst_lib)
-    files = IO.Directory.GetFiles(src_lib, u"*.py", SearchOption.AllDirectories)
-    prefix_len = len(src_lib.rstrip(u"\\/")) + 1
-    changed = 0
-    valid_rel = set()
-    root_init_pair = None
-    for src in files:
-        rel = src[prefix_len:]
-        rel_low = rel.lower()
-        valid_rel.add(rel_low)
-        dst = IO.Path.Combine(dst_lib, rel)
-        if rel_low == u"__init__.py":
-            root_init_pair = (src, dst)
-            continue
-        if IO.File.Exists(dst) and _files_bytes_equal(src, dst):
-            continue
-        folder = IO.Path.GetDirectoryName(dst)
-        if not IO.Directory.Exists(folder):
-            IO.Directory.CreateDirectory(folder)
-        IO.File.Copy(src, dst, True)
-        changed += 1
-
-    # Очищення застарілих .py-файлів у кеші коду
-    dst_prefix_len = len(dst_lib.rstrip(u"\\/")) + 1
-    for existing in IO.Directory.GetFiles(dst_lib, u"*.py", SearchOption.AllDirectories):
-        rel_ex = existing[dst_prefix_len:].lower()
-        if rel_ex not in valid_rel:
-            try:
-                IO.File.Delete(existing)
-                changed += 1
-            except Exception:
-                pass
-
-    # Кореневий __init__.py (маркер версії) копіюється строго останнім, щоб обрив мережі не зіпсував кеш
-    if root_init_pair is not None:
-        src_init, dst_init = root_init_pair
-        if not (IO.File.Exists(dst_init) and _files_bytes_equal(src_init, dst_init)):
-            IO.File.Copy(src_init, dst_init, True)
-            changed += 1
-
-    if changed > 0:
-        CODE_NEEDS_RELOAD = True
-    return changed
-
-
-def sync_data_to_cache(source_base, cache_base):
-    """
-    Атомарно синхронізує папку data/ із мережевого джерела в локальний кеш:
-    1) Копіює всі файли в тимчасову папку data_staging/.
-    2) Перевіряє валідність catalog.json і цілісність скопійованих CSV.
-    3) Підміняє робочу папку data/ із автоматичним відкатом у разі збою.
-    """
-    source_data = IO.Path.Combine(to_unicode(source_base), u"data")
-    cache_base_u = to_unicode(cache_base)
-    cache_data = IO.Path.Combine(cache_base_u, u"data")
-    staging_data = IO.Path.Combine(cache_base_u, u"data_staging")
-    backup_data = IO.Path.Combine(cache_base_u, u"data_backup")
-
-    if not IO.Directory.Exists(source_data):
-        raise IOError(u"Папка бази недоступна: " + source_data)
-
-    catalog_src = IO.Path.Combine(source_data, u"catalog.json")
-    if not IO.File.Exists(catalog_src):
-        raise IOError(u"У базі відсутній catalog.json: " + catalog_src)
-
-    if not IO.Directory.Exists(cache_base_u):
-        IO.Directory.CreateDirectory(cache_base_u)
-
-    if IO.Directory.Exists(staging_data):
-        IO.Directory.Delete(staging_data, True)
-    IO.Directory.CreateDirectory(staging_data)
-
-    copied = 0
-    try:
-        files = IO.Directory.GetFiles(source_data, u"*", SearchOption.AllDirectories)
-        prefix_len = len(source_data.rstrip(u"\\/")) + 1
-
-        for src in files:
-            rel = src[prefix_len:]
-            dst = IO.Path.Combine(staging_data, rel)
-            folder = IO.Path.GetDirectoryName(dst)
-            if not IO.Directory.Exists(folder):
-                IO.Directory.CreateDirectory(folder)
-            IO.File.Copy(src, dst, True)
-            copied += 1
-
-        staging_cat = IO.Path.Combine(staging_data, u"catalog.json")
-        if not IO.File.Exists(staging_cat):
-            raise IOError(u"Не вдалося скопіювати catalog.json у тимчасову папку.")
-
-        parsed = json.loads(read_text_smart(staging_cat))
-        if not isinstance(parsed, dict) or "categories" not in parsed:
-            raise ValueError(u"Некоректна структура catalog.json (відсутнє поле categories).")
-
-        for cat in parsed.get("categories", []):
-            for std in cat.get("standards", []):
-                rel_csv = to_unicode(std.get("csv_file", u"")).replace(u"/", u"\\")
-                if not rel_csv:
-                    continue
-                src_csv = IO.Path.Combine(source_data, rel_csv)
-                stg_csv = IO.Path.Combine(staging_data, rel_csv)
-                if IO.File.Exists(src_csv) and not IO.File.Exists(stg_csv):
-                    raise IOError(u"Неповне копіювання таблиці стандарту: " + rel_csv)
-                elif not IO.File.Exists(src_csv):
-                    print(u"[WARN] У джерелі відсутній файл із catalog.json: " + rel_csv)
-
-        if IO.Directory.Exists(backup_data):
-            IO.Directory.Delete(backup_data, True)
-
-        moved_old = False
-        try:
-            if IO.Directory.Exists(cache_data):
-                IO.Directory.Move(cache_data, backup_data)
-                moved_old = True
-            IO.Directory.Move(staging_data, cache_data)
-        except Exception:
-            if moved_old and not IO.Directory.Exists(cache_data) and IO.Directory.Exists(backup_data):
-                try:
-                    IO.Directory.Move(backup_data, cache_data)
-                except Exception:
-                    pass
-            raise
-
-        if IO.Directory.Exists(backup_data):
-            try:
-                IO.Directory.Delete(backup_data, True)
-            except Exception:
-                pass
-
-        # Заодно підтягуємо можливі оновлення sp_lib/*.py у локальний кеш (помилку не проковтуємо тихо)
-        sync_code_to_cache(source_base)
-
-        return copied
-    except Exception:
-        if IO.Directory.Exists(staging_data):
-            try:
-                IO.Directory.Delete(staging_data, True)
-            except Exception:
-                pass
-        raise
-
-
 class StateManager(object):
-    """Зберігає та відновлює останній вибір користувача локально."""
+    """Зберігає та відновлює останній вибір, обране й тему користувача локально."""
 
     @staticmethod
     def _state_path():

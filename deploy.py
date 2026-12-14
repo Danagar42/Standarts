@@ -36,7 +36,15 @@ DIR_SPECS = (
 def _extract_str_assign(file_path, var_name):
     with open(file_path, "r", encoding="utf-8-sig") as f:
         tree = ast.parse(f.read(), filename=file_path)
-    for node in tree.body:
+
+    def _iter_top_stmts(stmts):
+        for node in stmts:
+            yield node
+            if isinstance(node, ast.Try):
+                for sub in node.body:
+                    yield sub
+
+    for node in _iter_top_stmts(tree.body):
         if isinstance(node, ast.Assign):
             for tgt in node.targets:
                 if isinstance(tgt, ast.Name) and tgt.id == var_name:

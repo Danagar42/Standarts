@@ -370,144 +370,169 @@ class PartPreviewRenderer(object):
 
     @staticmethod
     def render(g, width, height, builder_key, row, lod, length_val, extra=None):
+        if width <= 4 or height <= 4:
+            return
         g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
         g.PixelOffsetMode = Drawing2D.PixelOffsetMode.HighQuality
         g.TextRenderingHint = DrawingText.TextRenderingHint.ClearTypeGridFit
         g.Clear(UITheme.PREVIEW_BG)
 
-        pen_grid = Drawing.Pen(UITheme.PREVIEW_GRID, 1.0)
-        pen_main = Drawing.Pen(UITheme.PREVIEW_LINE, 1.5)
-        pen_thin_geo = Drawing.Pen(UITheme.PREVIEW_THIN, 0.9)
-        pen_hidden = Drawing.Pen(UITheme.PREVIEW_HIDDEN, 0.95)
-        pen_hidden.DashStyle = Drawing2D.DashStyle.Dash
-        pen_dim = Drawing.Pen(UITheme.PREVIEW_DIM, 0.95)
-        pen_axis = Drawing.Pen(UITheme.PREVIEW_AXIS, 0.95)
-        pen_axis.DashStyle = Drawing2D.DashStyle.DashDot
+        dpi_s = max(1.0, float(getattr(g, "DpiX", 96.0)) / 96.0)
+        use_dpi_tx = (dpi_s > 1.01 and hasattr(g, "ScaleTransform"))
+        lw = int(round(float(width) / dpi_s)) if use_dpi_tx else int(width)
+        lh = int(round(float(height) / dpi_s)) if use_dpi_tx else int(height)
 
-        brush_fill = Drawing.SolidBrush(UITheme.PREVIEW_FILL)
-        brush_fill_alt = Drawing.SolidBrush(UITheme.PREVIEW_FILL_ALT)
-        brush_hatch = Drawing2D.HatchBrush(
-            Drawing2D.HatchStyle.BackwardDiagonal,
-            UITheme.PREVIEW_HATCH,
-            UITheme.PREVIEW_FILL
-        )
-        brush_dim = Drawing.SolidBrush(UITheme.PREVIEW_DIM)
-        brush_muted = Drawing.SolidBrush(UITheme.TEXT_SECONDARY)
-        font_dim = Drawing.Font("Segoe UI", 8.0, Drawing.FontStyle.Bold)
-        font_sub = Drawing.Font("Segoe UI", 7.8)
-        sf_center = Drawing.StringFormat()
-        sf_center.Alignment = Drawing.StringAlignment.Center
-        sf_center.LineAlignment = Drawing.StringAlignment.Near
+        pen_grid = pen_main = pen_thin_geo = pen_hidden = pen_dim = pen_axis = None
+        brush_fill = brush_fill_alt = brush_hatch = brush_dim = brush_muted = None
+        font_dim = font_sub = sf_center = None
 
         hl_key = extra.get("highlight_dim") if isinstance(extra, dict) else None
         PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM = hl_key
 
-        res_ctx = {
-            "pen_main": pen_main,
-            "pen_thin_geo": pen_thin_geo,
-            "pen_hidden": pen_hidden,
-            "pen_dim": pen_dim,
-            "pen_axis": pen_axis,
-            "brush_fill": brush_fill,
-            "brush_fill_alt": brush_fill_alt,
-            "brush_hatch": brush_hatch,
-            "brush_dim": brush_dim,
-            "brush_muted": brush_muted,
-            "font_dim": font_dim,
-            "font_sub": font_sub,
-            "sf_center": sf_center,
-        }
-
         try:
+            if use_dpi_tx:
+                g.ScaleTransform(float(dpi_s), float(dpi_s))
+
+            pen_grid = Drawing.Pen(UITheme.PREVIEW_GRID, 1.0)
+            pen_main = Drawing.Pen(UITheme.PREVIEW_LINE, 1.5)
+            pen_thin_geo = Drawing.Pen(UITheme.PREVIEW_THIN, 0.9)
+            pen_hidden = Drawing.Pen(UITheme.PREVIEW_HIDDEN, 0.95)
+            pen_hidden.DashStyle = Drawing2D.DashStyle.Dash
+            pen_dim = Drawing.Pen(UITheme.PREVIEW_DIM, 0.95)
+            pen_axis = Drawing.Pen(UITheme.PREVIEW_AXIS, 0.95)
+            pen_axis.DashStyle = Drawing2D.DashStyle.DashDot
+
+            brush_fill = Drawing.SolidBrush(UITheme.PREVIEW_FILL)
+            brush_fill_alt = Drawing.SolidBrush(UITheme.PREVIEW_FILL_ALT)
+            brush_hatch = Drawing2D.HatchBrush(
+                Drawing2D.HatchStyle.BackwardDiagonal,
+                UITheme.PREVIEW_HATCH,
+                UITheme.PREVIEW_FILL
+            )
+            brush_dim = Drawing.SolidBrush(UITheme.PREVIEW_DIM)
+            brush_muted = Drawing.SolidBrush(UITheme.TEXT_SECONDARY)
+            g_unit_world = getattr(getattr(Drawing, "GraphicsUnit", None), "World", None)
+            if use_dpi_tx and g_unit_world is not None:
+                font_dim = Drawing.Font("Segoe UI", 10.2, Drawing.FontStyle.Bold, g_unit_world)
+                font_sub = Drawing.Font("Segoe UI", 9.6, Drawing.FontStyle.Regular, g_unit_world)
+            else:
+                font_dim = Drawing.Font("Segoe UI", 8.0, Drawing.FontStyle.Bold)
+                font_sub = Drawing.Font("Segoe UI", 7.8)
+            sf_center = Drawing.StringFormat()
+            sf_center.Alignment = Drawing.StringAlignment.Center
+            sf_center.LineAlignment = Drawing.StringAlignment.Near
+
+            res_ctx = {
+                "pen_main": pen_main,
+                "pen_thin_geo": pen_thin_geo,
+                "pen_hidden": pen_hidden,
+                "pen_dim": pen_dim,
+                "pen_axis": pen_axis,
+                "brush_fill": brush_fill,
+                "brush_fill_alt": brush_fill_alt,
+                "brush_hatch": brush_hatch,
+                "brush_dim": brush_dim,
+                "brush_muted": brush_muted,
+                "font_dim": font_dim,
+                "font_sub": font_sub,
+                "sf_center": sf_center,
+            }
+
             step = 18
-            for x in range(step, width, step):
-                g.DrawLine(pen_grid, float(x), 0.0, float(x), float(height))
-            for y in range(step, height, step):
-                g.DrawLine(pen_grid, 0.0, float(y), float(width), float(y))
+            for x in range(step, lw, step):
+                g.DrawLine(pen_grid, float(x), 0.0, float(x), float(lh))
+            for y in range(step, lh, step):
+                g.DrawLine(pen_grid, 0.0, float(y), float(lw), float(y))
 
             if not row and builder_key != "fastener_circle":
                 g.DrawString(
                     u"Оберіть деталь для перегляду",
                     font_sub, brush_muted,
-                    Drawing.PointF(width * 0.5, height * 0.45), sf_center
+                    Drawing.PointF(lw * 0.5, lh * 0.45), sf_center
                 )
                 return
 
             if builder_key == "flat_washer":
-                PartPreviewRenderer._draw_washer(g, width, height, row, lod, res_ctx)
+                PartPreviewRenderer._draw_washer(g, lw, lh, row, lod, res_ctx)
             elif builder_key == "spring_washer":
-                PartPreviewRenderer._draw_spring_washer(g, width, height, row, lod, res_ctx)
+                PartPreviewRenderer._draw_spring_washer(g, lw, lh, row, lod, res_ctx)
             elif builder_key == "hex_nut":
-                PartPreviewRenderer._draw_nut(g, width, height, row, lod, res_ctx)
+                PartPreviewRenderer._draw_nut(g, lw, lh, row, lod, res_ctx)
             elif builder_key == "hex_bolt":
-                PartPreviewRenderer._draw_bolt(g, width, height, row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_bolt(g, lw, lh, row, lod, length_val, res_ctx)
             elif builder_key == "eye_bolt":
-                PartPreviewRenderer._draw_eye_bolt(g, width, height, row, lod, res_ctx)
+                PartPreviewRenderer._draw_eye_bolt(g, lw, lh, row, lod, res_ctx)
             elif builder_key == "socket_cap_screw":
-                PartPreviewRenderer._draw_socket_cap_screw(g, width, height, row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_socket_cap_screw(g, lw, lh, row, lod, length_val, res_ctx)
             elif builder_key == "stud":
-                PartPreviewRenderer._draw_stud(g, width, height, row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_stud(g, lw, lh, row, lod, length_val, res_ctx)
             elif builder_key == "fastener_circle":
-                PartPreviewRenderer._draw_fastener_circle(g, width, height, lod, extra or {}, res_ctx)
+                PartPreviewRenderer._draw_fastener_circle(g, lw, lh, lod, extra or {}, res_ctx)
             elif builder_key == "pipe_elbow":
-                PartPreviewRenderer._draw_pipe_elbow(g, width, height, row, lod, extra or {}, res_ctx)
+                PartPreviewRenderer._draw_pipe_elbow(g, lw, lh, row, lod, extra or {}, res_ctx)
             elif builder_key == "concentric_reducer":
-                PartPreviewRenderer._draw_concentric_reducer(g, width, height, row, lod, extra or {}, res_ctx)
+                PartPreviewRenderer._draw_concentric_reducer(g, lw, lh, row, lod, extra or {}, res_ctx)
             elif builder_key == "round_pipe":
-                PartPreviewRenderer._draw_round_pipe(g, width, height, row, lod, length_val, extra or {}, res_ctx)
+                PartPreviewRenderer._draw_round_pipe(g, lw, lh, row, lod, length_val, extra or {}, res_ctx)
             elif builder_key == "pipe_tee":
-                PartPreviewRenderer._draw_pipe_tee(g, width, height, row, lod, extra or {}, res_ctx)
+                PartPreviewRenderer._draw_pipe_tee(g, lw, lh, row, lod, extra or {}, res_ctx)
             elif builder_key == "elliptical_cap":
-                PartPreviewRenderer._draw_elliptical_closure(g, width, height, row, lod, extra or {}, False, res_ctx)
+                PartPreviewRenderer._draw_elliptical_closure(g, lw, lh, row, lod, extra or {}, False, res_ctx)
             elif builder_key == "elliptical_head":
-                PartPreviewRenderer._draw_elliptical_closure(g, width, height, row, lod, extra or {}, True, res_ctx)
+                PartPreviewRenderer._draw_elliptical_closure(g, lw, lh, row, lod, extra or {}, True, res_ctx)
             elif builder_key == "flange_blind":
-                PartPreviewRenderer._draw_flange_blind(g, width, height, row, lod, res_ctx)
+                PartPreviewRenderer._draw_flange_blind(g, lw, lh, row, lod, res_ctx)
             elif builder_key == "steel_channel":
-                PartPreviewRenderer._draw_steel_section(g, width, height, "channel", row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_steel_section(g, lw, lh, "channel", row, lod, length_val, res_ctx)
             elif builder_key == "steel_ibeam":
-                PartPreviewRenderer._draw_steel_section(g, width, height, "ibeam", row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_steel_section(g, lw, lh, "ibeam", row, lod, length_val, res_ctx)
             elif builder_key == "steel_angle":
-                PartPreviewRenderer._draw_steel_section(g, width, height, "angle", row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_steel_section(g, lw, lh, "angle", row, lod, length_val, res_ctx)
             elif builder_key == "steel_rect_tube":
-                PartPreviewRenderer._draw_steel_section(g, width, height, "rect_tube", row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_steel_section(g, lw, lh, "rect_tube", row, lod, length_val, res_ctx)
             elif builder_key == "steel_bar":
-                PartPreviewRenderer._draw_steel_bar(g, width, height, row, lod, length_val, res_ctx)
+                PartPreviewRenderer._draw_steel_bar(g, lw, lh, row, lod, length_val, res_ctx)
             elif builder_key == "flange":
                 face_id = u"0"
                 if isinstance(extra, dict) and extra.get("face_id") is not None:
                     face_id = to_unicode(extra.get("face_id")).strip() or u"0"
                 if isinstance(extra, dict) and extra.get("joint_mode"):
-                    PartPreviewRenderer._draw_flange_joint(g, width, height, row, lod, extra, res_ctx)
+                    PartPreviewRenderer._draw_flange_joint(g, lw, lh, row, lod, extra, res_ctx)
                 else:
-                    PartPreviewRenderer._draw_flange(g, width, height, row, lod, face_id, extra or {}, res_ctx)
+                    PartPreviewRenderer._draw_flange(g, lw, lh, row, lod, face_id, extra or {}, res_ctx)
             else:
                 from sp_lib import preview_extra
                 if not preview_extra.render_extra(
-                    PartPreviewRenderer, g, width, height, builder_key, row, lod, length_val, extra or {}, res_ctx
+                    PartPreviewRenderer, g, lw, lh, builder_key, row, lod, length_val, extra or {}, res_ctx
                 ):
                     g.DrawString(
                         u"Ескіз для цього типу відсутній",
                         font_sub, brush_muted,
-                        Drawing.PointF(width * 0.5, height * 0.45), sf_center
+                        Drawing.PointF(lw * 0.5, lh * 0.45), sf_center
                     )
         except Exception:
             g.DrawString(
                 u"Помилка відображення ескізу",
                 font_sub, brush_muted,
-                Drawing.PointF(width * 0.5, height * 0.45), sf_center
+                Drawing.PointF(lw * 0.5, lh * 0.45), sf_center
             )
         finally:
+            if use_dpi_tx and hasattr(g, "ResetTransform"):
+                try:
+                    g.ResetTransform()
+                except Exception:
+                    pass
             PartPreviewRenderer._ACTIVE_HIGHLIGHT_DIM = None
             for obj in (
                 pen_grid, pen_main, pen_thin_geo, pen_hidden, pen_dim, pen_axis,
                 brush_fill, brush_fill_alt, brush_hatch, brush_dim, brush_muted,
                 font_dim, font_sub, sf_center
             ):
-                try:
-                    obj.Dispose()
-                except Exception:
-                    pass
+                if obj is not None:
+                    try:
+                        obj.Dispose()
+                    except Exception:
+                        pass
 
     # ==========================================================================
     # КРІПЛЕННЯ: ШАЙБИ (ПЛОСКІ / ГРОВЕРА), ГАЙКИ, БОЛТИ, ГВИНТИ, ШПИЛЬКИ
@@ -893,7 +918,9 @@ class PartPreviewRenderer(object):
 
         tot_h = h_val + l_val
         pad_t, pad_b, pad_l, pad_r = 28.0, 26.0, 56.0, 56.0
-        scale = min((float(h) - pad_t - pad_b) / max(10.0, tot_h), (float(w) - pad_l - pad_r) / max(10.0, d3_val))
+        avail_w = max(10.0, float(w) - pad_l - pad_r)
+        avail_h = max(10.0, float(h) - pad_t - pad_b)
+        scale = min(avail_h / max(10.0, tot_h), avail_w / max(10.0, d3_val))
         cx = float(w) * 0.5
         y_base = float(h) - pad_b - l_val * scale
 

@@ -359,73 +359,51 @@ class TestWave5LauncherAndResources(unittest.TestCase):
         with open(launcher_path, "rb") as f:
             tree = ast.parse(f.read().decode("utf-8"), filename=launcher_path)
 
-        req_mods = None
-        for node in tree.body:
+        launcher_ver = None
+        for node in ast.walk(tree):
             if isinstance(node, ast.Assign):
                 for tgt in node.targets:
-                    if isinstance(tgt, ast.Name) and tgt.id == "REQUIRED_LIB_MODULES":
-                        req_mods = tuple(ast.literal_eval(node.value))
+                    if isinstance(tgt, ast.Name) and tgt.id == "LAUNCHER_VERSION":
+                        launcher_ver = ast.literal_eval(node.value)
                         break
 
-        self.assertIsNotNone(req_mods, "REQUIRED_LIB_MODULES must be defined in launcher")
-        actual_mods = tuple(sorted(
+        self.assertEqual(launcher_ver, self.core.APP_VERSION)
+        actual_mods = [
             fn for fn in os.listdir(os.path.join(ROOT_DIR, "sp_lib")) if fn.endswith(".py")
-        ))
-        self.assertEqual(tuple(sorted(req_mods)), actual_mods)
+        ]
+        self.assertIn("__init__.py", actual_mods)
+        self.assertIn("ui.py", actual_mods)
 
     def test_m10_sync_code_to_cache_only_reloads_on_real_changes(self):
-        tmp = tempfile.mkdtemp(prefix="sp_w5_code_")
-        try:
-            src_base = os.path.join(tmp, "src_base")
-            src_lib = os.path.join(src_base, "sp_lib")
-            code_cache_dir = os.path.join(tmp, "code_cache")
-            os.makedirs(src_lib)
-            with open(os.path.join(src_lib, "__init__.py"), "wb") as f:
-                f.write(b"# init\n")
-            with open(os.path.join(src_lib, "core.py"), "wb") as f:
-                f.write(b"X = 1\n")
+        tracker = {"forms": [], "tooltips": [], "timers": [], "fonts": [], "dialogs": [], "messages": []}
+        wf_mocks = _make_wave5_winforms_mocks(tracker)
+        _pop_ui_modules()
+        with mock.patch.dict(sys.modules, wf_mocks):
+            from sp_lib import ui as sp_ui
+            tmp = tempfile.mkdtemp(prefix="sp_w5_data_sig_")
+            try:
+                db_dir = os.path.join(tmp, "db")
+                self._make_mini_db(db_dir, u"std-sig")
+                sig1 = sp_ui._compute_data_signature(db_dir)
+                sig2 = sp_ui._compute_data_signature(db_dir)
+                self.assertIsNotNone(sig1)
+                self.assertEqual(sig1, sig2)
 
-            io_mod = _make_dotnet_io_mock()
-            with mock.patch.object(self.core, "HAS_CLR", True), \
-                 mock.patch.object(self.core, "IO", io_mod), \
-                 mock.patch.object(self.core, "SearchOption", io_mod.SearchOption), \
-                 mock.patch.object(self.core, "get_code_cache_dir", return_value=code_cache_dir):
-                self.core.CODE_NEEDS_RELOAD = False
-                n1 = self.core.sync_code_to_cache(src_base)
-                self.assertEqual(n1, 2)
-                self.assertTrue(self.core.CODE_NEEDS_RELOAD)
+                # Modify catalog.json -> signature changes
+                cat_path = os.path.join(db_dir, "data", "catalog.json")
+                with open(cat_path, "ab") as f:
+                    f.write(b" ")
+                sig3 = sp_ui._compute_data_signature(db_dir)
+                self.assertNotEqual(sig1, sig3)
 
-                # Identical files -> 0 copies, CODE_NEEDS_RELOAD remains False
-                self.core.CODE_NEEDS_RELOAD = False
-                n2 = self.core.sync_code_to_cache(src_base)
-                self.assertEqual(n2, 0)
-                self.assertFalse(self.core.CODE_NEEDS_RELOAD)
-
-                # Modify 1 file -> 1 copy, CODE_NEEDS_RELOAD = True
-                with open(os.path.join(src_lib, "core.py"), "wb") as f:
-                    f.write(b"X = 2\n")
-                self.core.CODE_NEEDS_RELOAD = False
-                n3 = self.core.sync_code_to_cache(src_base)
-                self.assertEqual(n3, 1)
-                self.assertTrue(self.core.CODE_NEEDS_RELOAD)
-
-                # Stale file deleted -> 1 change, CODE_NEEDS_RELOAD = True
-                stale_fp = os.path.join(code_cache_dir, "sp_lib", "obsolete_mod.py")
-                with open(stale_fp, "wb") as f:
-                    f.write(b"OLD = True\n")
-                self.core.CODE_NEEDS_RELOAD = False
-                n4 = self.core.sync_code_to_cache(src_base)
-                self.assertEqual(n4, 1)
-                self.assertFalse(os.path.exists(stale_fp))
-                self.assertTrue(self.core.CODE_NEEDS_RELOAD)
-
-                # Same source & cache dir -> early exit 0
-                self.core.CODE_NEEDS_RELOAD = False
-                n5 = self.core.sync_code_to_cache(code_cache_dir)
-                self.assertEqual(n5, 0)
-                self.assertFalse(self.core.CODE_NEEDS_RELOAD)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+                # Add extra CSV -> signature changes
+                extra_csv = os.path.join(db_dir, "data", "extra.csv")
+                with open(extra_csv, "wb") as f:
+                    f.write(b"size;d\nM12;12\n")
+                sig4 = sp_ui._compute_data_signature(db_dir)
+                self.assertNotEqual(sig3, sig4)
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
 
     def _make_mini_db(self, root_dir, std_id=u"mini-std"):
         data_dir = os.path.join(root_dir, "data")
@@ -471,8 +449,7 @@ class TestWave5LauncherAndResources(unittest.TestCase):
                 form._refresh_from_data_manager(restore_state=False)
                 form._is_loading = False
 
-                with mock.patch.object(sp_ui.StateManager, "save"), \
-                     mock.patch.object(sp_ui, "get_cache_dir", return_value=cache_dir):
+                with mock.patch.object(sp_ui.StateManager, "save"):
                     form._refresh_database_from_source(db_b, user_selected=True)
                     self.assertTrue(form._is_local_mode)
                     self.assertTrue(form._base_dir_user_selected)
@@ -480,17 +457,6 @@ class TestWave5LauncherAndResources(unittest.TestCase):
                     self.assertEqual(sp_ui._SESSION_CACHE_DIR, db_b)
                     self.assertEqual(sp_ui._SESSION_DM.base_dir, db_b)
                     self.assertEqual(form.dm.catalog["categories"][0]["standards"][0]["id"], u"std-b")
-
-                    # Switching to a network path leaves local mode and updates session cache dir
-                    with mock.patch.object(sp_ui, "sync_data_to_cache", return_value=2) as m_sync:
-                        def _fake_sync(src, dst):
-                            self._make_mini_db(dst, u"std-net")
-                            return 2
-                        m_sync.side_effect = _fake_sync
-                        form._refresh_database_from_source(u"\\\\server\\share\\base", user_selected=True)
-                        self.assertFalse(form._is_local_mode)
-                        self.assertEqual(sp_ui._SESSION_CACHE_DIR, cache_dir)
-                        self.assertEqual(form.dm.catalog["categories"][0]["standards"][0]["id"], u"std-net")
                 form.dispose()
 
                 # run_app respects user_selected saved_state over local_base_dir and invalidates on disk change

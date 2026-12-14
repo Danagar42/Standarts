@@ -67,6 +67,7 @@ def _make_v019_winforms_mocks(tracker):
             self.IsDisposed = False
             self.Resize = _EventSlot()
             self.FormClosed = _EventSlot()
+            self.Disposed = _EventSlot()
             self.shown_modeless = False
             self.shown_owner = None
             self.activated = False
@@ -85,10 +86,12 @@ def _make_v019_winforms_mocks(tracker):
         def Close(self):
             self.Visible = False
             self.FormClosed.fire(self, None)
+            self.Dispose()
 
         def Dispose(self):
             self.IsDisposed = True
             super(_V019Form, self).Dispose()
+            self.Disposed.fire(self, None)
 
     wf.Form = _V019Form
     wf.Application = type("App", (), {
@@ -816,7 +819,28 @@ class TestV019UiRedesign(unittest.TestCase):
                 launcher_src = f.read().decode("utf-8")
             diag_mod = types.ModuleType("System.Diagnostics")
 
+            class _FakeDirFileInfo(object):
+                def __init__(self, fp):
+                    self.Name = os.path.basename(fp)
+                    self.Length = os.path.getsize(fp)
+                    self.LastWriteTimeUtc = io_mod.File.GetLastWriteTimeUtc(fp)
+
+            class _FakeDirectoryInfo(object):
+                def __init__(self, path):
+                    self._path = path
+
+                def GetFiles(self, pattern, opt):
+                    return [
+                        _FakeDirFileInfo(os.path.join(self._path, fn))
+                        for fn in os.listdir(self._path)
+                        if fn.endswith(".py")
+                    ]
+
+            io_mod.DirectoryInfo = _FakeDirectoryInfo
+
             class _FakeSW(object):
+                ElapsedMilliseconds = 0
+
                 def Start(self):
                     pass
 
@@ -824,8 +848,8 @@ class TestV019UiRedesign(unittest.TestCase):
             text_mod = types.ModuleType("System.Text")
             text_mod.Encoding = type("Enc", (), {"UTF8": "utf-8"})
 
-            # Execute only helper definitions (stop before `def _launch():`)
-            cutoff = launcher_src.index("def _launch():")
+            # Execute launcher module with `_launch()` stubbed out so helpers are bound cleanly
+            patched_src = launcher_src.replace("    _launch()\n", "    pass\n")
             ns = {
                 "__file__": launcher_path,
                 "__name__": "launcher_test",
@@ -838,29 +862,20 @@ class TestV019UiRedesign(unittest.TestCase):
             }):
                 sys.modules["System"].IO = io_mod
                 try:
-                    exec(compile(launcher_src[:cutoff], launcher_path, "exec"), ns)
+                    exec(compile(patched_src, launcher_path, "exec"), ns)
                 finally:
                     if orig_sys_io is not None:
                         sys.modules["System"].IO = orig_sys_io
 
-            # SemVer helpers
-            self.assertEqual(ns["_parse_version_tuple"](u"0.19.1"), (0, 19, 1))
-            self.assertEqual(ns["_extract_init_version"](u'__version__ = "0.20.0"'), (0, 20, 0))
-            self.assertFalse(ns["_extract_init_version"](u'__version__ = "0.20.0"') < ns["_parse_version_tuple"](u"0.19.1"))
-            self.assertTrue(ns["_extract_init_version"](u'__version__ = "0.19.0"') < ns["_parse_version_tuple"](u"0.19.1"))
-
-            # Atomic copy order: __init__.py strictly last
-            ok = ns["_sync_lib_folder"](src_lib, dst_lib)
-            self.assertTrue(ok)
-            self.assertEqual(copy_order[-1], "__init__.py")
+            self.assertEqual(ns["LAUNCHER_VERSION"], self.core.APP_VERSION)
 
             # Full signature detects rollback of a single file to an older mtime
-            dst_root = os.path.dirname(dst_lib)
-            sig1 = ns["_compute_lib_signature"](dst_root)
-            ui_dst = os.path.join(dst_lib, "ui.py")
-            st = os.stat(ui_dst)
-            os.utime(ui_dst, (st.st_atime - 600, st.st_mtime - 600))
-            sig2 = ns["_compute_lib_signature"](dst_root)
+            src_root = os.path.dirname(src_lib)
+            sig1 = ns["_compute_lib_signature"](src_root)
+            ui_src = os.path.join(src_lib, "ui.py")
+            st = os.stat(ui_src)
+            os.utime(ui_src, (st.st_atime - 600, st.st_mtime - 600))
+            sig2 = ns["_compute_lib_signature"](src_root)
             self.assertNotEqual(sig1, sig2)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)

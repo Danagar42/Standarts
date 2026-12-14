@@ -504,14 +504,12 @@ class FastenerKitController(object):
             "fkit_w2": bool(self.chk_w2.Checked),
         }
 
-    def build_and_commit(self, dm, lod):
-        """Будує 3D-масив кріплення по колу та додає компонент у дерево SpaceClaim."""
+    def snapshot_build_opts(self, lod):
+        """Зчитує параметри масиву кріплення з WinForms-контролів на UI-потоці."""
         sz_idx = self.cb_size.SelectedIndex
         if sz_idx < 0 or sz_idx >= len(self.sizes):
             raise ValueError(u"Оберіть типорозмір кріплення.")
-
-        sw = make_stopwatch()
-        opts = {
+        return {
             "lod": lod,
             "rod_profile_id": self.selected_rod_id(),
             "nw_style_id": self.selected_nw_id(),
@@ -527,6 +525,10 @@ class FastenerKitController(object):
             "has_w1": bool(self.chk_w1.Checked),
             "has_w2": bool(self.chk_w2.Checked),
         }
+
+    def build_and_commit_from_opts(self, dm, opts):
+        """Будує 3D-масив кріплення по колу з готового словника параметрів та додає у SpaceClaim."""
+        sw = make_stopwatch()
         res = build_fastener_circle(LocalFrame.world(), dm, opts)
         t_build = sw.ElapsedMilliseconds
         sw.Restart()
@@ -542,3 +544,8 @@ class FastenerKitController(object):
         t_commit = sw.ElapsedMilliseconds
         print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, t_commit))
         return res["group_name"]
+
+    def build_and_commit(self, dm, lod):
+        """Будує 3D-масив кріплення по колу та додає компонент у дерево SpaceClaim."""
+        opts = self.snapshot_build_opts(lod)
+        return self.build_and_commit_from_opts(dm, opts)

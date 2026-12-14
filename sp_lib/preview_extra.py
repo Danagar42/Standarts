@@ -79,9 +79,11 @@ def _draw_eccentric_reducer(R, g, w, h, row, extra, ctx):
     L, D, D1, ecc = sec["L"], sec["D"], sec["D1"], sec["ecc"]
 
     pad_l, pad_r, pad_t, pad_b = 54.0, 50.0, 34.0, 36.0
-    scale = min((float(w) - pad_l - pad_r) / max(10.0, L), (float(h) - pad_t - pad_b) / max(10.0, D))
-    x0 = pad_l + 0.5 * ((float(w) - pad_l - pad_r) - L * scale)
-    cy = pad_t + 0.5 * (float(h) - pad_t - pad_b)
+    avail_w = max(10.0, float(w) - pad_l - pad_r)
+    avail_h = max(10.0, float(h) - pad_t - pad_b)
+    scale = min(avail_w / max(10.0, L), avail_h / max(10.0, D))
+    x0 = pad_l + 0.5 * (avail_w - L * scale)
+    cy = pad_t + 0.5 * avail_h
 
     def pt(z_m, y_m):
         return (x0 + z_m * scale, cy - y_m * scale)
@@ -189,9 +191,11 @@ def _draw_bent_channel(R, g, w, h, row, lod, length_val, ctx):
     min_x, max_x = min(p[0] for p in pts_m), max(p[0] for p in pts_m)
     min_y, max_y = min(p[1] for p in pts_m), max(p[1] for p in pts_m)
     pad_l, pad_r, pad_t, pad_b = 58.0, 40.0, 34.0, 36.0
-    scale = min((float(w) - pad_l - pad_r) / max(5.0, max_x - min_x), (float(h) - pad_t - pad_b) / max(5.0, max_y - min_y))
-    x_off = pad_l + 0.5 * ((float(w) - pad_l - pad_r) - (max_x - min_x) * scale) - min_x * scale
-    y_off = float(h) - pad_b - 0.5 * ((float(h) - pad_t - pad_b) - (max_y - min_y) * scale) + min_y * scale
+    avail_w = max(10.0, float(w) - pad_l - pad_r)
+    avail_h = max(10.0, float(h) - pad_t - pad_b)
+    scale = min(avail_w / max(5.0, max_x - min_x), avail_h / max(5.0, max_y - min_y))
+    x_off = pad_l + 0.5 * (avail_w - (max_x - min_x) * scale) - min_x * scale
+    y_off = float(h) - pad_b - 0.5 * (avail_h - (max_y - min_y) * scale) + min_y * scale
     poly = R._pts([(x_off + p[0] * scale, y_off - p[1] * scale) for p in pts_m])
     g.FillPolygon(ctx["brush_hatch"], poly)
     g.DrawPolygon(ctx["pen_main"], poly)

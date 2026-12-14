@@ -139,12 +139,14 @@ def paint_card_border(sender, args):
         return
 
     prev_sm = getattr(g, "SmoothingMode", None)
-    pen = Drawing.Pen(UITheme.CARD_BORDER, 1.0)
-    sh_pen = Drawing.Pen(
-        Drawing.Color.FromArgb(24, 0, 0, 0) if UITheme.CURRENT_THEME == "dark" else Drawing.Color.FromArgb(14, 15, 23, 42),
-        1.0,
-    )
+    pen = None
+    sh_pen = None
     try:
+        pen = Drawing.Pen(UITheme.CARD_BORDER, 1.0)
+        sh_pen = Drawing.Pen(
+            Drawing.Color.FromArgb(24, 0, 0, 0) if UITheme.CURRENT_THEME == "dark" else Drawing.Color.FromArgb(14, 15, 23, 42),
+            1.0,
+        )
         if Drawing2D is not None and hasattr(Drawing2D, "SmoothingMode"):
             g.SmoothingMode = Drawing2D.SmoothingMode.AntiAlias
         g.DrawLine(sh_pen, 8.0, float(sender.Height - 1), float(sender.Width - 8), float(sender.Height - 1))
@@ -155,9 +157,12 @@ def paint_card_border(sender, args):
                 g.SmoothingMode = prev_sm
             except Exception:
                 pass
-        pen.Dispose()
-        sh_pen.Dispose()
-        gp.Dispose()
+        for obj in (pen, sh_pen, gp):
+            if obj is not None:
+                try:
+                    obj.Dispose()
+                except Exception:
+                    pass
 
 
 def create_card(parent, x, y, w, h, title_text, font_pool=None):
@@ -1117,13 +1122,13 @@ class FlatToggleSwitch(object):
 
         self.panel = WinForms.Panel()
         self.panel.Location = Drawing.Point(int(x), int(y))
-        self.panel.Size = Drawing.Size(80, 22)
+        self.panel.Size = Drawing.Size(max(44, int(round(len(self._text) * 7.0 + 48))), 22)
         self.panel.BackColor = UITheme.CARD_BG
         self.panel.Cursor = WinForms.Cursors.Hand
         self.panel.Paint += self._on_paint
         self.panel.Click += self._on_click
         parent.Controls.Add(self.panel)
-        self._resize_to_text()
+        self._last_measured_key = None
 
     def _resize_to_text(self):
         sz = getattr(self.panel, "Size", None)
@@ -1132,23 +1137,20 @@ class FlatToggleSwitch(object):
             raw_h = int(sz.Height) if hasattr(sz, "Height") else int(sz[1])
             if raw_h >= 18:
                 cur_h = raw_h
-        sys_dpi = 1.0
-        if hasattr(self.panel, "CreateGraphics"):
-            try:
-                gr = self.panel.CreateGraphics()
-                try:
-                    sys_dpi = max(1.0, float(getattr(gr, "DpiX", 96.0)) / 96.0)
-                finally:
-                    gr.Dispose()
-            except Exception:
-                sys_dpi = 1.0
-        cur_scale = float(cur_h) / 22.0
-        th = max(14.0, round(float(cur_h) * 0.72))
-        tw_pill = round(th * 1.85)
+        if not getattr(self.panel, "IsHandleCreated", False):
+            # До PerformLayout() тримаємо чистий 96-DPI логічний розмір без CreateGraphics(), щоб AutoScaleMode.Dpi масштабував 1 раз
+            est_w = max(44, int(round(len(self._text) * 7.0 + 48)))
+            self.panel.Size = Drawing.Size(est_w, 22)
+            self._last_measured_key = None
+            return
+        cur_scale = max(1.0, float(cur_h) / 22.0)
         raw_tw = float(WinForms.TextRenderer.MeasureText(self._text, self._font).Width)
-        # Компенсуємо подвійне DPI-масштабування до Form.PerformLayout()
-        tw = raw_tw * (cur_scale / sys_dpi)
-        self.panel.Size = Drawing.Size(max(44, int(round(tw + tw_pill + 12.0 * cur_scale))), cur_h)
+        tw_pill = round(16.0 * cur_scale * 1.85)
+        self.panel.Size = Drawing.Size(
+            max(int(round(44.0 * cur_scale)), int(round(raw_tw + tw_pill + 12.0 * cur_scale))),
+            cur_h,
+        )
+        self._last_measured_key = (self._text, cur_h)
 
     def _on_click(self, sender, args):
         if not self.Enabled:
@@ -1157,6 +1159,19 @@ class FlatToggleSwitch(object):
 
     def _on_paint(self, sender, args):
         g = args.Graphics
+        dpi = max(1.0, float(getattr(g, "DpiY", 96.0)) / 96.0)
+        cur_key = (self._text, int(sender.Height))
+        if self._last_measured_key != cur_key:
+            try:
+                raw_tw = float(WinForms.TextRenderer.MeasureText(g, self._text, self._font).Width)
+                tw_pill_m = round(16.0 * dpi * 1.85)
+                target_w = max(int(round(44.0 * dpi)), int(round(raw_tw + tw_pill_m + 12.0 * dpi)))
+                target_h = int(sender.Height)
+                self._last_measured_key = cur_key
+                if abs(int(sender.Width) - target_w) > 2:
+                    sender.Size = Drawing.Size(target_w, target_h)
+            except Exception:
+                pass
         prev_sm = getattr(g, "SmoothingMode", None)
         track_col = UITheme.ACCENT if self._checked else UITheme.BTN_SEC_BORDER
         if not self.Enabled:
@@ -1168,13 +1183,14 @@ class FlatToggleSwitch(object):
         sf.Alignment = Drawing.StringAlignment.Near
         sf.LineAlignment = Drawing.StringAlignment.Center
         sh = float(max(20, sender.Height))
-        th = max(14.0, round(sh * 0.72))
+        th = round(16.0 * dpi)
         tw_pill = round(th * 1.85)
         ty = 0.5 * (sh - th)
-        r_thumb = max(10.0, th - 4.0)
+        r_thumb = max(8.0, th - round(4.0 * dpi))
         ty_thumb = ty + 0.5 * (th - r_thumb)
-        tx_thumb = (1.0 + tw_pill - r_thumb - 2.0) if self._checked else 3.0
-        txt_x = tw_pill + 7.0
+        pad_thumb = round(2.0 * dpi)
+        tx_thumb = (1.0 + tw_pill - r_thumb - pad_thumb) if self._checked else (1.0 + pad_thumb)
+        txt_x = tw_pill + round(7.0 * dpi)
         gp = build_rounded_rect_path(1.0, ty, tw_pill, th, 0.5 * th)
         try:
             if Drawing2D is not None and hasattr(Drawing2D, "SmoothingMode"):

@@ -264,6 +264,10 @@ class StandardTableDialog(object):
             dgv.ReadOnly = True
             dgv.RowHeadersVisible = False
             dgv.MultiSelect = False
+            if hasattr(dgv, "RowTemplate") and dgv.RowTemplate is not None:
+                dgv.RowTemplate.Height = self._sy(24)
+            if hasattr(dgv, "ColumnHeadersHeight"):
+                dgv.ColumnHeadersHeight = self._sy(28)
             if hasattr(WinForms, "DataGridViewSelectionMode"):
                 dgv.SelectionMode = WinForms.DataGridViewSelectionMode.FullRowSelect
             if hasattr(WinForms, "DataGridViewAutoSizeColumnsMode"):

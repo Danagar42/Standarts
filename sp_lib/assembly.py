@@ -130,7 +130,7 @@ def _rtj_groove_insertion_depth(v7, r_in, r_out, t_val):
     return min(h3, max(0.0, ins))
 
 
-def _face_seating_z(row, face_id, has_gasket=True, g_spec=None, gasket_t=None):
+def _face_seating_z(row, face_id, has_gasket=True, g_spec=None, gasket_t=None, gasket_d_in=None, gasket_d_out=None):
     """
     Повертає локальну Z-координату опорної поверхні під прокладку (або контакту без прокладки)
     у системі координат фланця (Z = 0 — базова площина диска, +Z — у бік контрфланця).
@@ -156,8 +156,10 @@ def _face_seating_z(row, face_id, has_gasket=True, g_spec=None, gasket_t=None):
                     if (gasket_t is not None and float(gasket_t) > 0.0)
                     else float(g_spec.get("default_t", 12.0))
                 )
+                din_eff = float(gasket_d_in) if (gasket_d_in is not None and float(gasket_d_in) > 0.0) else float(g_spec["default_din"])
+                dout_eff = float(gasket_d_out) if (gasket_d_out is not None and float(gasket_d_out) > 0.0) else float(g_spec["default_dout"])
                 ins = _rtj_groove_insertion_depth(
-                    v, 0.5 * float(g_spec["default_din"]), 0.5 * float(g_spec["default_dout"]), t_g
+                    v, 0.5 * din_eff, 0.5 * dout_eff, t_g
                 )
                 return float(v[u"h"]) - ins
             return float(v[u"h"]) - float(v[u"h3"])
@@ -282,7 +284,7 @@ def get_gasket_spec(row, face_1, face_2):
         spec["default_t"] = 4.0
         spec["t_label"] = u"Зазор (мм)"
         spec["face_params"] = {"D7": d7, "D2": d2}
-        spec["constraint_desc"] = u"Лінза 20.5°: конус Ø{0}..Ø{1} мм (t = зазор між торцями)".format(
+        spec["constraint_desc"] = u"Лінза 20.0°: конус Ø{0}..Ø{1} мм (t = зазор між торцями)".format(
             _fmt(bore), _fmt(d7)
         )
 
@@ -415,7 +417,7 @@ def validate_gasket(spec, d_in, d_out, thickness):
     }
 
 
-def compute_joint_stackup(row, face_1, face_2, has_gasket, gasket_t):
+def compute_joint_stackup(row, face_1, face_2, has_gasket, gasket_t, gasket_d_in=None, gasket_d_out=None):
     """
     Обчислює точні Z-координати обох фланців, прокладки та затискної товщини H_clamp.
     Z = 0 знаходиться рівно посередині прокладки (або на площині стику без прокладки).
@@ -427,8 +429,14 @@ def compute_joint_stackup(row, face_1, face_2, has_gasket, gasket_t):
     t_eff = float(gasket_t) if has_gasket else 0.0
 
     g_spec = get_gasket_spec(row, f1, f2) if (has_gasket and (f1 == u"7" or f2 == u"7")) else None
-    z1_seat = _face_seating_z(row, f1, has_gasket=has_gasket, g_spec=g_spec, gasket_t=t_eff)
-    z2_seat = _face_seating_z(row, f2, has_gasket=has_gasket, g_spec=g_spec, gasket_t=t_eff)
+    z1_seat = _face_seating_z(
+        row, f1, has_gasket=has_gasket, g_spec=g_spec, gasket_t=t_eff,
+        gasket_d_in=gasket_d_in, gasket_d_out=gasket_d_out,
+    )
+    z2_seat = _face_seating_z(
+        row, f2, has_gasket=has_gasket, g_spec=g_spec, gasket_t=t_eff,
+        gasket_d_in=gasket_d_in, gasket_d_out=gasket_d_out,
+    )
 
     z_base_1 = -0.5 * t_eff - z1_seat
     z_base_2 = +0.5 * t_eff + z2_seat
@@ -450,12 +458,17 @@ def compute_joint_stackup(row, face_1, face_2, has_gasket, gasket_t):
         h2_v = float(faces[f_f][u"h2"])
         rim_gap = t_eff + (h1_v - h2_v)
     elif pair == (u"7", u"7") and has_gasket:
-        ins_v = _rtj_groove_insertion_depth(
-            faces[u"7"],
-            0.5 * float(g_spec["default_din"]),
-            0.5 * float(g_spec["default_dout"]),
-            t_eff,
-        ) if g_spec is not None else float(faces[u"7"][u"h3"])
+        if g_spec is not None:
+            din_eff = float(gasket_d_in) if (gasket_d_in is not None and float(gasket_d_in) > 0.0) else float(g_spec["default_din"])
+            dout_eff = float(gasket_d_out) if (gasket_d_out is not None and float(gasket_d_out) > 0.0) else float(g_spec["default_dout"])
+            ins_v = _rtj_groove_insertion_depth(
+                faces[u"7"],
+                0.5 * din_eff,
+                0.5 * dout_eff,
+                t_eff,
+            )
+        else:
+            ins_v = float(faces[u"7"][u"h3"])
         rim_gap = max(0.0, t_eff - 2.0 * ins_v)
 
     return {
@@ -672,7 +685,7 @@ def build_gasket_body(lf, row, face_1, face_2, d_in, d_out, thickness, z_g0, z_g
     """
     Будує 3D-тіло прокладки (Mod.Body) залежно від пари виконань:
     - плоске кільце (вик. 0-0, 1-1, 2-3, 4-5, 8-9);
-    - лінзова прокладка з конічними ущільнювальними фасками 20.5° (вик. 6-6);
+    - лінзова прокладка з конічними ущільнювальними фасками 20.0° (вик. 6-6);
     - металеве кільце RTJ зі скосами 23° під канавку (вик. 7-7).
     """
     r_in = 0.5 * float(d_in)
@@ -688,7 +701,7 @@ def build_gasket_body(lf, row, face_1, face_2, d_in, d_out, thickness, z_g0, z_g
         r_bore = 0.5 * bore
         r_d7 = 0.5 * d7
         half_gap = 0.5 * t_val
-        tan_a = math.tan(math.radians(20.5))
+        tan_a = math.tan(math.radians(20.0))
 
         def z_half(r_mm):
             if r_mm >= r_d7:
@@ -776,7 +789,7 @@ def build_flange_joint(lf, dm, row, options):
         if not val_res["ok"]:
             raise ValueError(u"Неприпустимі розміри прокладки:\n" + u"\n".join(val_res["errors"]))
 
-    stack = compute_joint_stackup(row, face_1, face_2, has_gasket, g_t)
+    stack = compute_joint_stackup(row, face_1, face_2, has_gasket, g_t, gasket_d_in=g_din, gasket_d_out=g_dout)
     if stack["rim_gap"] < -1e-4:
         raise ValueError(u"Геометричне перекриття буртиків фланців (зазор {0:.2f} мм). Збільште товщину прокладки.".format(
             stack["rim_gap"]

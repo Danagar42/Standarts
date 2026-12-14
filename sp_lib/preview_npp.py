@@ -182,7 +182,7 @@ def _draw_branch_nozzle(R, g, w, h, row, length_val, extra, ctx):
     cx = 0.44 * float(w)
     y_bot = float(h) - 28.0
     y_top = 28.0
-    sc = min((float(h) - 56.0) / max(10.0, eff_l), (float(w) * 0.40) / max(10.0, d_base))
+    sc = min(max(10.0, float(h) - 56.0) / max(10.0, eff_l), max(10.0, float(w) * 0.40) / max(10.0, d_base))
     rb = 0.5 * d_base * sc
     ro = 0.5 * d_br * sc
     ri = max(3.0, (0.5 * d_br - t_br) * sc)
@@ -216,7 +216,7 @@ def _draw_ribbed_flat_cap(R, g, w, h, row, extra, ctx):
 
     cx = 0.50 * float(w)
     y_mid = 0.54 * float(h)
-    sc = min((float(w) - 90.0) / max(10.0, d_out), (float(h) - 72.0) / max(20.0, s_cap + h_lip + h_rib + 20.0))
+    sc = min(max(10.0, float(w) - 90.0) / max(10.0, d_out), max(10.0, float(h) - 72.0) / max(20.0, s_cap + h_lip + h_rib + 20.0))
     ro = 0.5 * d_out * sc
     rl = 0.42 * d_out * sc
     hs = max(6.0, s_cap * sc)
@@ -253,7 +253,7 @@ def _draw_anchor_plate(R, g, w, h, row, extra, ctx):
 
     cx = 0.50 * float(w)
     cy = 0.50 * float(h)
-    sc = min((float(w) - 110.0) / max(10.0, b_w), (float(h) - 74.0) / max(10.0, l_len))
+    sc = min(max(10.0, float(w) - 110.0) / max(10.0, b_w), max(10.0, float(h) - 74.0) / max(10.0, l_len))
     pw = b_w * sc
     ph = l_len * sc
     g.FillRectangle(ctx["brush_fill"], cx - 0.5 * pw, cy - 0.5 * ph, pw, ph)

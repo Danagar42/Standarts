@@ -172,36 +172,10 @@ class TestV0192AuditFixes(unittest.TestCase):
             sys.modules["System.Drawing"].Font = orig_font
 
     def test_03_cache_atomic_init_launcher_close_and_deploy_order(self):
-        # 3a. core.sync_code_to_cache copies __init__.py strictly last
+        # 3a. Direct RAM launcher: verify_versions + deploy.py ordering
         tmp = tempfile.mkdtemp(prefix="sp_v0192_cache_")
         try:
-            src_base = os.path.join(tmp, "src")
-            src_lib = os.path.join(src_base, "sp_lib")
-            code_cache = os.path.join(tmp, "code_cache")
-            os.makedirs(src_lib)
-            with open(os.path.join(src_lib, "__init__.py"), "wb") as f:
-                f.write(b'__version__ = "0.19.2"\n')
-            with open(os.path.join(src_lib, "a_mod.py"), "wb") as f:
-                f.write(b"X = 1\n")
-            with open(os.path.join(src_lib, "z_mod.py"), "wb") as f:
-                f.write(b"Y = 2\n")
-
-            io_mod = _make_dotnet_io_mock()
-            copy_order = []
-            orig_copy = io_mod.File.Copy
-
-            def _tracked_copy(s, d, ov=True):
-                copy_order.append(os.path.basename(d).lower())
-                return orig_copy(s, d, ov)
-
-            io_mod.File.Copy = staticmethod(_tracked_copy)
-            with mock.patch.object(self.core, "HAS_CLR", True), \
-                 mock.patch.object(self.core, "IO", io_mod), \
-                 mock.patch.object(self.core, "SearchOption", io_mod.SearchOption), \
-                 mock.patch.object(self.core, "get_code_cache_dir", return_value=code_cache):
-                changed = self.core.sync_code_to_cache(src_base)
-            self.assertEqual(changed, 3)
-            self.assertEqual(copy_order[-1], "__init__.py")
+            self.assertEqual(deploy.verify_versions(ROOT_DIR), self.core.APP_VERSION)
 
             # 3b. deploy.py copies DIR_SPECS before ROOT_FILES, defers __init__.py & catalog.json, skips Thumbs.db
             target = os.path.join(tmp, "deploy_out")
@@ -235,6 +209,84 @@ class TestV0192AuditFixes(unittest.TestCase):
             )
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_08_full_audit_regression_fixes(self):
+        # 8a. core.get_parsed_faces safely handles malformed JSON and non-dict JSON
+        self.assertEqual(self.core.get_parsed_faces({u"faces_json": u"{bad json"}), {})
+        self.assertEqual(self.core.get_parsed_faces({u"faces_json": u"[1, 2, 3]"}), {})
+
+        # 8b. search.py limit=0 returns [], push_recent_item validates kind/title, make_quick_item_key disambiguates builder
+        from sp_lib import search as sp_search
+        idx = sp_search.CatalogSearchIndex(self.dm)
+        self.assertEqual(idx.search(u"ГОСТ", limit=0), [])
+        self.assertEqual(sp_search.normalize_quick_items([{"kind": "part", "title": "X", "std_id": "a"}], 0), [])
+        recents = sp_search.push_recent_item([], {"kind": "", "title": "NoKind", "std_id": "a"})
+        self.assertEqual(recents, [])
+        k_stud = sp_search.make_quick_item_key({"kind": "part", "std_id": "gost-20700-75", "builder": "power_stud", "size": "M20"})
+        k_nut = sp_search.make_quick_item_key({"kind": "part", "std_id": "gost-20700-75", "builder": "hex_nut", "size": "M20"})
+        self.assertNotEqual(k_stud, k_nut)
+
+        # 8c. Face 6 lens gasket cone angle matches flange face 6 cone angle (20.0 deg)
+        from sp_lib import assembly as sp_asm
+        import inspect
+        fl_src = inspect.getsource(self.builders.compute_flange_rz_profile)
+        gk_src = inspect.getsource(sp_asm.build_gasket_body)
+        self.assertIn("radians(20.0)", fl_src)
+        self.assertIn("radians(20.0)", gk_src)
+        self.assertNotIn("radians(20.5)", gk_src)
+
+        # 8d. build_eccentric_reducer uses exact planar face join without +-0.15 grazing overlap
+        ecc_src = inspect.getsource(self.builders_extra.build_eccentric_reducer)
+        self.assertNotIn("z_c1 + 0.15", ecc_src)
+        self.assertNotIn("z_c2 - 0.15", ecc_src)
+
+        # 8e. countersunk_screw with FEA + use_d_eff=True uses d_eff matching build_standalone_pretension_spec
+        lf = self.builders.LocalFrame.world()
+        iso_cs = [s for c in self.dm.catalog["categories"] for s in c["standards"] if s["id"] == "iso-10642"][0]
+        cs_rows, _ = self.dm.load_standard_rows(iso_cs)
+        cs_row = [r for r in cs_rows if r.get(u"size") == u"M10"][0]
+        opts_cs = {"length": 40.0, "lod": "FEA", "use_d_eff": True}
+        built_cs = self.builders_extra.build_countersunk_screw(lf, cs_row, opts_cs)
+        pt_cs = self.builders.build_standalone_pretension_spec("countersunk_screw", lf, cs_row, opts_cs, built_cs)
+        self.assertIsNotNone(pt_cs)
+        expected_r = 0.5 * float(cs_row[u"d_eff"].replace(u",", u"."))
+        self.assertAlmostEqual(pt_cs["shank_radius_mm"], expected_r, places=4)
+        self.assertAlmostEqual(built_cs[0][1].bbox_mm[3] - built_cs[0][1].bbox_mm[0], float(cs_row[u"dk"].replace(u",", u".")), places=2)
+
+        # 8f. _refresh_database_from_source preserves source_base_dir and keeps btn_build disabled if dm is unloaded
+        tmp_ui = tempfile.mkdtemp(prefix="sp_v0192_ui_fail_")
+        tracker = {
+            "forms": [], "tooltips": [], "timers": [], "fonts": [],
+            "dialogs": [], "messages": [], "message_loop": True, "open_forms": [],
+        }
+        orig_font = sys.modules["System.Drawing"].Font
+        try:
+            broken_db = os.path.join(tmp_ui, "broken_db")
+            os.makedirs(os.path.join(broken_db, "data"), exist_ok=True)
+            with open(os.path.join(broken_db, "data", "catalog.json"), "wb") as f:
+                f.write(b'{"categories": []}')
+            wf_mocks = _make_v019_winforms_mocks(tracker)
+            _pop_ui_modules()
+            with mock.patch.dict(sys.modules, wf_mocks):
+                from sp_lib import ui as sp_ui
+                form = sp_ui.StandardPartsForm(self.dm, ROOT_DIR, {}, is_local_mode=True)
+                form._refresh_from_data_manager(restore_state=False)
+                form._is_loading = False
+                with mock.patch.object(form, "_show_msg_box"), \
+                     mock.patch.object(sp_ui.DataManager, "__init__", lambda self_dm, p: setattr(self_dm, "is_loaded", False) or setattr(self_dm, "status_message", "broken")):
+                    form._refresh_database_from_source(broken_db, user_selected=True)
+                    self.assertEqual(form.source_base_dir, ROOT_DIR)
+                    self.assertTrue(form.dm.is_loaded)
+
+                    form.dm.is_loaded = False
+                    form.btn_build.Enabled = True
+                    form._refresh_database_from_source(broken_db, user_selected=True)
+                    self.assertFalse(form.btn_build.Enabled)
+                form.dispose()
+                _pop_ui_modules()
+        finally:
+            sys.modules["System.Drawing"].Font = orig_font
+            shutil.rmtree(tmp_ui, ignore_errors=True)
 
     def test_04_geometry_fixes_npp_saddle_and_flange_joint(self):
         lf = self.builders.LocalFrame.world()

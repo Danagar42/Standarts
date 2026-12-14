@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-Головне вікно (StandardPartsForm) та точка входу сесії (run_app) для StandardParts_SC (v0.19.0).
-Координує розділи каталогу, глобальний швидкий пошук (Ctrl+F), одиночні стандартні вироби
-(кріплення, фланці з патрубками, труби, відводи, переходи, трійники, заглушки, днища, металопрокат),
-контролер фланцевого з'єднання (ui_flange_joint) та контролер кругового кріплення (ui_fastener_kit).
+r"""
+Головне вікно (StandardPartsForm) та точка входу сесії (run_app) для StandardParts_SC (v0.19.2).
+Працює напряму з робочою папкою бази (включно з Y:\) без локального дискового кешу,
+зберігаючи кешування DataManager у RAM сесії SpaceClaim та особистий стан користувача в %LOCALAPPDATA%.
 """
 
 import json
@@ -19,13 +18,11 @@ import System.IO as IO
 import System.Windows.Forms as WinForms
 import System.Drawing as Drawing
 
-from sp_lib import core as _core
 from sp_lib.core import (
     APP_TITLE,
     DEFAULT_BASE_DIR,
     to_unicode,
     exc_to_unicode,
-    is_network_path,
     read_text_smart,
     fmt_num_ua,
     fmt_str_ua,
@@ -36,8 +33,6 @@ from sp_lib.core import (
     validate_standard_part_params,
     startup_mark,
     make_stopwatch,
-    get_cache_dir,
-    sync_data_to_cache,
     StateManager,
 )
 from sp_lib.data import DataManager, get_flange_face_options
@@ -165,15 +160,23 @@ def _compute_data_signature(data_base_dir):
         return None
     try:
         search_opt = getattr(IO, "SearchOption", None)
-        if hasattr(IO.Directory, "GetFiles") and search_opt is not None and hasattr(IO.File, "GetLastWriteTimeUtc"):
-            files = IO.Directory.GetFiles(data_dir, u"*", search_opt.AllDirectories)
+        if hasattr(IO, "DirectoryInfo") and search_opt is not None:
+            di = IO.DirectoryInfo(data_dir)
+            files = di.GetFiles(u"*", search_opt.AllDirectories)
             max_ticks = 0
-            for fp in files:
-                t = IO.File.GetLastWriteTimeUtc(fp).Ticks
+            cat_size = -1
+            for fi in files:
+                t = fi.LastWriteTimeUtc.Ticks
                 if t > max_ticks:
                     max_ticks = t
-            cat_txt = read_text_smart(cat_path)
-            return (data_dir.lower(), int(len(files)), int(max_ticks), int(len(cat_txt)))
+                if fi.Name.lower() == u"catalog.json":
+                    cat_size = int(fi.Length)
+            if cat_size < 0:
+                try:
+                    cat_size = int(IO.FileInfo(cat_path).Length)
+                except Exception:
+                    cat_size = int(len(read_text_smart(cat_path)))
+            return (data_dir.lower(), int(len(files)), int(max_ticks), cat_size)
     except Exception:
         pass
     try:
@@ -192,7 +195,7 @@ def _compute_data_signature(data_base_dir):
         return None
 
 
-def _update_session_dm_cache(dm, data_base_dir):
+def _update_session_dm_cache(dm, data_base_dir, data_sig=None):
     global _SESSION_DM, _SESSION_CACHE_DIR, _SESSION_DATA_SIG
     if dm is None or not getattr(dm, "is_loaded", False):
         _SESSION_DM = None
@@ -201,7 +204,7 @@ def _update_session_dm_cache(dm, data_base_dir):
         return
     _SESSION_DM = dm
     _SESSION_CACHE_DIR = to_unicode(data_base_dir)
-    _SESSION_DATA_SIG = _compute_data_signature(data_base_dir)
+    _SESSION_DATA_SIG = data_sig if data_sig is not None else _compute_data_signature(data_base_dir)
 
 
 ELBOW_ANGLE_ITEMS = [
@@ -686,7 +689,7 @@ def format_standard_part_params(bkey, std_meta, row, opts, wrap_fn, headers=None
 
 
 class StandardPartsForm(object):
-    def __init__(self, data_manager, source_base_dir, saved_state, init_warning=None, is_local_mode=False, need_write_block=False):
+    def __init__(self, data_manager, source_base_dir, saved_state, init_warning=None, is_local_mode=True, need_write_block=False):
         self.dm = data_manager
         self.source_base_dir = to_unicode(source_base_dir)
         self.saved_state = saved_state or {}
@@ -694,11 +697,7 @@ class StandardPartsForm(object):
         self._is_local_mode = bool(is_local_mode)
         self._need_write_block = bool(need_write_block)
         self._is_syncing = False
-        self._default_status_text = (
-            u"Локальний режим бази: " + self.source_base_dir
-            if self._is_local_mode
-            else u"Локальний кеш активний (натисніть 'Оновити' для синхронізації з базою)"
-        )
+        self._default_status_text = u"База активна: " + self.source_base_dir
 
         self.current_group = u""
         self._group_buttons = []
@@ -773,6 +772,23 @@ class StandardPartsForm(object):
                     self.form.Dispose()
             except Exception:
                 pass
+            try:
+                self._fonts.dispose()
+            except Exception:
+                pass
+        else:
+            # У FormClosed дочірні контролы ще знищуються WinForms — звільняємо FontPool у Disposed
+            frm_obj = getattr(self, "form", None)
+            if frm_obj is not None and hasattr(frm_obj, "Disposed"):
+                def _on_form_disposed(sender, args):
+                    try:
+                        self._fonts.dispose()
+                    except Exception:
+                        pass
+                try:
+                    frm_obj.Disposed += _on_form_disposed
+                except Exception:
+                    pass
         try:
             if getattr(self, "tooltip", None) is not None:
                 self.tooltip.Dispose()
@@ -786,10 +802,6 @@ class StandardPartsForm(object):
                     ctrl.dispose()
                 except Exception:
                     pass
-        try:
-            self._fonts.dispose()
-        except Exception:
-            pass
 
     def _show_msg_box(self, text, title=APP_TITLE):
         try:
@@ -945,6 +957,7 @@ class StandardPartsForm(object):
         self.btn_reload.Location = Drawing.Point(758, 15)
         self.btn_reload.Size = Drawing.Size(94, 28)
         style_header_btn(self.btn_reload, font_pool=self._fonts)
+        self.tooltip.SetToolTip(self.btn_reload, u"Перечитати каталог і таблиці стандартів із папки бази")
         self.btn_reload.Click += self._on_reload_click
         self.pnl_hdr.Controls.Add(self.btn_reload)
         self.pnl_hdr.ResumeLayout(False)
@@ -1347,7 +1360,7 @@ class StandardPartsForm(object):
         if self.ui_style == "modern":
             try:
                 wa = WinForms.Screen.FromControl(f).WorkingArea
-                min_w = min(self._sx(868), max(self._sx(700), int(wa.Width) - self._sx(16)))
+                min_w = min(self._sx(800), max(self._sx(700), int(wa.Width) - self._sx(16)))
                 min_h = min(self._sy(546), max(self._sy(380), int(wa.Height) - self._sy(16)))
                 f.MinimumSize = Drawing.Size(min_w, min_h)
             except Exception:
@@ -1642,8 +1655,6 @@ class StandardPartsForm(object):
                                     break
                         finally:
                             self._is_loading = False
-                        if self.flange_joint_mode:
-                            self._sync_flange_joint(reset_gasket=True)
                         self._update_params_label(-1)
                         self.pb_preview.Invalidate()
             finally:
@@ -1922,6 +1933,11 @@ class StandardPartsForm(object):
                 self.btn_ui_style.Location = Drawing.Point(client_w - self._sx(424), self._sy(15))
             else:
                 self.btn_ui_style.Location = Drawing.Point(client_w - self._sx(344), self._sy(15))
+            try:
+                max_hdr_w = max(self._sx(80), int(self.btn_ui_style.Left) - self._sx(24))
+                self.lbl_sub.Width = max_hdr_w
+            except Exception:
+                pass
 
             self.accent_bar.Size = Drawing.Size(client_w, self._sy(3))
             self.pnl_groups.Size = Drawing.Size(client_w, self._sy(42))
@@ -1942,10 +1958,10 @@ class StandardPartsForm(object):
 
             # Гумова права картка ескізу при розтягуванні вікна
             prev_x = self._sx(544)
-            prev_w = max(self._sx(308), int(client_w) - scroll_pad - prev_x - self._sx(16))
+            prev_w = max(self._sx(220), int(client_w) - scroll_pad - prev_x - self._sx(16))
             base_prev_h = max(self._sy(366), int(content_h_px) - self._sy(24))
             prev_h = max(base_prev_h, avail_scroll_h - self._sy(24))
-            inner_w = max(self._sx(260), prev_w - self._sx(24))
+            inner_w = max(self._sx(196), prev_w - self._sx(24))
             info_h = max(self._sy(110), min(self._sy(220), int(prev_h * 0.30)))
             pb_h = max(self._sy(170), prev_h - info_h - self._sy(60))
 
@@ -1971,6 +1987,15 @@ class StandardPartsForm(object):
 
     def _on_form_resize(self, sender, args):
         if self.ui_style != "modern" or self._in_layout or self._is_loading:
+            return
+        max_state = getattr(getattr(WinForms, "FormWindowState", None), "Maximized", None)
+        if max_state is not None and getattr(self.form, "WindowState", None) == max_state:
+            cs_max = self.form.ClientSize
+            cw_m = int(cs_max.Width) if hasattr(cs_max, "Width") else int(cs_max[0])
+            ch_m = int(cs_max.Height) if hasattr(cs_max, "Height") else int(cs_max[1])
+            self._layout_window(cw_m, ch_m, set_client_size=False)
+            self._update_params_label(self.cb_size.SelectedIndex)
+            self.pb_preview.Invalidate()
             return
         cs = self.form.ClientSize
         cw = int(cs.Width) if hasattr(cs, "Width") else int(cs[0])
@@ -3242,6 +3267,7 @@ class StandardPartsForm(object):
             StateManager.save(self._collect_state())
 
     def _refresh_database_from_source(self, source_dir, user_selected=False):
+        """Перечитує каталог і таблиці стандартів напряму з папки бази (без локального дискового кешу)."""
         if self._is_syncing or self._disposed:
             return
         self._is_syncing = True
@@ -3249,61 +3275,51 @@ class StandardPartsForm(object):
         prev_reload_en = getattr(self.btn_reload, "Enabled", True)
         prev_browse_en = getattr(self.btn_browse, "Enabled", True)
         prev_build_en = getattr(self.btn_build, "Enabled", True)
+        sync_ok = False
         try:
             self.btn_reload.Enabled = False
             self.btn_browse.Enabled = False
             self.btn_build.Enabled = False
             self.form.Cursor = WinForms.Cursors.WaitCursor
-            self._set_status(u"Синхронізація бази...", UITheme.STATUS_INFO)
+            self._set_status(u"Оновлення бази...", UITheme.STATUS_INFO)
             WinForms.Application.DoEvents()
             if self._disposed:
                 return
 
-            src_u = to_unicode(source_dir)
-            src_cat = IO.Path.Combine(IO.Path.Combine(src_u, u"data"), u"catalog.json")
-            if (not is_network_path(src_u)) and IO.File.Exists(src_cat):
-                parsed = json.loads(read_text_smart(src_cat))
-                if not isinstance(parsed, dict) or "categories" not in parsed:
-                    raise ValueError(u"Некоректна структура catalog.json (відсутнє поле categories).")
+            src_u = to_unicode(source_dir).strip()
+            src_data = IO.Path.Combine(src_u, u"data")
+            src_cat = IO.Path.Combine(src_data, u"catalog.json")
+            if not IO.Directory.Exists(src_data):
+                raise IOError(u"Папка бази недоступна: " + src_data)
+            if not IO.File.Exists(src_cat):
+                raise IOError(u"У базі відсутній catalog.json: " + src_cat)
 
-                self._is_local_mode = True
-                self.source_base_dir = src_u
-                if user_selected:
-                    self._base_dir_user_selected = True
-                self._default_status_text = u"Локальний режим бази: " + self.source_base_dir
-                self.saved_state = self._collect_state()
-                self.dm.reload(src_u)
-                _update_session_dm_cache(self.dm, src_u)
-                if not self.dm.is_loaded:
-                    raise IOError(self.dm.status_message)
-                self._refresh_from_data_manager(restore_state=True)
-                self._save_current_state()
-                self._set_status(u"Локальну базу перечитано: " + src_u, UITheme.STATUS_OK)
-                return
+            parsed = json.loads(read_text_smart(src_cat))
+            if not isinstance(parsed, dict) or "categories" not in parsed:
+                raise ValueError(u"Некоректна структура catalog.json (відсутнє поле categories).")
 
-            cache_dir = get_cache_dir()
-            copied = sync_data_to_cache(src_u, cache_dir)
-            self._is_local_mode = False
+            prev_base = self.source_base_dir
+            prev_user_sel = self._base_dir_user_selected
+            prev_status_def = self._default_status_text
+            next_dm = DataManager(src_u)
+            if not next_dm.is_loaded:
+                raise IOError(next_dm.status_message)
+
+            self.dm = next_dm
+            self._is_local_mode = True
             self.source_base_dir = src_u
             if user_selected:
                 self._base_dir_user_selected = True
-            self._default_status_text = u"Локальний кеш активний (натисніть 'Оновити' для синхронізації з базою)"
+            self._default_status_text = u"База активна: " + self.source_base_dir
             self.saved_state = self._collect_state()
-            self.dm.reload(cache_dir)
-            _update_session_dm_cache(self.dm, cache_dir)
+            _update_session_dm_cache(self.dm, src_u)
             self._refresh_from_data_manager(restore_state=True)
             self._save_current_state()
-
-            if getattr(_core, "CODE_NEEDS_RELOAD", False):
-                self._set_status(
-                    u"Базу ({0} ф.) і код оновлено! Закрийте та відкрийте вікно ще раз.".format(copied),
-                    UITheme.STATUS_OK
-                )
-            else:
-                self._set_status(u"Базу оновлено! Скопійовано файлів: {0}".format(copied), UITheme.STATUS_OK)
+            sync_ok = True
+            self._set_status(u"Базу перечитано: " + src_u, UITheme.STATUS_OK)
         except Exception as ex:
             if not self._disposed:
-                self._set_status(u"Помилка синхронізації бази.", UITheme.STATUS_ERR)
+                self._set_status(u"Помилка оновлення бази.", UITheme.STATUS_ERR)
             print(traceback.format_exc())
             if not self._disposed:
                 self._show_msg_box(u"Не вдалося оновити базу:\n" + exc_to_unicode(ex), APP_TITLE)
@@ -3313,7 +3329,8 @@ class StandardPartsForm(object):
                 try:
                     self.btn_reload.Enabled = prev_reload_en
                     self.btn_browse.Enabled = prev_browse_en
-                    self.btn_build.Enabled = prev_build_en
+                    if not sync_ok:
+                        self.btn_build.Enabled = prev_build_en if self.dm.is_loaded else False
                     self.form.Cursor = prev_cursor
                 except Exception:
                     pass
@@ -3348,23 +3365,21 @@ class StandardPartsForm(object):
         try:
             self.form.Cursor = WinForms.Cursors.WaitCursor
 
-            def _do_build():
-                # 1. Автономне кругове кріплення без фланців
-                if self.fastener_kit_mode:
-                    grp_name = self.fkit_ctrl.build_and_commit(self.dm, self.lod)
-                    self._record_recent_current()
-                    self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
-                    return
-
+            # Знімаємо snapshot усіх UI-контролів на UI-потоці ДО WriteBlock.ExecuteTask
+            snap = {"kind": None, "lod": self.lod}
+            if self.fastener_kit_mode:
+                snap["kind"] = "fastener_kit"
+                snap["fkit_opts"] = self.fkit_ctrl.snapshot_build_opts(self.lod)
+            else:
                 std_idx = self.cb_standard.SelectedIndex
                 if std_idx < 0 or std_idx >= len(self.current_standards):
                     self._set_status(u"Оберіть стандарт.", UITheme.STATUS_ERR)
                     return
-
                 std_meta = self.current_standards[std_idx]
                 builder_key = str(std_meta.get("builder", ""))
+                snap["std_meta"] = std_meta
+                snap["builder_key"] = builder_key
 
-                # 2. Фланці (одиночний або повне з'єднання)
                 if builder_key == "flange":
                     row = self.current_flange_row
                     if row is None:
@@ -3372,19 +3387,76 @@ class StandardPartsForm(object):
                         return
                     face_id = self._current_flange_face_id()
                     stub_opts = self._get_flange_pipe_stub_opts()
-
+                    snap["row"] = row
+                    snap["face_id"] = face_id
+                    snap["stub_opts"] = stub_opts
                     if self.flange_joint_mode:
-                        asm_name = self.joint_ctrl.build_and_commit(
-                            self.dm, std_meta, row, face_id, self.lod, pipe_stub_opts=stub_opts
+                        snap["kind"] = "flange_joint"
+                        snap["joint_opts"] = self.joint_ctrl.snapshot_build_opts(
+                            std_meta, face_id, self.lod, pipe_stub_opts=stub_opts
                         )
-                        self._record_recent_current()
-                        self._set_status(u"Готово! Побудовано: {0}".format(asm_name), UITheme.STATUS_OK)
+                    else:
+                        snap["kind"] = "flange_single"
+                else:
+                    size_idx = self.cb_size.SelectedIndex
+                    if size_idx < 0 or size_idx >= len(self.current_rows):
+                        self._set_status(u"Оберіть типорозмір.", UITheme.STATUS_ERR)
                         return
-
-                    sw = make_stopwatch()
-                    opts = {
+                    if builder_key not in BUILDER_REGISTRY:
+                        self._show_msg_box(
+                            u"Будівельник '{0}' ще не реалізований.".format(to_unicode(builder_key)),
+                            APP_TITLE
+                        )
+                        return
+                    row = self.current_rows[size_idx]
+                    variant_code = self._selected_variant_code()
+                    length_val = resolve_effective_length(
+                        builder_key, row, float(self.num_length.Value), variant_code
+                    )
+                    options = {
+                        "length": length_val,
                         "lod": self.lod,
-                        "face": face_id,
+                        "use_d_eff": False,
+                        "variant": variant_code,
+                        "aux_opt1": bool(self.chk_aux1.Checked),
+                        "aux_opt2": bool(self.chk_aux2.Checked),
+                    }
+                    if builder_key == "pipe_elbow":
+                        options["angle_deg"] = self._selected_elbow_angle()
+                        options["wall_t"] = float(self.num_wall_t.Value)
+                    elif builder_key in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate", "skirt_support"):
+                        options["wall_t"] = float(self.num_wall_t.Value)
+                    elif builder_key in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
+                        options["wall_t"] = float(self.num_wall_t.Value)
+                        options["wall_t1"] = float(self.num_wall_t1.Value)
+                    snap["kind"] = "part"
+                    snap["row"] = row
+                    snap["options"] = options
+
+            build_out = {"grp_name": None}
+
+            def _do_build():
+                kind = snap["kind"]
+                if kind == "fastener_kit":
+                    build_out["grp_name"] = self.fkit_ctrl.build_and_commit_from_opts(self.dm, snap["fkit_opts"])
+                    return
+
+                std_meta = snap["std_meta"]
+                builder_key = snap["builder_key"]
+                row = snap["row"]
+
+                if kind == "flange_joint":
+                    build_out["grp_name"] = self.joint_ctrl.build_and_commit_from_opts(
+                        self.dm, std_meta, row, snap["joint_opts"]
+                    )
+                    return
+
+                if kind == "flange_single":
+                    sw = make_stopwatch()
+                    stub_opts = snap["stub_opts"]
+                    opts = {
+                        "lod": snap["lod"],
+                        "face": snap["face_id"],
                         "flange_type": to_unicode(std_meta.get("flange_type", u"flat")),
                         "has_pipe_stub": stub_opts["has_pipe_stub"],
                         "pipe_wall_t": stub_opts["pipe_wall_t"],
@@ -3396,46 +3468,11 @@ class StandardPartsForm(object):
                     grp_name = make_part_group_name("flange", std_meta, row, opts)
                     CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=False)
                     print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
-                    self._record_recent_current()
-                    self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
+                    build_out["grp_name"] = grp_name
                     return
-
-                # 3. Усі інші одиночні вироби (кріплення, труби, відводи, переходи, трійники, заглушки, днища, прокат)
-                size_idx = self.cb_size.SelectedIndex
-                if size_idx < 0 or size_idx >= len(self.current_rows):
-                    self._set_status(u"Оберіть типорозмір.", UITheme.STATUS_ERR)
-                    return
-
-                if builder_key not in BUILDER_REGISTRY:
-                    self._show_msg_box(
-                        u"Будівельник '{0}' ще не реалізований.".format(to_unicode(builder_key)),
-                        APP_TITLE
-                    )
-                    return
-
-                row = self.current_rows[size_idx]
-                variant_code = self._selected_variant_code()
-                length_val = resolve_effective_length(
-                    builder_key, row, float(self.num_length.Value), variant_code
-                )
-                options = {
-                    "length": length_val,
-                    "lod": self.lod,
-                    "use_d_eff": False,
-                    "variant": variant_code,
-                    "aux_opt1": bool(self.chk_aux1.Checked),
-                    "aux_opt2": bool(self.chk_aux2.Checked),
-                }
-                if builder_key == "pipe_elbow":
-                    options["angle_deg"] = self._selected_elbow_angle()
-                    options["wall_t"] = float(self.num_wall_t.Value)
-                elif builder_key in ("round_pipe", "elliptical_cap", "elliptical_head", "standalone_gasket", "anchor_plate", "skirt_support"):
-                    options["wall_t"] = float(self.num_wall_t.Value)
-                elif builder_key in ("concentric_reducer", "eccentric_reducer", "pipe_tee"):
-                    options["wall_t"] = float(self.num_wall_t.Value)
-                    options["wall_t1"] = float(self.num_wall_t1.Value)
 
                 sw = make_stopwatch()
+                options = snap["options"]
                 lf_world = LocalFrame.world()
                 built = BUILDER_REGISTRY[builder_key](lf_world, row, options)
                 t_build = sw.ElapsedMilliseconds
@@ -3455,13 +3492,16 @@ class StandardPartsForm(object):
                 if builder_key == "standalone_gasket" and dbs:
                     CAEHelper._set_color(dbs, Drawing.Color.FromArgb(95, 108, 124))
                 print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
-                self._record_recent_current()
-                self._set_status(u"Готово! Побудовано: {0}".format(grp_name), UITheme.STATUS_OK)
+                build_out["grp_name"] = grp_name
 
             if self.modeless_mode or self._need_write_block:
                 _run_sc_write(_do_build)
             else:
                 _do_build()
+
+            if build_out["grp_name"] is not None:
+                self._record_recent_current()
+                self._set_status(u"Готово! Побудовано: {0}".format(build_out["grp_name"]), UITheme.STATUS_OK)
         except Exception as ex:
             self._set_status(u"Помилка побудови (див. консоль).", UITheme.STATUS_ERR)
             print("=== StandardParts_SC Error ===")
@@ -3519,57 +3559,32 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None, need_write_b
     saved_state = StateManager.load()
     startup_mark("State load")
 
+    def _has_catalog_dir(base_p):
+        if not base_p:
+            return False
+        try:
+            return IO.File.Exists(IO.Path.Combine(IO.Path.Combine(to_unicode(base_p), u"data"), u"catalog.json"))
+        except Exception:
+            return False
+
     saved_dir = to_unicode(saved_state.get("base_dir", u"")).strip()
     user_selected = bool(saved_state.get("base_dir_user_selected", False))
-    has_local_workspace = False
-    if local_base_dir:
-        local_cat = IO.Path.Combine(IO.Path.Combine(to_unicode(local_base_dir), u"data"), u"catalog.json")
-        if IO.File.Exists(local_cat):
-            has_local_workspace = True
 
-    is_local_mode = False
-    if user_selected and saved_dir:
-        saved_cat = IO.Path.Combine(IO.Path.Combine(saved_dir, u"data"), u"catalog.json")
-        if (not is_network_path(saved_dir)) and IO.File.Exists(saved_cat):
-            is_local_mode = True
-            source_base = saved_dir
-            active_data_base = saved_dir
-        elif is_network_path(saved_dir):
-            is_local_mode = False
-            source_base = saved_dir
-            active_data_base = get_cache_dir()
-        elif has_local_workspace:
-            is_local_mode = True
-            source_base = to_unicode(local_base_dir)
-            active_data_base = source_base
-        else:
-            is_local_mode = False
-            source_base = default_base_dir
-            active_data_base = get_cache_dir()
-    elif has_local_workspace:
-        is_local_mode = True
+    if user_selected and _has_catalog_dir(saved_dir):
+        source_base = saved_dir
+    elif local_base_dir and _has_catalog_dir(local_base_dir):
         source_base = to_unicode(local_base_dir)
-        active_data_base = source_base
+    elif _has_catalog_dir(saved_dir):
+        source_base = saved_dir
+    elif _has_catalog_dir(default_base_dir):
+        source_base = to_unicode(default_base_dir)
     else:
-        is_local_mode = False
-        source_base = saved_dir or default_base_dir
-        active_data_base = get_cache_dir()
+        source_base = to_unicode(local_base_dir or saved_dir or default_base_dir)
 
+    active_data_base = source_base
+    is_local_mode = True
     init_warning = None
-    if is_local_mode:
-        startup_mark("Local workspace data/ active (no %LOCALAPPDATA% override)")
-    else:
-        cache_catalog = IO.Path.Combine(IO.Path.Combine(active_data_base, u"data"), u"catalog.json")
-        if not IO.File.Exists(cache_catalog):
-            try:
-                sync_data_to_cache(source_base, active_data_base)
-                startup_mark("Initial sync Y: -> local cache")
-            except Exception as ex:
-                init_warning = u"Не вдалося створити кеш: " + exc_to_unicode(ex)
-                print(traceback.format_exc())
-                startup_mark("Initial sync FAILED")
-        else:
-            startup_mark("Local cache ready (no Y: access)")
+    startup_mark("Direct database mode (no local disk cache)")
 
     cur_data_sig = _compute_data_signature(active_data_base)
     if (
@@ -3584,15 +3599,7 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None, need_write_b
         startup_mark("DataManager reused from RAM cache")
     else:
         dm = DataManager(active_data_base)
-        if (not dm.is_loaded) and (not is_local_mode) and init_warning is None:
-            try:
-                sync_data_to_cache(source_base, active_data_base)
-                dm.reload(active_data_base)
-                startup_mark("Cache recovery sync")
-            except Exception as ex:
-                init_warning = u"Кеш пошкоджено, відновлення не вдалося: " + exc_to_unicode(ex)
-                print(traceback.format_exc())
-        _update_session_dm_cache(dm, active_data_base)
+        _update_session_dm_cache(dm, active_data_base, data_sig=cur_data_sig)
         startup_mark("DataManager / catalog load")
 
     while True:
@@ -3620,8 +3627,15 @@ def run_app(default_base_dir=DEFAULT_BASE_DIR, local_base_dir=None, need_write_b
                         next_state = None
                         try:
                             reopen = bool(getattr(form, "_reopen_requested", False))
-                            if reopen and form.dm.is_loaded:
-                                next_state = form._collect_state()
+                            if reopen:
+                                if form.dm.is_loaded:
+                                    next_state = form._collect_state()
+                                else:
+                                    next_state = dict(form.saved_state) if isinstance(form.saved_state, dict) else {}
+                                    next_state["ui_style"] = form.ui_style
+                                    next_state["modeless_mode"] = bool(form.modeless_mode)
+                                    next_state["theme"] = form.theme
+                                    next_state["topmost_pinned"] = bool(form.topmost_pinned)
                         finally:
                             if _ACTIVE_MODELESS_FORM is form:
                                 _ACTIVE_MODELESS_FORM = None

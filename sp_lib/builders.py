@@ -653,7 +653,7 @@ class GeoPrimitives(object):
         temp_extras = []
 
         try:
-            temp_db = DesignBody.Create(root, "_Temp_PT_Split", mod_body)
+            temp_db = DesignBody.Create(root, "_Temp_PT_Split", mod_body.Copy())
 
             for z_mm in sorted(set([float(z) for z in z_splits_mm])):
                 cyl_faces = List[IDesignFace]()
@@ -761,11 +761,12 @@ class GeoPrimitives(object):
 # 3. БУДІВЕЛЬНИКИ КРІПЛЕННЯ (ШАЙБИ, ГАЙКИ, БОЛТИ, ГВИНТИ, ШПИЛЬКИ)
 # ==============================================================================
 def build_flat_washer(lf, row, options):
+    opts = options or {}
     d_in = req_float(row, u"d_in")
     d_out = req_float(row, u"d_out")
     t_val = req_float(row, u"t")
     chamfer = opt_float(row, u"chamfer", 0.0, allow_zero=True)
-    lod = options.get("lod", "FEA")
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
 
     if d_in >= d_out:
         raise ValueError(u"Для шайби d_in ({0}) має бути меншим за d_out ({1}).".format(d_in, d_out))
@@ -799,11 +800,12 @@ def build_spring_washer(lf, row, options):
     - у режимі FEA: суцільне стиснуте кільце для чистої гекса-сітки;
     - у режимі FULL: кільце з косим розрізом під кутом 70° до опорної площини.
     """
+    opts = options or {}
     d_in = req_float(row, u"d_in")
     d_out = req_float(row, u"d_out")
     t_val = req_float(row, u"t")
     gap = opt_float(row, u"gap", max(0.35, 0.35 * t_val), allow_zero=False)
-    lod = to_unicode(options.get("lod", "FEA")).strip().upper()
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
 
     if d_in >= d_out:
         raise ValueError(u"Для пружинної шайби d_in ({0}) має бути меншим за d_out ({1}).".format(d_in, d_out))
@@ -885,12 +887,13 @@ def _build_hex_chamfer_cutters(lf, s_flats, z_bot, z_top, cut_bottom=True, cut_t
 
 
 def build_hex_nut(lf, row, options):
+    opts = options or {}
     d_nom = req_float(row, u"d")
     s_flats = req_float(row, u"s")
     m_height = req_float(row, u"m")
     pitch = opt_float(row, u"pitch", 0.0, allow_zero=True)
     d_bore = opt_float(row, u"d_bore", 0.0, allow_zero=True)
-    lod = options.get("lod", "FEA")
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
 
     if d_nom >= s_flats:
         raise ValueError(u"Для гайки діаметр d ({0}) має бути меншим за розмір під ключ S ({1}).".format(d_nom, s_flats))
@@ -935,14 +938,15 @@ def build_hex_nut(lf, row, options):
 
 
 def build_hex_bolt(lf, row, options):
+    opts = options or {}
     d_nom = req_float(row, u"d")
     s_flats = req_float(row, u"s")
     k_head = req_float(row, u"k")
     d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
-    length = float(options.get("length", 80.0))
-    lod = options.get("lod", "FEA")
-    use_d_eff = bool(options.get("use_d_eff", False))
-    pt_splits = options.get("pretension_splits")
+    length = float(opts.get("length", 80.0))
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
+    use_d_eff = bool(opts.get("use_d_eff", False))
+    pt_splits = opts.get("pretension_splits")
 
     if d_nom >= s_flats:
         raise ValueError(u"Для болта d ({0}) має бути меншим за S ({1}).".format(d_nom, s_flats))
@@ -984,16 +988,17 @@ def build_socket_cap_screw(lf, row, options):
     Гвинт із циліндричною головкою та внутрішнім шестигранником (ГОСТ 11738-84 / ISO 4762 / DIN 912).
     Опорна площина головки Z = 0, головка в [-k; 0], стержень у [0; L].
     """
+    opts = options or {}
     d_nom = req_float(row, u"d")
     dk = req_float(row, u"dk")
     k_head = req_float(row, u"k")
     s_sock = req_float(row, u"s")
     t_sock = req_float(row, u"t")
     d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
-    length = float(options.get("length", 40.0))
-    lod = to_unicode(options.get("lod", "FEA")).strip().upper()
-    use_d_eff = bool(options.get("use_d_eff", False))
-    pt_splits = options.get("pretension_splits")
+    length = float(opts.get("length", 40.0))
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
+    use_d_eff = bool(opts.get("use_d_eff", False))
+    pt_splits = opts.get("pretension_splits")
 
     if dk <= d_nom or k_head <= 0.0 or length <= 0.0:
         raise ValueError(u"Некоректні розміри гвинта (d={0}, dk={1}, k={2}, L={3}).".format(d_nom, dk, k_head, length))
@@ -1050,13 +1055,14 @@ def build_stud(lf, row, options):
     - фланцеву (ГОСТ 9066-75): циліндр [0; L];
     - корпусну (ГОСТ 22032..22038, з b1 > 0): угвинчуваний кінець [-b1; 0], робоча довжина [0; L].
     """
+    opts = options or {}
     d_nom = req_float(row, u"d")
     d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
     b1_val = opt_float(row, u"b1", 0.0, allow_zero=True)
-    length = float(options.get("length", 140.0))
-    lod = options.get("lod", "FEA")
-    use_d_eff = bool(options.get("use_d_eff", False))
-    pt_splits = options.get("pretension_splits")
+    length = float(opts.get("length", 140.0))
+    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
+    use_d_eff = bool(opts.get("use_d_eff", False))
+    pt_splits = opts.get("pretension_splits")
 
     if length <= 0.0:
         raise ValueError(u"Довжина шпильки L має бути > 0.")
@@ -1223,16 +1229,41 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
     f = to_unicode(face_id).strip()
     faces = get_parsed_faces(row)
 
-    def _add_chamfer_step(pts_list, r_step, z_top, z_bot):
-        """Додає зовнішню фаску 45° на уступі ущільнювального дзеркала в режимі FULL."""
+    def _add_mirror_slope_step(pts_list, r_step, z_top, z_bot):
+        """
+        Зовнішній уступ з'єднувального виступу (дзеркала D2/D9 за ГОСТ 12815-80):
+        - FEA: вертикальний уступ на радіусі r_step під чисту сітку;
+        - FULL: зовнішній скіс 45° на повну висоту h від (r_step, z_top) до (r_step + h, z_bot)
+          із збереженням номінального діаметра дзеркала D2 і гарантованим зазором до болтових отворів.
+        """
         if not is_full:
             pts_list.append((r_step, z_top))
             pts_list.append((r_step, z_bot))
             return
         dz = z_top - z_bot
-        max_r_clear = max(0.0, r_bolt_inner - r_step - 0.5)
-        ch = min(0.8, 0.35 * dz, max_r_clear) if dz > 0.5 else 0.0
-        if ch > 0.15 and (r_step - ch) > (r_bore + 1.0):
+        max_r_clear = max(0.0, min(r_bolt_inner, r_rim) - r_step - 0.5)
+        slope_r = min(dz, max_r_clear) if dz > 0.15 else 0.0
+        if slope_r > 0.15:
+            pts_list.append((r_step, z_top))
+            pts_list.append((r_step + slope_r, z_bot))
+        else:
+            pts_list.append((r_step, z_top))
+            pts_list.append((r_step, z_bot))
+
+    def _add_spigot_chamfer_step(pts_list, r_step, z_top, z_bot, r_inner_lim):
+        """
+        Циліндрична посадкова стінка виступу/шипа (вик. 2, 4, 8 — діаметр D4 по h12):
+        - FEA: вертикальний циліндр на r_step;
+        - FULL: вертикальний циліндр із невеликою західною фаскою 45° всередину по верхній кромці,
+          щоб не порушувати посадку у впадину/паз D6 контрфланця.
+        """
+        if not is_full:
+            pts_list.append((r_step, z_top))
+            pts_list.append((r_step, z_bot))
+            return
+        dz = z_top - z_bot
+        ch = min(0.5, 0.25 * dz) if dz > 0.5 else 0.0
+        if ch > 0.15 and (r_step - ch) > (r_inner_lim + 0.5):
             pts_list.append((r_step - ch, z_top))
             pts_list.append((r_step, z_top - ch))
             pts_list.append((r_step, z_bot))
@@ -1254,7 +1285,7 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
         if not (r_bore < r2 < r_rim and h_v > 0.0):
             raise ValueError(u"Некоректні розміри вик. 1 (D2={0}, h={1}).".format(v[u"D2"], h_v))
         front_pts = [(r_bore, h_v)]
-        _add_chamfer_step(front_pts, r2, h_v, 0.0)
+        _add_mirror_slope_step(front_pts, r2, h_v, 0.0)
         front_pts.append((r_rim, 0.0))
 
     elif f == u"2":
@@ -1266,7 +1297,7 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
         if not (r_bore < r4 < r_rim and h1 > 0.0):
             raise ValueError(u"Некоректні розміри вик. 2 (D4={0}, h1={1}).".format(v[u"D4"], h1))
         front_pts = [(r_bore, h1)]
-        _add_chamfer_step(front_pts, r4, h1, 0.0)
+        _add_spigot_chamfer_step(front_pts, r4, h1, 0.0, r_bore)
         front_pts.append((r_rim, 0.0))
 
     elif f == u"3":
@@ -1281,7 +1312,7 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
             raise ValueError(u"Некоректні розміри вик. 3 (D6={0}, D2={1}).".format(v[u"D6"], v[u"D2"]))
         z_bot = h_v - h2
         front_pts = [(r_bore, z_bot), (r6, z_bot), (r6, h_v)]
-        _add_chamfer_step(front_pts, r2, h_v, 0.0)
+        _add_mirror_slope_step(front_pts, r2, h_v, 0.0)
         front_pts.append((r_rim, 0.0))
 
     elif f in (u"4", u"8"):
@@ -1297,9 +1328,11 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
             ))
         if r3 > r_bore + 0.1:
             front_pts = [(r_bore, 0.0), (r3, 0.0), (r3, h1)]
+            r_in_lim = r3
         else:
             front_pts = [(r_bore, h1)]
-        _add_chamfer_step(front_pts, r4, h1, 0.0)
+            r_in_lim = r_bore
+        _add_spigot_chamfer_step(front_pts, r4, h1, 0.0, r_in_lim)
         front_pts.append((r_rim, 0.0))
 
     elif f in (u"5", u"9"):
@@ -1320,7 +1353,7 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
             front_pts = [(r_bore, h_v), (r5, h_v), (r5, z_bot), (r6, z_bot), (r6, h_v)]
         else:
             front_pts = [(r_bore, z_bot), (r6, z_bot), (r6, h_v)]
-        _add_chamfer_step(front_pts, r2, h_v, 0.0)
+        _add_mirror_slope_step(front_pts, r2, h_v, 0.0)
         front_pts.append((r_rim, 0.0))
 
     elif f == u"6":
@@ -1332,9 +1365,9 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
         h_v = float(v[u"h"])
         if not (r_bore < r7 < r2 < r_rim and h_v > 0.0):
             raise ValueError(u"Некоректні розміри вик. 6 (D7={0}, D2={1}).".format(v[u"D7"], v[u"D2"]))
-        z_cone = h_v - (r7 - r_bore) * math.tan(math.radians(20.5))
+        z_cone = h_v - (r7 - r_bore) * math.tan(math.radians(20.0))
         front_pts = [(r_bore, z_cone), (r7, h_v)]
-        _add_chamfer_step(front_pts, r2, h_v, 0.0)
+        _add_mirror_slope_step(front_pts, r2, h_v, 0.0)
         front_pts.append((r_rim, 0.0))
 
     elif f == u"7":
@@ -1383,7 +1416,7 @@ def compute_flange_rz_profile(row, face_id, lod="FEA", bore_override=None):
             front_pts.append((r_bot_in, z_bot))
             front_pts.append((r_bot_out, z_bot))
         front_pts.append((r_top_out, h_v))
-        _add_chamfer_step(front_pts, r9, h_v, 0.0)
+        _add_mirror_slope_step(front_pts, r9, h_v, 0.0)
         front_pts.append((r_rim, 0.0))
 
     else:
@@ -1789,9 +1822,10 @@ def compute_flange_blind_rz_profile(row, lod="FEA"):
 
     r_bolt_in = 0.5 * (d1_val - d_hole) if (d1_val > d2_val and d_hole > 0.0) else r_rim
     pts = [(0.0, h_val)]
-    ch = min(0.8, 0.35 * h_val, max(0.0, r_bolt_in - r2 - 0.5)) if is_full else 0.0
-    if ch > 0.15:
-        pts.extend([(r2 - ch, h_val), (r2, h_val - ch), (r2, 0.0)])
+    max_r_clear = max(0.0, min(r_bolt_in, r_rim) - r2 - 0.5)
+    slope_r = min(h_val, max_r_clear) if (is_full and h_val > 0.15) else 0.0
+    if slope_r > 0.15:
+        pts.extend([(r2, h_val), (r2 + slope_r, 0.0)])
     else:
         pts.extend([(r2, h_val), (r2, 0.0)])
     pts.extend([(r_rim, 0.0), (r_rim, -b_val), (0.0, -b_val)])

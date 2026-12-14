@@ -104,17 +104,19 @@ def build_eccentric_reducer(lf, row, options):
     rs_o, rs_i = 0.5 * d_small, 0.5 * d_small - t_small
     Geo = _b.GeoPrimitives
 
-    # Зовнішнє тіло: 2 циліндричні пояски + похилий конічний лофт (з 0.15 мм перекриттям)
-    c1_out = Geo.cylinder(lf, rb_o, 0.0, z_c1 + 0.15, 0.0, 0.0)
+    # Зовнішнє тіло: 2 циліндричні пояски + похилий конічний лофт (стик по точних торцях без 0.15 мм перекриття)
+    c1_out = Geo.cylinder(lf, rb_o, 0.0, z_c1, 0.0, 0.0)
     cone_out = Geo.loft_circles(lf, 0.0, 0.0, rb_o, z_c1, cx_s, cy_s, rs_o, z_c2)
-    c2_out = Geo.cylinder(lf, rs_o, z_c2 - 0.15, l_val, cx_s, cy_s)
-    c1_out.Unite(Geo._body_list([cone_out, c2_out]))
+    c2_out = Geo.cylinder(lf, rs_o, z_c2, l_val, cx_s, cy_s)
+    c1_out.Unite(Geo._body_list([cone_out]))
+    c1_out.Unite(Geo._body_list([c2_out]))
 
-    # Внутрішній виріз: 2 циліндри + внутрішній лофт (з 0.15 мм перекриттям)
-    c1_in = Geo.cylinder(lf, rb_i, -1.0, z_c1 + 0.15, 0.0, 0.0)
+    # Внутрішній виріз: 2 циліндри + внутрішній лофт (стик по точних торцях)
+    c1_in = Geo.cylinder(lf, rb_i, -1.0, z_c1, 0.0, 0.0)
     cone_in = Geo.loft_circles(lf, 0.0, 0.0, rb_i, z_c1, cx_s, cy_s, rs_i, z_c2)
-    c2_in = Geo.cylinder(lf, rs_i, z_c2 - 0.15, l_val + 1.0, cx_s, cy_s)
-    c1_in.Unite(Geo._body_list([cone_in, c2_in]))
+    c2_in = Geo.cylinder(lf, rs_i, z_c2, l_val + 1.0, cx_s, cy_s)
+    c1_in.Unite(Geo._body_list([cone_in]))
+    c1_in.Unite(Geo._body_list([c2_in]))
     c1_out.Subtract(Geo._body_list([c1_in]))
 
     name = u"Перехід_ексц_{0}x{1}-{2}x{3}".format(
@@ -275,6 +277,8 @@ def build_flange_bolt(lf, row, options):
     dc = req_float(row, u"dc")
     c_fl = req_float(row, u"c")
     length = float(opts.get("length", 50.0))
+    if length <= 0.0:
+        raise ValueError(u"Довжина болта L має бути > 0.")
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     Geo = _b.GeoPrimitives
 
@@ -396,11 +400,15 @@ def build_countersunk_screw(lf, row, options):
     k_head = req_float(row, u"k")
     s_sock = opt_float(row, u"s", 0.0, allow_zero=True)
     t_sock = opt_float(row, u"t", 0.0, allow_zero=True)
+    d_eff = opt_float(row, u"d_eff", d_nom, allow_zero=False)
     length = resolve_effective_length("countersunk_screw", row, opts.get("length", 30.0))
+    if length <= 0.0:
+        raise ValueError(u"Довжина гвинта L має бути > 0.")
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
+    use_d_eff = bool(opts.get("use_d_eff", False))
     Geo = _b.GeoPrimitives
     r_head = 0.5 * dk
-    r_sh = 0.5 * d_nom
+    r_sh = 0.5 * (d_eff if (lod == u"FEA" and use_d_eff) else d_nom)
     c_lip = min(0.3, 0.12 * k_head)
     pts = [
         (0.0, 0.0), (r_head, 0.0), (r_head, c_lip),
@@ -422,6 +430,8 @@ def build_set_screw(lf, row, options):
     dp = opt_float(row, u"dp", 0.7 * d_nom, allow_zero=False)
     tip = to_unicode(row.get(u"tip", u"flat")).strip().lower()
     length = float(opts.get("length", 16.0))
+    if length <= 0.0:
+        raise ValueError(u"Довжина гвинта L має бути > 0.")
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     Geo = _b.GeoPrimitives
 
@@ -572,6 +582,8 @@ def build_dowel_pin(lf, row, options):
     d_nom = req_float(row, u"d")
     c_val = opt_float(row, u"c", 0.12 * d_nom, allow_zero=True)
     length = float(opts.get("length", opt_float(row, u"def_len", 36.0, allow_zero=False)))
+    if length <= 0.0:
+        raise ValueError(u"Довжина штифта L має бути > 0.")
     lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     Geo = _b.GeoPrimitives
 
