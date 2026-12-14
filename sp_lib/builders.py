@@ -2232,6 +2232,56 @@ BUILDER_REGISTRY.update(EXTRA_BUILDER_REGISTRY)
 from sp_lib.builders_npp import NPP_BUILDER_REGISTRY
 BUILDER_REGISTRY.update(NPP_BUILDER_REGISTRY)
 
+LOD_ALWAYS_SUPPORTED_BUILDERS = (
+    "hex_bolt",
+    "hex_nut",
+    "socket_cap_screw",
+    "stud",
+    "eye_bolt",
+    "spring_washer",
+    "flange",
+    "flange_blind",
+    "concentric_reducer",
+    "elliptical_cap",
+    "elliptical_head",
+    "steel_channel",
+    "steel_bent_channel",
+    "steel_ibeam",
+    "steel_angle",
+    "steel_rect_tube",
+    "flange_bolt",
+    "flange_nut",
+    "cap_nut",
+    "lock_nut",
+    "countersunk_screw",
+    "set_screw",
+    "dowel_pin",
+    "circlip",
+    "rolling_bearing",
+    "anchor_plate",
+)
+
+
+def supports_lod(builder_key, std_meta=None, row=None, options=None):
+    """Повертає True, якщо для деталі/виконання реально відрізняються FEA та FULL геометрії."""
+    bkey = to_unicode(builder_key or u"").strip()
+    if bkey in (u"fastener_kit", u"flange_joint") or bkey in LOD_ALWAYS_SUPPORTED_BUILDERS:
+        return True
+    if bkey == u"flat_washer":
+        return row is not None and opt_float(row, u"chamfer", 0.0, allow_zero=True) > 1e-4
+    if bkey == u"steel_bar":
+        if row is None:
+            return False
+        shape = to_unicode(row.get(u"shape", u"round")).strip().lower()
+        r_cor = opt_float(row, u"R", 0.0, allow_zero=True)
+        return (shape in (u"square", u"flat")) and (r_cor > 1e-4)
+    if bkey == u"standalone_gasket":
+        shape = to_unicode((row or {}).get(u"shape", (std_meta or {}).get("gasket_shape", u""))).strip().lower()
+        return shape == u"spiral"
+    if bkey == u"seismic_anchor":
+        return bool((options or {}).get("aux_opt1", True))
+    return False
+
 
 # ==============================================================================
 # 7. CAE HELPER (СТВОРЕННЯ КОМПОНЕНТІВ, КОЛЬОРІВ ТА NAMED SELECTIONS)

@@ -43,6 +43,7 @@ from sp_lib.builders import (
     CAEHelper,
     build_standalone_pretension_spec,
     get_flange_default_pipe_wall,
+    supports_lod,
 )
 from sp_lib.preview import UITheme, PartPreviewRenderer
 from sp_lib.ui_widgets import (
@@ -712,6 +713,7 @@ class StandardPartsForm(object):
         self.flange_joint_mode = bool(self.saved_state.get("flange_joint_mode", False))
         self.fastener_kit_mode = False
         self.lod = "FULL" if self.saved_state.get("lod") == "FULL" else "FEA"
+        self._lod_supported = True
         self.ui_style = "classic" if self.saved_state.get("ui_style") == "classic" else "modern"
         self.theme_name = "dark" if (self.ui_style == "modern" and self.saved_state.get("theme") == "dark") else "light"
         self.modeless_mode = bool(self.saved_state.get("modeless_mode", False)) and (self.ui_style == "modern")
@@ -1275,6 +1277,23 @@ class StandardPartsForm(object):
             u"Для візуалізації та перевірки збиральності: із фасками, скругленнями та лунками"
         )
         self.card_view.Controls.Add(self.btn_lod_full)
+
+        self.lbl_lod_na = WinForms.Label()
+        self.lbl_lod_na.Text = u"Для цієї деталі передбачено єдиний вигляд моделі"
+        self.lbl_lod_na.Location = Drawing.Point(14, 44)
+        self.lbl_lod_na.Size = Drawing.Size(488, 30)
+        self.lbl_lod_na.Font = self._fonts.get("Segoe UI", 8.8)
+        self.lbl_lod_na.ForeColor = UITheme.TEXT_SECONDARY
+        self.lbl_lod_na.BackColor = UITheme.BTN_SEC_BG
+        self.lbl_lod_na.TextAlign = Drawing.ContentAlignment.MiddleCenter
+        self.lbl_lod_na.BorderStyle = WinForms.BorderStyle.FixedSingle
+        self.lbl_lod_na.Visible = False
+        self.tooltip.SetToolTip(
+            self.lbl_lod_na,
+            u"Спрощена (FEA) та детальна (FULL) геометрії для цієї деталі збігаються"
+        )
+        self.card_view.Controls.Add(self.lbl_lod_na)
+
         self.card_view.ResumeLayout(False)
         self._update_lod_buttons()
 
@@ -1375,6 +1394,43 @@ class StandardPartsForm(object):
             self.btn_lod_fea, self.btn_lod_full, self.lod == "FULL",
             self._font_lod_normal, self._font_lod_bold
         )
+
+    def _current_lod_supported(self):
+        if self.fastener_kit_mode:
+            return True
+        std_meta = getattr(self, "current_std_meta", None)
+        if std_meta is None:
+            std_idx = self.cb_standard.SelectedIndex
+            if 0 <= std_idx < len(self.current_standards):
+                std_meta = self.current_standards[std_idx]
+        if std_meta is None:
+            return False
+        bkey = str(std_meta.get("builder", ""))
+        if bkey == "flange":
+            return True
+        row = None
+        if self.current_rows:
+            sz_idx = self.cb_size.SelectedIndex
+            if 0 <= sz_idx < len(self.current_rows):
+                row = self.current_rows[sz_idx]
+            else:
+                row = self.current_rows[0]
+        opts = {
+            "aux_opt1": bool(self.chk_aux1.Checked),
+            "aux_opt2": bool(self.chk_aux2.Checked),
+        }
+        return supports_lod(bkey, std_meta=std_meta, row=row, options=opts)
+
+    def _update_lod_availability(self):
+        supported = bool(self._current_lod_supported())
+        self._lod_supported = supported
+        self.btn_lod_fea.Visible = supported
+        self.btn_lod_fea.Enabled = supported
+        self.btn_lod_full.Visible = supported
+        self.btn_lod_full.Enabled = supported
+        self.lbl_lod_na.Visible = not supported
+        if supported:
+            self._update_lod_buttons()
 
     def _update_flange_mode_buttons(self):
         style_toggle_pair(
@@ -1593,7 +1649,9 @@ class StandardPartsForm(object):
         style_secondary_btn(self.btn_close)
         self.btn_build.BackColor = UITheme.ACCENT
         self.btn_build.FlatAppearance.MouseOverBackColor = UITheme.ACCENT_HOVER
-        self._update_lod_buttons()
+        self.lbl_lod_na.ForeColor = UITheme.TEXT_SECONDARY
+        self.lbl_lod_na.BackColor = UITheme.BTN_SEC_BG
+        self._update_lod_availability()
         self._update_flange_mode_buttons()
         self._update_favorite_button()
 
@@ -1904,6 +1962,7 @@ class StandardPartsForm(object):
 
             self.card_part.Invalidate()
             self.card_prev.Invalidate()
+            self._update_lod_availability()
         finally:
             self.pnl_scroll.ResumeLayout(True)
             self.form.ResumeLayout(True)
@@ -2659,6 +2718,7 @@ class StandardPartsForm(object):
         else:
             self.lbl_params_info.Text = u"Розміри: —"
             self._set_build_enabled(False)
+        self._update_lod_availability()
         self._update_favorite_button()
         self.pb_preview.Invalidate()
 
@@ -2996,12 +3056,16 @@ class StandardPartsForm(object):
             self._is_loading = False
 
     def _on_lod_fea_click(self, sender, args):
+        if not self._lod_supported:
+            return
         if self.lod != "FEA":
             self.lod = "FEA"
             self._update_lod_buttons()
             self.pb_preview.Invalidate()
 
     def _on_lod_full_click(self, sender, args):
+        if not self._lod_supported:
+            return
         if self.lod != "FULL":
             self.lod = "FULL"
             self._update_lod_buttons()
@@ -3030,6 +3094,7 @@ class StandardPartsForm(object):
 
     def _on_length_changed(self, sender, args):
         if not self._is_loading:
+            self._update_lod_availability()
             self._update_params_label(self.cb_size.SelectedIndex)
             self._apply_wall_validation(self.cb_size.SelectedIndex >= 0)
             self.pb_preview.Invalidate()
@@ -3073,6 +3138,7 @@ class StandardPartsForm(object):
                         self._sync_fitting_wall_defaults(bkey, self.current_rows[sz_idx])
                 finally:
                     self._is_loading = False
+            self._update_lod_availability()
             self._update_params_label(sz_idx)
             self._apply_wall_validation(sz_idx >= 0)
             self._update_favorite_button()
@@ -3101,6 +3167,7 @@ class StandardPartsForm(object):
                     self._builder_variants[bkey] = self._selected_variant_code()
                 if bkey in AUX_CHECKBOX_BY_BUILDER:
                     self._builder_aux[bkey] = [bool(self.chk_aux1.Checked), bool(self.chk_aux2.Checked)]
+            self._update_lod_availability()
             self._update_params_label(self.cb_size.SelectedIndex)
             self._apply_wall_validation(self.cb_size.SelectedIndex >= 0)
             self.pb_preview.Invalidate()
@@ -3139,6 +3206,7 @@ class StandardPartsForm(object):
             j_ok = self.joint_ctrl.sync(self.dm, self.current_flange_row, self._current_flange_face_id(), reset_gasket=True)
             self._apply_wall_validation(j_ok)
         self._update_params_label(-1)
+        self._update_lod_availability()
         self._update_favorite_button()
         self.pb_preview.Invalidate()
 
