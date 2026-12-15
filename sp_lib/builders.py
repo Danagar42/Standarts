@@ -59,7 +59,7 @@ FASTENER_BUILDERS = (
 
 # API-символи SpaceClaim V252, які підключаються з лаунчера через bind_sc_api()
 _SC_API_NAMES = (
-    "Point", "Direction", "Frame", "Plane", "Line", "Circle", "Arc", "Interval",
+    "Point", "Direction", "Frame", "Plane", "Line", "Circle", "Arc", "Ellipse", "NurbsCurve", "Interval",
     "CurveSegment", "ITrimmedCurve", "Profile", "Body", "Matrix", "Vector",
     "GetRootPart", "Part", "Component", "DesignBody", "IDesignBody", "IDesignFace",
     "DesignCurve", "IDesignCurve", "DatumPlane", "DatumPlaneCreator",
@@ -76,6 +76,14 @@ def bind_sc_api(sc_globals):
     for name in _SC_API_NAMES:
         if name in sc_globals:
             g[name] = sc_globals[name]
+    try:
+        from SpaceClaim.Api.V252.Geometry import Ellipse as _ScEllipse, NurbsCurve as _ScNurbsCurve
+        if "Ellipse" not in g:
+            g["Ellipse"] = _ScEllipse
+        if "NurbsCurve" not in g:
+            g["NurbsCurve"] = _ScNurbsCurve
+    except Exception:
+        pass
 
 
 # ==============================================================================
@@ -444,6 +452,148 @@ class GeoPrimitives(object):
             p1 = lf.pt(clean_pts[i][0], 0.0, clean_pts[i][1])
             p2 = lf.pt(clean_pts[(i + 1) % n][0], 0.0, clean_pts[(i + 1) % n][1])
             segs.Add(CurveSegment.Create(p1, p2))
+
+        root = GetRootPart()
+        existing = set(root.Bodies)
+        temp_surf = None
+        created_temps = []
+
+        try:
+            planar = Body.CreatePlanarBody(lf.plane_xz(), segs)
+            temp_surf = DesignBody.Create(root, "_Temp_Rev_Surf", planar)
+
+            opts = RevolveFaceOptions()
+            opts.ExtrudeType = ExtrudeType.ForceIndependent
+            res = RevolveFaces.Execute(
+                FaceSelection.Create(temp_surf.Faces),
+                lf.axis_z(),
+                2.0 * math.pi,
+                opts,
+            )
+
+            rev_db = None
+            if res is not None and hasattr(res, "CreatedBodies") and res.CreatedBodies.Count > 0:
+                rev_db = res.CreatedBodies[0]
+                for cb in res.CreatedBodies:
+                    created_temps.append(cb)
+            else:
+                new_bodies = [b for b in root.Bodies if b not in existing and b != temp_surf]
+                if not new_bodies:
+                    raise RuntimeError(u"RevolveFaces не створив тіло обертання.")
+                rev_db = new_bodies[-1]
+                created_temps.extend(new_bodies)
+
+            return rev_db.Shape.Copy()
+        finally:
+            to_delete = List[IDesignBody]()
+            seen = set()
+            for cand in [temp_surf] + created_temps:
+                if cand is not None and cand not in seen:
+                    seen.add(cand)
+                    try:
+                        if cand in root.Bodies:
+                            to_delete.Add(cand)
+                    except Exception:
+                        pass
+            if to_delete.Count > 0:
+                try:
+                    Delete.Execute(BodySelection.Create(to_delete))
+                except Exception:
+                    pass
+
+    @staticmethod
+    def revolve_rz_segments(lf, segments):
+        """
+        Створює тіло обертання в пам'яті ядра (Body) із замкненого (r, z) профілю,
+        заданого аналітичними сегментами:
+          - ("line", (r0, z0), (r1, z1))
+          - ("arc", (rc, zc), radius, a0, a1)
+          - ("ellipse", (rc, zc), a_r, b_z, a0, a1)
+          - ("spline", [(r0, z0), ...])
+        У тестовому середовищі без Ellipse/NurbsCurve/Interval автоматично семплює в полілінію.
+        """
+        if not segments:
+            raise ValueError(u"Профіль обертання не може бути порожнім.")
+
+        has_analytic_api = (
+            ("Ellipse" in globals())
+            and ("NurbsCurve" in globals())
+            and ("Interval" in globals())
+            and ("Circle" in globals())
+        )
+        if not has_analytic_api:
+            sampled = []
+            for seg in segments:
+                kind = seg[0]
+                if kind == "line":
+                    sampled.append((max(0.0, float(seg[1][0])), float(seg[1][1])))
+                    sampled.append((max(0.0, float(seg[2][0])), float(seg[2][1])))
+                elif kind in ("arc", "ellipse"):
+                    rc, zc = float(seg[1][0]), float(seg[1][1])
+                    if kind == "arc":
+                        ar, bz = float(seg[2]), float(seg[2])
+                        a0, a1 = float(seg[3]), float(seg[4])
+                    else:
+                        ar, bz = float(seg[2]), float(seg[3])
+                        a0, a1 = float(seg[4]), float(seg[5])
+                    n_s = 16
+                    for k in range(n_s + 1):
+                        ang = a0 + (a1 - a0) * (float(k) / float(n_s))
+                        sampled.append((max(0.0, rc + ar * math.cos(ang)), zc + bz * math.sin(ang)))
+                elif kind == "spline":
+                    for r_v, z_v in seg[1]:
+                        sampled.append((max(0.0, float(r_v)), float(z_v)))
+                else:
+                    raise ValueError(u"Невідомий тип сегмента профілю: {0}".format(kind))
+            return GeoPrimitives.revolve_rz_profile(lf, sampled)
+
+        segs = List[ITrimmedCurve]()
+        for seg in segments:
+            kind = seg[0]
+            if kind == "line":
+                r0, z0 = max(0.0, float(seg[1][0])), float(seg[1][1])
+                r1, z1 = max(0.0, float(seg[2][0])), float(seg[2][1])
+                if math.hypot(r1 - r0, z1 - z0) <= 1e-5:
+                    continue
+                segs.Add(CurveSegment.Create(lf.pt(r0, 0.0, z0), lf.pt(r1, 0.0, z1)))
+            elif kind in ("arc", "ellipse"):
+                rc, zc = float(seg[1][0]), float(seg[1][1])
+                if kind == "arc":
+                    ar, bz = float(seg[2]), float(seg[2])
+                    a0, a1 = float(seg[3]), float(seg[4])
+                else:
+                    ar, bz = float(seg[2]), float(seg[3])
+                    a0, a1 = float(seg[4]), float(seg[5])
+                if abs(a1 - a0) <= 1e-6 or ar <= 1e-5 or bz <= 1e-5:
+                    continue
+                if abs(ar - bz) <= 1e-4:
+                    crv = Circle.Create(Frame.Create(lf.pt(rc, 0.0, zc), lf.x_dir, lf.z_dir), ar * MM)
+                    iv = Interval.Create(min(a0, a1), max(a0, a1))
+                    segs.Add(CurveSegment.Create(crv, iv, bool(a1 < a0)))
+                elif ar > bz:
+                    crv = Ellipse.Create(Frame.Create(lf.pt(rc, 0.0, zc), lf.x_dir, lf.z_dir), ar * MM, bz * MM)
+                    iv = Interval.Create(min(a0, a1), max(a0, a1))
+                    segs.Add(CurveSegment.Create(crv, iv, bool(a1 < a0)))
+                else:
+                    u0 = 0.5 * math.pi - a0
+                    u1 = 0.5 * math.pi - a1
+                    crv = Ellipse.Create(Frame.Create(lf.pt(rc, 0.0, zc), lf.z_dir, lf.x_dir), bz * MM, ar * MM)
+                    iv = Interval.Create(min(u0, u1), max(u0, u1))
+                    segs.Add(CurveSegment.Create(crv, iv, bool(u1 < u0)))
+            elif kind == "spline":
+                pts_rz = seg[1]
+                if not pts_rz or len(pts_rz) < 2:
+                    continue
+                pt_list = List[Point]()
+                for r_v, z_v in pts_rz:
+                    pt_list.Add(lf.pt(max(0.0, float(r_v)), 0.0, float(z_v)))
+                crv = NurbsCurve.CreateFromKnotPoints(False, pt_list)
+                segs.Add(CurveSegment.Create(crv))
+            else:
+                raise ValueError(u"Невідомий тип сегмента профілю: {0}".format(kind))
+
+        if segs.Count < 2:
+            raise ValueError(u"Вироджений аналітичний профіль обертання.")
 
         root = GetRootPart()
         existing = set(root.Bodies)
@@ -904,15 +1054,14 @@ def build_hex_nut(lf, row, options):
     cutters = []
 
     if lod == "FULL":
-        hole_d = d_bore if d_bore > 0.0 else max(0.5 * d_nom, d_nom - 1.0825 * pitch)
+        hole_d = d_bore if d_bore > 0.0 else d_nom
         r_bore = 0.5 * hole_d
         cutters.append(GeoPrimitives.cylinder(lf, r_bore, -1.0, m_height + 1.0))
         cutters.extend(_build_hex_chamfer_cutters(lf, s_flats, 0.0, m_height, cut_bottom=True, cut_top=True))
 
-        r_entry_raw = 0.5 * d_nom + (0.05 * pitch if pitch > 0.0 else 0.1)
-        r_entry_raw = min(r_entry_raw, 0.5 * s_flats - 0.3)
-        c_in = min(r_entry_raw - r_bore, 0.25 * m_height)
-        if c_in > 0.05:
+        c_in_raw = min(0.45 * pitch if pitch > 0.0 else 0.08 * d_nom, 0.5 * s_flats - r_bore - 0.3)
+        c_in = min(c_in_raw, 0.15 * m_height)
+        if c_in > 0.08:
             r_entry = r_bore + c_in
             r_min = max(0.2, 0.5 * r_bore)
             ext = 0.5
@@ -1500,7 +1649,41 @@ def build_flange(lf, row, options):
     bore_ov = min(pipe_od, bore) if (fit_pipe_bore and h4_val <= 1e-4) else None
 
     pts = compute_flange_rz_profile(row, face_id, lod=lod, bore_override=bore_ov)
-    flange_body = GeoPrimitives.revolve_rz_profile(lf, pts)
+    if face_id == u"7" and lod == u"FULL" and len(pts) >= 12:
+        faces_map = get_parsed_faces(row)
+        v7 = faces_map.get(u"7", {})
+        b2 = opt_float(v7, u"b2", 0.0, allow_zero=True)
+        h3 = opt_float(v7, u"h3", 0.0, allow_zero=True)
+        r_fil = opt_float(v7, u"r", 0.8, allow_zero=True)
+        a_wall = math.radians(23.0)
+        tan23 = math.tan(a_wall)
+        tan_half = math.tan(0.5 * (0.5 * math.pi - a_wall))
+        r_bot_in = (0.5 * req_float(v7, u"D8") - 0.5 * b2) + h3 * tan23
+        r_bot_out = (0.5 * req_float(v7, u"D8") + 0.5 * b2) - h3 * tan23
+        if r_fil > 0.1 and (r_bot_out - r_bot_in) > 0.5:
+            r_fil_eff = min(r_fil, 0.45 * (r_bot_out - r_bot_in) / max(1e-6, tan_half))
+            h_v = opt_float(row, u"h", 2.0, allow_zero=True)
+            z_bot = h_v - h3
+            r_c1 = r_bot_in + r_fil_eff * tan_half
+            z_c1 = z_bot + r_fil_eff
+            r_c2 = r_bot_out - r_fil_eff * tan_half
+            z_c2 = z_bot + r_fil_eff
+            # pts[2:6] — 4 точки лівої дуги, pts[6:10] — 4 точки правої дуги
+            segs = [
+                ("line", pts[0], pts[1]),
+                ("line", pts[1], pts[2]),
+                ("arc", (r_c1, z_c1), r_fil_eff, math.pi + a_wall, 1.5 * math.pi),
+                ("line", pts[5], pts[6]),
+                ("arc", (r_c2, z_c2), r_fil_eff, 1.5 * math.pi, 2.0 * math.pi - a_wall),
+                ("line", pts[9], pts[10]),
+            ]
+            for i in range(10, len(pts)):
+                segs.append(("line", pts[i], pts[(i + 1) % len(pts)]))
+            flange_body = GeoPrimitives.revolve_rz_segments(lf, segs)
+        else:
+            flange_body = GeoPrimitives.revolve_rz_profile(lf, pts)
+    else:
+        flange_body = GeoPrimitives.revolve_rz_profile(lf, pts)
 
     # Болтові отвори по колу D1 (зсув на півкроку симетрично відносно осей X/Y)
     n_holes = req_int(row, u"n", min_val=1)
@@ -1628,7 +1811,20 @@ def build_concentric_reducer(lf, row, options):
     t_small = float(opts.get("wall_t1", opt_float(row, u"T1", 3.5, allow_zero=False)))
 
     pts = compute_reducer_rz_profile(row, t_big, t_small, lod=lod)
-    body = GeoPrimitives.revolve_rz_profile(lf, pts)
+    if lod == u"FULL" and len(pts) == 22:
+        segs = [
+            ("line", pts[21], pts[0]),
+            ("line", pts[0], pts[1]),
+            ("spline", pts[1:10]),
+            ("line", pts[9], pts[10]),
+            ("line", pts[10], pts[11]),
+            ("line", pts[11], pts[12]),
+            ("spline", pts[12:21]),
+            ("line", pts[20], pts[21]),
+        ]
+        body = GeoPrimitives.revolve_rz_segments(lf, segs)
+    else:
+        body = GeoPrimitives.revolve_rz_profile(lf, pts)
 
     def _f(v):
         return u"{0}".format(int(round(v))) if abs(v - round(v)) < 1e-4 else u"{0:.1f}".format(v).rstrip(u"0").rstrip(u".")
@@ -1715,15 +1911,8 @@ def build_pipe_tee(lf, row, options):
     return [(name, outer_body)]
 
 
-def compute_elliptical_closure_rz_profile(row, wall_t, is_internal_ref=False, lod="FEA"):
-    """
-    Чистий Python-розрахунок (r, z) профілю еліптичної заглушки (ГОСТ 17379-2001)
-    або еліптичного днища посудини (ГОСТ 6533-78).
-    Площина приварювання Z = 0, опукла частина вздовж +Z.
-    """
+def _compute_elliptical_closure_params(row, wall_t, is_internal_ref=False):
     t_val = float(wall_t)
-    is_full = (to_unicode(lod).strip().upper() == u"FULL")
-
     if is_internal_ref:
         d_in = req_float(row, u"D_in")
         hv = req_float(row, u"H_v")
@@ -1746,6 +1935,30 @@ def compute_elliptical_closure_rz_profile(row, wall_t, is_internal_ref=False, lo
         h_skirt = max(0.0, k_tot - b_out)
         a_in = a_out - t_val
         b_in = max(1.0, b_out - t_val)
+    return a_in, b_in, a_out, b_out, h_skirt
+
+
+def _build_elliptical_closure_segments(row, wall_t, is_internal_ref=False):
+    a_in, b_in, a_out, b_out, h_skirt = _compute_elliptical_closure_params(row, wall_t, is_internal_ref=is_internal_ref)
+    segs = [("line", (a_in, 0.0), (a_out, 0.0))]
+    if h_skirt > 1e-4:
+        segs.append(("line", (a_out, 0.0), (a_out, h_skirt)))
+    segs.append(("ellipse", (0.0, h_skirt), a_out, b_out, 0.0, 0.5 * math.pi))
+    segs.append(("line", (0.0, h_skirt + b_out), (0.0, h_skirt + b_in)))
+    segs.append(("ellipse", (0.0, h_skirt), a_in, b_in, 0.5 * math.pi, 0.0))
+    if h_skirt > 1e-4:
+        segs.append(("line", (a_in, h_skirt), (a_in, 0.0)))
+    return segs
+
+
+def compute_elliptical_closure_rz_profile(row, wall_t, is_internal_ref=False, lod="FEA"):
+    """
+    Чистий Python-розрахунок (r, z) профілю еліптичної заглушки (ГОСТ 17379-2001)
+    або еліптичного днища посудини (ГОСТ 6533-78).
+    Площина приварювання Z = 0, опукла частина вздовж +Z.
+    """
+    is_full = (to_unicode(lod).strip().upper() == u"FULL")
+    a_in, b_in, a_out, b_out, h_skirt = _compute_elliptical_closure_params(row, wall_t, is_internal_ref=is_internal_ref)
 
     n_seg = 24 if is_full else 16
     pts = [(a_in, 0.0), (a_out, 0.0)]
@@ -1771,11 +1984,10 @@ def build_elliptical_cap(lf, row, options):
     """Будує еліптичну приварну заглушку ГОСТ 17379-2001 обертанням навколо осі Z."""
     sw = make_stopwatch()
     opts = options or {}
-    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     d_out = req_float(row, u"D")
     t_wall = float(opts.get("wall_t", opt_float(row, u"t_default", 4.0, allow_zero=False)))
-    pts = compute_elliptical_closure_rz_profile(row, t_wall, is_internal_ref=False, lod=lod)
-    body = GeoPrimitives.revolve_rz_profile(lf, pts)
+    segs = _build_elliptical_closure_segments(row, t_wall, is_internal_ref=False)
+    body = GeoPrimitives.revolve_rz_segments(lf, segs)
 
     def _f(v):
         return u"{0}".format(int(round(v))) if abs(v - round(v)) < 1e-4 else u"{0:.1f}".format(v).rstrip(u"0").rstrip(u".")
@@ -1789,11 +2001,10 @@ def build_elliptical_head(lf, row, options):
     """Будує еліптичне відбортоване днище ГОСТ 6533-78 обертанням навколо осі Z."""
     sw = make_stopwatch()
     opts = options or {}
-    lod = to_unicode(opts.get("lod", "FEA")).strip().upper()
     d_in = req_float(row, u"D_in")
     t_wall = float(opts.get("wall_t", opt_float(row, u"t_default", 8.0, allow_zero=False)))
-    pts = compute_elliptical_closure_rz_profile(row, t_wall, is_internal_ref=True, lod=lod)
-    body = GeoPrimitives.revolve_rz_profile(lf, pts)
+    segs = _build_elliptical_closure_segments(row, t_wall, is_internal_ref=True)
+    body = GeoPrimitives.revolve_rz_segments(lf, segs)
 
     def _f(v):
         return u"{0}".format(int(round(v))) if abs(v - round(v)) < 1e-4 else u"{0:.1f}".format(v).rstrip(u"0").rstrip(u".")

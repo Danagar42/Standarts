@@ -399,14 +399,18 @@ class TestWave4UIAndPreview(unittest.TestCase):
                 self.assertIn(key, st)
 
     def test_h13_2d_previews_match_3d_variants(self):
-        # 1. flange_bolt L spans shank only (x_hd..x_r), not x_l..x_r
+        # 1. flange_bolt L spans shank only (x_sh..x_end), not x_start..x_end
         _, fb_rows = self._find_std_and_rows("flange_bolt")
         g_fb = _FakeGraphics()
         self.preview.PartPreviewRenderer.render(g_fb, 284, 192, "flange_bolt", fb_rows[0], "FEA", 50.0, {})
-        x_hd_expected = 46.0 + 32.0
-        x_r_expected = 284.0 - 34.0
-        h_dims = [c for c in g_fb.calls if c[0] == "DrawLine" and abs(c[2] - 28.0) < 0.1 and abs(c[4] - 28.0) < 0.1]
-        self.assertTrue(any(abs(c[1] - x_hd_expected) < 0.5 and abs(c[3] - x_r_expected) < 0.5 for c in h_dims))
+        avail_w = 284.0 - 54.0 - 52.0
+        k_px = max(30.0, min(46.0, avail_w * 0.19))
+        fl_px = max(8.0, k_px * 0.26)
+        x_sh_expected = 54.0 + k_px + fl_px
+        x_end_expected = 284.0 - 52.0
+        h_dims = [c for c in g_fb.calls if c[0] == "DrawLine" and abs(c[2] - c[4]) < 0.1 and c[2] < 60.0]
+        self.assertTrue(any(abs(c[1] - x_sh_expected) < 0.5 and abs(c[3] - x_end_expected) < 0.5 for c in h_dims))
+        self.assertIn(u"L=50", g_fb.drawn_strings)
 
         # 2. eccentric_reducer variants produce distinct labels
         _, er_rows = self._find_std_and_rows("eccentric_reducer")

@@ -66,6 +66,108 @@ try:
             pass
         return DEFAULT_BASE_DIR
 
+    def _save_base_dir(base_dir):
+        """Зберігає вибрану папку бази у %LOCALAPPDATA%\\StandardParts_SC\\last_state.json, не затираючи інші налаштування."""
+        try:
+            import json
+            app_root = _get_app_root()
+            if not IO.Directory.Exists(app_root):
+                IO.Directory.CreateDirectory(app_root)
+            state_path = IO.Path.Combine(app_root, u"last_state.json")
+            data = {}
+            if IO.File.Exists(state_path):
+                try:
+                    raw = IO.File.ReadAllText(state_path, Text.Encoding.UTF8)
+                    if len(raw) > 0 and ord(raw[0]) == 0xFEFF:
+                        raw = raw[1:]
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict):
+                        data = parsed
+                except Exception:
+                    data = {}
+            data["base_dir"] = base_dir
+            data["base_dir_user_selected"] = True
+            IO.File.WriteAllText(
+                state_path,
+                json.dumps(data, ensure_ascii=False, indent=2),
+                Text.Encoding.UTF8,
+            )
+        except Exception:
+            pass
+
+    def _prompt_for_lib_root(missing_path):
+        """Запитує у користувача папку з sp_lib/ і data/, якщо мережеву чи збережену базу не знайдено."""
+        clr.AddReference("System.Windows.Forms")
+        import System.Windows.Forms as _WF
+        owner = None
+        try:
+            app_cls = getattr(_WF, "Application", None)
+            open_forms = getattr(app_cls, "OpenForms", None) if app_cls is not None else None
+            if open_forms is not None:
+                for frm in open_forms:
+                    if not getattr(frm, "IsDisposed", False) and getattr(frm, "Visible", True):
+                        owner = frm
+                        break
+        except Exception:
+            owner = None
+
+        result_box = [None, None]
+
+        def _run_on_sta():
+            while True:
+                dlg = _WF.FolderBrowserDialog()
+                try:
+                    dlg.Description = (
+                        u"Папку бази не знайдено:\n{0}\n\n"
+                        u"Оберіть кореневу папку StandardParts_SC (яка містить папки sp_lib та data):"
+                    ).format(missing_path)
+                    if hasattr(dlg, "ShowNewFolderButton"):
+                        dlg.ShowNewFolderButton = False
+                    res = dlg.ShowDialog(owner) if owner is not None else dlg.ShowDialog()
+                    if res != _WF.DialogResult.OK:
+                        result_box[0] = None
+                        result_box[1] = None
+                        return
+                    chosen = (dlg.SelectedPath or u"").strip()
+                finally:
+                    try:
+                        dlg.Dispose()
+                    except Exception:
+                        pass
+                if chosen and IO.Directory.Exists(IO.Path.Combine(chosen, u"sp_lib")):
+                    _save_base_dir(chosen)
+                    result_box[0] = chosen
+                    result_box[1] = chosen if _has_catalog(chosen) else None
+                    return
+                msg = u"У вибраній папці відсутня підпапка 'sp_lib':\n{0}\n\nОберіть іншу папку або натисніть Скасувати.".format(chosen)
+                if owner is not None:
+                    _WF.MessageBox.Show(owner, msg, u"StandardParts SC")
+                else:
+                    _WF.MessageBox.Show(msg, u"StandardParts SC")
+
+        if owner is not None and bool(getattr(owner, "InvokeRequired", False)) and hasattr(owner, "Invoke") and hasattr(System, "Action"):
+            owner.Invoke(System.Action(_run_on_sta))
+        else:
+            need_sta_thread = False
+            try:
+                th_mod = getattr(System, "Threading", None)
+                if th_mod is not None and hasattr(th_mod, "Thread") and hasattr(th_mod, "ApartmentState"):
+                    cur_th = th_mod.Thread.CurrentThread
+                    if cur_th.GetApartmentState() != th_mod.ApartmentState.STA:
+                        need_sta_thread = True
+            except Exception:
+                need_sta_thread = False
+
+            if need_sta_thread:
+                t = System.Threading.Thread(System.Threading.ThreadStart(_run_on_sta))
+                t.SetApartmentState(System.Threading.ApartmentState.STA)
+                t.Start()
+                t.Join()
+            else:
+                _run_on_sta()
+
+        return (result_box[0], result_box[1])
+
     def _has_catalog(base_dir):
         try:
             cat_path = IO.Path.Combine(IO.Path.Combine(base_dir, u"data"), u"catalog.json")
@@ -153,6 +255,10 @@ try:
     def _launch():
         t0 = _sw_total.ElapsedMilliseconds
         lib_root, direct_data_base = _resolve_lib_root()
+        if not lib_root or not IO.Directory.Exists(IO.Path.Combine(lib_root, u"sp_lib")):
+            lib_root, direct_data_base = _prompt_for_lib_root(lib_root or DEFAULT_BASE_DIR)
+            if not lib_root:
+                return
         t_resolve = _sw_total.ElapsedMilliseconds - t0
         if lib_root in sys.path:
             sys.path.remove(lib_root)

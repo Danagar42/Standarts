@@ -436,6 +436,203 @@ class TestV0192AuditFixes(unittest.TestCase):
         finally:
             sys.modules["System.Drawing"].Font = orig_font
 
+    def test_09_launcher_prompt_for_lib_root_saves_and_cancels(self):
+        tmp = tempfile.mkdtemp(prefix="sp_v0192_prompt_")
+        try:
+            app_root = os.path.join(tmp, "LocalApp", "StandardParts_SC")
+            os.makedirs(app_root)
+            state_path = os.path.join(app_root, "last_state.json")
+            with open(state_path, "wb") as f:
+                f.write(b'{"theme": "dark", "favorites": [{"k": 1}]}')
+
+            picked_dir = os.path.join(tmp, "PickedBase")
+            os.makedirs(os.path.join(picked_dir, "sp_lib"))
+            os.makedirs(os.path.join(picked_dir, "data"))
+            with open(os.path.join(picked_dir, "data", "catalog.json"), "wb") as f:
+                f.write(b'{"categories": []}')
+
+            import json
+
+            def _write_text(p, txt, enc=None):
+                with open(p, "wb") as wf_out:
+                    wf_out.write(txt.encode("utf-8"))
+
+            def _read_text(p, enc=None):
+                with open(p, "rb") as rf_in:
+                    return rf_in.read().decode("utf-8")
+
+            io_mod = _make_dotnet_io_mock()
+            io_mod.Directory.CreateDirectory = staticmethod(lambda p: os.makedirs(p, exist_ok=True))
+            io_mod.File.ReadAllText = staticmethod(_read_text)
+            io_mod.File.WriteAllText = staticmethod(_write_text)
+
+            diag_mod = types.ModuleType("System.Diagnostics")
+            diag_mod.Stopwatch = type("SW", (), {"ElapsedMilliseconds": 0, "Start": lambda self: None})
+            text_mod = types.ModuleType("System.Text")
+            text_mod.Encoding = type("Enc", (), {"UTF8": "utf-8"})
+
+            dlg_results = [
+                ("OK", picked_dir),
+                ("Cancel", ""),
+            ]
+
+            class _FakeFBD(object):
+                Description = u""
+                ShowNewFolderButton = True
+                SelectedPath = u""
+
+                def ShowDialog(self):
+                    res, p = dlg_results.pop(0)
+                    self.SelectedPath = p
+                    return res
+
+                def Dispose(self):
+                    pass
+
+            wf_mod = types.ModuleType("System.Windows.Forms")
+            wf_mod.FolderBrowserDialog = _FakeFBD
+            wf_mod.DialogResult = type("DR", (), {"OK": "OK", "Cancel": "Cancel"})
+            wf_mod.MessageBox = type("MB", (), {"Show": staticmethod(lambda *a: None)})
+
+            clr_mod = types.ModuleType("clr")
+            clr_mod.AddReference = staticmethod(lambda name: None)
+
+            launcher_path = os.path.join(ROOT_DIR, "spaceclaim_standard_parts_generator.py")
+            with open(launcher_path, "rb") as f:
+                launcher_src = f.read().decode("utf-8")
+            patched_src = launcher_src.replace("    _launch()\n", "    pass\n")
+
+            ns = {"__file__": launcher_path, "__name__": "launcher_prompt_test"}
+            orig_sys_io = getattr(sys.modules["System"], "IO", None)
+            orig_sys_win = getattr(sys.modules["System"], "Windows", None)
+            with mock.patch.dict(sys.modules, {
+                "clr": clr_mod,
+                "System.IO": io_mod,
+                "System.Diagnostics": diag_mod,
+                "System.Text": text_mod,
+                "System.Windows": type("Win", (), {"Forms": wf_mod}),
+                "System.Windows.Forms": wf_mod,
+            }):
+                sys.modules["System"].IO = io_mod
+                sys.modules["System"].Windows = sys.modules["System.Windows"]
+                try:
+                    exec(compile(patched_src, launcher_path, "exec"), ns)
+                    ns["_get_app_root"] = lambda: app_root
+                    # 1. Valid folder selection saves base_dir while preserving theme & favorites
+                    lib_r, data_r = ns["_prompt_for_lib_root"](u"Y:\\missing")
+                    self.assertEqual(lib_r, picked_dir)
+                    self.assertEqual(data_r, picked_dir)
+                    with open(state_path, "rb") as f:
+                        saved = json.loads(f.read().decode("utf-8"))
+                    self.assertEqual(saved["base_dir"], picked_dir)
+                    self.assertTrue(saved["base_dir_user_selected"])
+                    self.assertEqual(saved["theme"], "dark")
+                    self.assertEqual(saved["favorites"], [{"k": 1}])
+
+                    # 2. Cancel returns (None, None)
+                    lib_c, data_c = ns["_prompt_for_lib_root"](u"Y:\\missing")
+                    self.assertIsNone(lib_c)
+                    self.assertIsNone(data_c)
+                finally:
+                    if orig_sys_io is not None:
+                        sys.modules["System"].IO = orig_sys_io
+                    if orig_sys_win is not None:
+                        sys.modules["System"].Windows = orig_sys_win
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_10_nut_builders_use_nominal_bore_in_full_mode(self):
+        """All nut builders must bore nominal d_nom (not d_nom - 1.0825*pitch) in FULL mode."""
+        lf = self.builders.LocalFrame.world()
+        orig_cyl = self.builders.GeoPrimitives.cylinder
+        recorded = []
+
+        def spy_cylinder(lf_arg, r_mm, z0_mm, z1_mm):
+            recorded.append((float(r_mm), float(z0_mm), float(z1_mm)))
+            return orig_cyl(lf_arg, r_mm, z0_mm, z1_mm)
+
+        cases = [
+            (self.builders.build_hex_nut, {u"size": u"M10", u"d": u"10", u"s": u"17", u"m": u"8.4", u"pitch": u"1.5"}),
+            (self.builders_extra.build_flange_nut, {u"size": u"M10", u"d": u"10", u"s": u"15", u"m": u"10", u"dc": u"21.8", u"c": u"2.2", u"pitch": u"1.5"}),
+            (self.builders_extra.build_cap_nut, {u"size": u"M16", u"d": u"16", u"s": u"24", u"m": u"16", u"h": u"26.4", u"dk": u"22.1", u"t_bore": u"20", u"pitch": u"2"}),
+            (self.builders_extra.build_lock_nut, {u"size": u"M10", u"d": u"10", u"s": u"17", u"m": u"6.5", u"h": u"10", u"pitch": u"1.5"}),
+        ]
+        with mock.patch.object(self.builders.GeoPrimitives, "cylinder", side_effect=spy_cylinder):
+            for fn, row in cases:
+                del recorded[:]
+                fn(lf, row, {"lod": "FULL"})
+                d_nom = float(row[u"d"])
+                expected_r = 0.5 * d_nom
+                self.assertTrue(
+                    any(abs(r - expected_r) < 1e-6 for r, _, _ in recorded),
+                    "{0} did not bore nominal radius {1}; got {2}".format(fn.__name__, expected_r, recorded),
+                )
+
+    def test_11_smooth_revolve_segments_used_for_domes_and_reducers(self):
+        """Domes, elliptical closures, manways, and FULL reducers use revolve_rz_segments."""
+        lf = self.builders.LocalFrame.world()
+        orig_seg_rev = self.builders.GeoPrimitives.revolve_rz_segments
+        seen_kinds = []
+
+        def spy_seg_rev(lf_arg, segments):
+            seen_kinds.append([s[0] for s in segments])
+            return orig_seg_rev(lf_arg, segments)
+
+        cap_row = {u"size": u"M16", u"d": u"16", u"s": u"24", u"m": u"16", u"h": u"26.4", u"dk": u"22.1", u"t_bore": u"20", u"pitch": u"2"}
+        ecap_row = {u"size": u"159", u"D": u"159", u"K": u"65", u"t_default": u"4.5"}
+        ehead_row = {u"size": u"400", u"D_in": u"400", u"H_v": u"100", u"h1": u"25", u"t_default": u"8"}
+        red_row = {u"size": u"159x108", u"D": u"159", u"D1": u"108", u"L": u"100", u"T": u"4.5", u"T1": u"4"}
+        mw_std = [s for c in self.dm.catalog["categories"] for s in c["standards"] if s["id"] == "ost-26-2003-83"][0]
+        mw_rows, _ = self.dm.load_standard_rows(mw_std)
+
+        with mock.patch.object(self.builders.GeoPrimitives, "revolve_rz_segments", side_effect=spy_seg_rev):
+            self.builders_extra.build_cap_nut(lf, cap_row, {"lod": "FULL"})
+            self.builders.build_elliptical_cap(lf, ecap_row, {"lod": "FULL"})
+            self.builders.build_elliptical_head(lf, ehead_row, {"lod": "FULL"})
+            self.builders.build_concentric_reducer(lf, red_row, {"lod": "FULL"})
+            self.builders_npp.build_vessel_manway(lf, mw_rows[0], {"lod": "FULL", "variant": "elliptical"})
+
+        self.assertEqual(len(seen_kinds), 5)
+        self.assertIn("ellipse", seen_kinds[0])
+        self.assertIn("ellipse", seen_kinds[1])
+        self.assertIn("ellipse", seen_kinds[2])
+        self.assertIn("spline", seen_kinds[3])
+        self.assertIn("ellipse", seen_kinds[4])
+
+    def test_12_single_body_commits_without_component_and_uses_full_name(self):
+        """Single-body parts commit directly to root without Component folder and use full grp_name."""
+        lf = self.builders.LocalFrame.world()
+        bolt_std = [s for c in self.dm.catalog["categories"] for s in c["standards"] if s["id"] == "gost-7798-70"][0]
+        bolt_rows, _ = self.dm.load_standard_rows(bolt_std)
+        row = [r for r in bolt_rows if r.get(u"size") == u"M16"][0]
+        opts = {"length": 60.0, "lod": "FEA", "use_d_eff": False}
+        built = self.builders.build_hex_bolt(lf, row, opts)
+        from sp_lib.core import make_part_group_name
+        full_name = make_part_group_name("hex_bolt", bolt_std, row, opts)
+        commit_items = [(full_name, built[0][1])]
+        pt_spec = self.builders.build_standalone_pretension_spec("hex_bolt", lf, row, opts, commit_items)
+
+        self.assertEqual(pt_spec["body_names"], [full_name])
+        self.assertEqual(pt_spec["ns_name"], u"Bolt Pretension " + full_name)
+
+        comp_calls = []
+        fake_part = type("FakePart", (), {"Create": staticmethod(lambda doc, name: type("P", (), {"Document": doc, "Name": name, "Bodies": []})())})
+        fake_comp = type("FakeComp", (), {"Create": staticmethod(lambda root, part: comp_calls.append(part.Name) or type("C", (), {"Content": None, "Name": part.Name})())})
+
+        with mock.patch.dict(self.builders.__dict__, {"Part": fake_part, "Component": fake_comp}):
+            dbs = self.builders.CAEHelper.commit_bodies(
+                full_name, commit_items, create_component=False, create_ns=False, white_color=True, pretension_spec=pt_spec
+            )
+            self.assertEqual(comp_calls, [])
+            self.assertEqual(len(dbs), 1)
+            self.assertEqual(dbs[0].Name, full_name)
+
+            # Multi-body parts still use Component.Create
+            self.builders.CAEHelper.commit_bodies(
+                u"Multi_Assembly", [(u"Part1", built[0][1]), (u"Part2", built[0][1])], create_component=True
+            )
+            self.assertEqual(comp_calls, [u"Multi_Assembly"])
+
 
 if __name__ == "__main__":
     unittest.main()

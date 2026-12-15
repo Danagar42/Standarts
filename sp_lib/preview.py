@@ -1620,14 +1620,14 @@ class PartPreviewRenderer(object):
         def z_to_x(z_mm):
             return x_off + z_mm * scale_z
 
-        cy = float(h) * 0.49
+        cy = float(h) * 0.52
         show_pair = (n_cnt > 1 and d1_val > 0.5)
-        r_d1_px = min(float(h) * 0.255, 64.0) if show_pair else 0.0
+        r_d1_px = min(float(h) * 0.23, 56.0) if show_pair else 0.0
         y_axes = [cy - r_d1_px, cy + r_d1_px] if show_pair else [cy]
 
         xh0, xh1 = z_to_x(z_back_1), z_to_x(z_back_2)
-        pack_top = (cy - r_d1_px - 22.0) if show_pair else (cy - 34.0)
-        pack_bot = (cy + r_d1_px + 22.0) if show_pair else (cy + 34.0)
+        pack_top = (cy - r_d1_px - 17.0) if show_pair else (cy - 34.0)
+        pack_bot = (cy + r_d1_px + 17.0) if show_pair else (cy + 34.0)
         brush_pkg = Drawing.SolidBrush(UITheme.PREVIEW_FILL_ALT)
         try:
             g.FillRectangle(brush_pkg, xh0, pack_top, max(2.0, xh1 - xh0), pack_bot - pack_top)
@@ -1682,7 +1682,7 @@ class PartPreviewRenderer(object):
         try:
             PartPreviewRenderer._draw_dim_h(
                 g, pen_dim, brush_dim, font_dim, sf,
-                z_to_x(z_sh0), z_to_x(z_sh1), 24.0, y_axes[0], y_axes[0],
+                z_to_x(z_sh0), z_to_x(z_sh1), 22.0, y_axes[0], y_axes[0],
                 u"L=" + PartPreviewRenderer._fmt(l_val), text_above=True
             )
             PartPreviewRenderer._draw_dim_h(

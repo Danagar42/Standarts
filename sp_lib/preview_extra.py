@@ -262,73 +262,373 @@ def _draw_anchor_bolt(R, g, w, h, row, length_val, extra, ctx):
 
 def _draw_extra_screw_or_bolt(R, g, w, h, bkey, row, lod, length_val, ctx):
     d_nom = R._safe_num(row, u"d", 10.0)
-    cy = float(h) * 0.50
-    x_l, x_r = 46.0, float(w) - 34.0
-    x_dim_l = x_l
-    rh = max(8.0, min(14.0, 6.0 + d_nom * 0.35))
-    sub_lbl = u"M" + R._fmt(d_nom)
-    if bkey == "flange_bolt":
-        x_hd = x_l + 32.0
-        x_dim_l = x_hd
-        g.FillRectangle(ctx["brush_fill"], x_l, cy - rh * 1.45, 24.0, rh * 2.9)
-        g.DrawRectangle(ctx["pen_main"], x_l, cy - rh * 1.45, 24.0, rh * 2.9)
-        g.FillRectangle(ctx["brush_fill_alt"], x_l + 24.0, cy - rh * 2.0, 8.0, rh * 4.0)
-        g.DrawRectangle(ctx["pen_main"], x_l + 24.0, cy - rh * 2.0, 8.0, rh * 4.0)
-        g.FillRectangle(ctx["brush_fill"], x_hd, cy - rh, x_r - x_hd, 2.0 * rh)
-        g.DrawRectangle(ctx["pen_main"], x_hd, cy - rh, x_r - x_hd, 2.0 * rh)
-    elif bkey == "countersunk_screw":
-        x_hd = x_l + 22.0
-        poly = R._pts([(x_l, cy - rh * 1.9), (x_hd, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_hd, cy + rh), (x_l, cy + rh * 1.9)])
-        g.FillPolygon(ctx["brush_fill"], poly)
-        g.DrawPolygon(ctx["pen_main"], poly)
-    else:
-        tip = to_unicode(row.get(u"tip", u"flat")).strip().lower()
-        if tip == u"cone":
-            poly = R._pts([(x_l, cy), (x_l + 18.0, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_l + 18.0, cy + rh)])
-            sub_lbl = u"M{0}; конічний".format(R._fmt(d_nom))
-        elif tip == u"cup":
-            poly = R._pts([
-                (x_l, cy - rh * 0.68), (x_l + 5.0, cy - rh), (x_r, cy - rh),
-                (x_r, cy + rh), (x_l + 5.0, cy + rh), (x_l, cy + rh * 0.68), (x_l + 9.0, cy),
+    s_v = R._safe_num(row, u"s", 16.0)
+    k_v = R._safe_num(row, u"k", max(4.0, 0.65 * d_nom))
+    dk_v = R._safe_num(row, u"dk", 2.0 * d_nom)
+    is_full = (to_unicode(lod).strip().upper() == u"FULL")
+
+    pen_main, pen_thin = ctx["pen_main"], ctx["pen_thin_geo"]
+    pen_hidden, pen_dim, pen_axis = ctx["pen_hidden"], ctx["pen_dim"], ctx["pen_axis"]
+    brush_fill, brush_fill_alt = ctx["brush_fill"], ctx["brush_fill_alt"]
+    brush_dim, brush_muted = ctx["brush_dim"], ctx["brush_muted"]
+    font_dim, font_sub, sf = ctx["font_dim"], ctx["font_sub"], ctx["sf_center"]
+
+    cy = float(h) * 0.51
+    rh = max(10.0, min(16.0, float(h) * 0.085))
+    pad_l, pad_r = 54.0, 52.0
+    avail_w = max(90.0, float(w) - pad_l - pad_r)
+    c_tip = min(4.0, rh * 0.28) if is_full else 0.0
+
+    sf_left = Drawing.StringFormat()
+    sf_left.Alignment = Drawing.StringAlignment.Near
+    sf_left.LineAlignment = Drawing.StringAlignment.Near
+    sf_right = Drawing.StringFormat()
+    sf_right.Alignment = Drawing.StringAlignment.Far
+    sf_right.LineAlignment = Drawing.StringAlignment.Near
+    try:
+        if bkey == "flange_bolt":
+            k_px = max(30.0, min(46.0, avail_w * 0.19))
+            fl_px = max(8.0, k_px * 0.26)
+            l_px = max(68.0, avail_w - k_px - fl_px)
+            total_px = k_px + fl_px + l_px
+            x_start = pad_l + 0.5 * (avail_w - total_px)
+            x_fl0 = x_start + k_px
+            x_sh = x_fl0 + fl_px
+            x_end = x_sh + l_px
+
+            r_head = rh * 1.65
+            r_fl = rh * 2.15
+            ch = min(5.5, r_head * 0.16) if is_full else 0.0
+
+            head_poly = R._pts([
+                (x_start + ch, cy - r_head), (x_fl0, cy - r_head),
+                (x_fl0, cy + r_head), (x_start + ch, cy + r_head),
+                (x_start, cy + r_head - ch), (x_start, cy - r_head + ch),
             ])
-            sub_lbl = u"M{0}; кратерний".format(R._fmt(d_nom))
+            g.FillPolygon(brush_fill_alt, head_poly)
+            g.DrawPolygon(pen_main, head_poly)
+            g.DrawLine(pen_main, x_start, cy - 0.5 * r_head, x_fl0, cy - 0.5 * r_head)
+            g.DrawLine(pen_main, x_start, cy + 0.5 * r_head, x_fl0, cy + 0.5 * r_head)
+
+            fl_poly = R._pts([
+                (x_fl0, cy - r_head * 1.04), (x_sh - 2.0, cy - r_fl),
+                (x_sh, cy - r_fl), (x_sh, cy + r_fl),
+                (x_sh - 2.0, cy + r_fl), (x_fl0, cy + r_head * 1.04),
+            ])
+            g.FillPolygon(brush_fill_alt, fl_poly)
+            g.DrawPolygon(pen_main, fl_poly)
+
+            shank_poly = R._pts([
+                (x_sh, cy - rh), (x_end - c_tip, cy - rh),
+                (x_end, cy - rh + c_tip), (x_end, cy + rh - c_tip),
+                (x_end - c_tip, cy + rh), (x_sh, cy + rh),
+            ])
+            g.FillPolygon(brush_fill, shank_poly)
+            g.DrawPolygon(pen_main, shank_poly)
+
+            if is_full:
+                x_thr = x_sh + l_px * 0.38
+                r_in_thr = max(3.0, rh - 2.6)
+                g.DrawLine(pen_main, x_thr, cy - rh, x_thr, cy + rh)
+                g.DrawLine(pen_thin, x_thr, cy - r_in_thr, x_end - c_tip, cy - r_in_thr)
+                g.DrawLine(pen_thin, x_thr, cy + r_in_thr, x_end - c_tip, cy + r_in_thr)
+                g.DrawLine(pen_thin, x_end - c_tip, cy - rh, x_end - c_tip, cy + rh)
+
+            g.DrawLine(pen_axis, x_start - 10.0, cy, x_end + 10.0, cy)
+            y_top_dim = max(24.0, cy - r_fl - 18.0)
+            y_bot_dim = min(float(h) - 24.0, cy + r_fl + 16.0)
+            R._draw_dim_h(g, pen_dim, brush_dim, font_dim, sf,
+                          x_sh, x_end, y_top_dim, cy - r_fl, cy - rh,
+                          u"L=" + R._fmt(length_val), text_above=True)
+            R._draw_dim_h(g, pen_dim, brush_dim, font_dim, sf,
+                          x_start, x_sh, y_bot_dim, cy + r_head, cy + r_fl,
+                          u"k=" + R._fmt(k_v), text_above=False)
+            R._draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_right,
+                          cy - r_head, cy + r_head, x_start - 10.0, x_start, x_start,
+                          u"S=" + R._fmt(s_v), text_left=True)
+            R._draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_left,
+                          cy - rh, cy + rh, x_end + 10.0, x_end, x_end,
+                          u"M" + R._fmt(d_nom), text_left=False)
+
+        elif bkey == "countersunk_screw":
+            x_l = pad_l + 6.0
+            x_r = float(w) - pad_r - 6.0
+            k_px = max(22.0, min(36.0, (x_r - x_l) * 0.16))
+            x_hd = x_l + k_px
+            r_head = rh * 1.95
+            c_lip = min(2.5, k_px * 0.12)
+
+            x_end = x_r - c_tip
+            poly = R._pts([
+                (x_l, cy - r_head), (x_l + c_lip, cy - r_head),
+                (x_hd, cy - rh), (x_end, cy - rh),
+                (x_r, cy - rh + c_tip), (x_r, cy + rh - c_tip),
+                (x_end, cy + rh), (x_hd, cy + rh),
+                (x_l + c_lip, cy + r_head), (x_l, cy + r_head),
+            ])
+            g.FillPolygon(brush_fill, poly)
+            g.DrawPolygon(pen_main, poly)
+
+            if is_full:
+                d_sock = min(k_px * 0.9, 18.0)
+                r_sock = rh * 0.62
+                g.DrawLine(pen_hidden, x_l, cy - r_sock, x_l + d_sock, cy - r_sock)
+                g.DrawLine(pen_hidden, x_l, cy + r_sock, x_l + d_sock, cy + r_sock)
+                g.DrawLine(pen_hidden, x_l + d_sock, cy - r_sock, x_l + d_sock, cy + r_sock)
+
+                x_thr = x_hd + (x_r - x_hd) * 0.30
+                r_in_thr = max(3.0, rh - 2.6)
+                g.DrawLine(pen_main, x_thr, cy - rh, x_thr, cy + rh)
+                g.DrawLine(pen_thin, x_thr, cy - r_in_thr, x_r - c_tip, cy - r_in_thr)
+                g.DrawLine(pen_thin, x_thr, cy + r_in_thr, x_r - c_tip, cy + r_in_thr)
+                g.DrawLine(pen_thin, x_r - c_tip, cy - rh, x_r - c_tip, cy + rh)
+
+            g.DrawLine(pen_axis, x_l - 10.0, cy, x_r + 10.0, cy)
+            y_top_dim = max(24.0, cy - r_head - 18.0)
+            R._draw_dim_h(g, pen_dim, brush_dim, font_dim, sf,
+                          x_l, x_r, y_top_dim, cy - r_head, cy - rh,
+                          u"L=" + R._fmt(length_val), text_above=True)
+            R._draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_right,
+                          cy - r_head, cy + r_head, x_l - 10.0, x_l, x_l,
+                          u"Ø" + R._fmt(dk_v), text_left=True)
+            R._draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_left,
+                          cy - rh, cy + rh, x_r + 10.0, x_r, x_r,
+                          u"M" + R._fmt(d_nom), text_left=False)
+            g.DrawString(u"потай 90°; L=" + R._fmt(length_val), font_sub, brush_muted,
+                         Drawing.PointF(float(w) * 0.5, float(h) - 22.0), sf)
+
         else:
-            poly = R._pts([(x_l, cy - rh * 0.75), (x_l + 6.0, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_l + 6.0, cy + rh), (x_l, cy + rh * 0.75)])
-            sub_lbl = u"M{0}; плоский".format(R._fmt(d_nom))
-        g.FillPolygon(ctx["brush_fill"], poly)
-        g.DrawPolygon(ctx["pen_main"], poly)
-    g.DrawLine(ctx["pen_axis"], x_l - 10.0, cy, x_r + 10.0, cy)
-    R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
-                  x_dim_l, x_r, 28.0, cy - rh, cy - rh, u"L=" + R._fmt(length_val), text_above=True)
-    g.DrawString(sub_lbl, ctx["font_sub"], ctx["brush_muted"],
-                 Drawing.PointF(float(w) * 0.5, float(h) - 22.0), ctx["sf_center"])
+            tip = to_unicode(row.get(u"tip", u"flat")).strip().lower()
+            x_l = pad_l
+            x_r = float(w) - pad_r
+            if tip == u"cone":
+                poly = R._pts([(x_l, cy), (x_l + 18.0, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_l + 18.0, cy + rh)])
+                sub_lbl = u"M{0}; конічний".format(R._fmt(d_nom))
+            elif tip == u"cup":
+                poly = R._pts([
+                    (x_l, cy - rh * 0.68), (x_l + 5.0, cy - rh), (x_r, cy - rh),
+                    (x_r, cy + rh), (x_l + 5.0, cy + rh), (x_l, cy + rh * 0.68), (x_l + 9.0, cy),
+                ])
+                sub_lbl = u"M{0}; кратерний".format(R._fmt(d_nom))
+            else:
+                poly = R._pts([(x_l, cy - rh * 0.75), (x_l + 6.0, cy - rh), (x_r, cy - rh), (x_r, cy + rh), (x_l + 6.0, cy + rh), (x_l, cy + rh * 0.75)])
+                sub_lbl = u"M{0}; плоский".format(R._fmt(d_nom))
+            g.FillPolygon(brush_fill, poly)
+            g.DrawPolygon(pen_main, poly)
+
+            if is_full:
+                d_sock = 20.0
+                r_sock = rh * 0.58
+                g.DrawLine(pen_hidden, x_r - d_sock, cy - r_sock, x_r, cy - r_sock)
+                g.DrawLine(pen_hidden, x_r - d_sock, cy + r_sock, x_r, cy + r_sock)
+                g.DrawLine(pen_hidden, x_r - d_sock, cy - r_sock, x_r - d_sock, cy + r_sock)
+                r_in_thr = max(3.0, rh - 2.4)
+                x_tl = x_l + (18.0 if tip == u"cone" else 6.0)
+                g.DrawLine(pen_thin, x_tl, cy - r_in_thr, x_r, cy - r_in_thr)
+                g.DrawLine(pen_thin, x_tl, cy + r_in_thr, x_r, cy + r_in_thr)
+
+            g.DrawLine(pen_axis, x_l - 10.0, cy, x_r + 10.0, cy)
+            y_top_dim = max(24.0, cy - rh - 24.0)
+            R._draw_dim_h(g, pen_dim, brush_dim, font_dim, sf,
+                          x_l, x_r, y_top_dim, cy - rh, cy - rh,
+                          u"L=" + R._fmt(length_val), text_above=True)
+            R._draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_left,
+                          cy - rh, cy + rh, x_r + 10.0, x_r, x_r,
+                          u"M" + R._fmt(d_nom), text_left=False)
+            g.DrawString(sub_lbl, font_sub, brush_muted,
+                         Drawing.PointF(float(w) * 0.5, float(h) - 22.0), sf)
+    finally:
+        sf_left.Dispose()
+        sf_right.Dispose()
 
 
 def _draw_extra_nut(R, g, w, h, bkey, row, lod, ctx):
+    d_v = R._safe_num(row, u"d", 10.0)
     s_v = R._safe_num(row, u"s", 17.0)
-    h_v = R._safe_num(row, u"h", R._safe_num(row, u"m", 10.0))
-    cx, cy = float(w) * 0.5, float(h) * 0.52
-    rw, rh = 38.0, 26.0
+    m_v = R._safe_num(row, u"m", 8.0)
+    h_v = R._safe_num(row, u"h", m_v)
+    t_bore = R._safe_num(row, u"t_bore", 0.75 * h_v)
+    is_full = (to_unicode(lod).strip().upper() == u"FULL")
+
+    pen_main, pen_thin = ctx["pen_main"], ctx["pen_thin_geo"]
+    pen_hidden, pen_dim, pen_axis = ctx["pen_hidden"], ctx["pen_dim"], ctx["pen_axis"]
+    brush_fill, brush_fill_alt = ctx["brush_fill"], ctx["brush_fill_alt"]
+    brush_dim, brush_muted = ctx["brush_dim"], ctx["brush_muted"]
+    font_dim, font_sub, sf = ctx["font_dim"], ctx["font_sub"], ctx["sf_center"]
+
+    # 1) Лівий вид: фронтальний шестигранник із отвором (як у _draw_nut)
+    cx1 = float(w) * 0.27
+    cy1 = float(h) * 0.53
+    r_circ = min(float(w) * 0.16, float(h) * 0.24, 42.0)
+    r_flat = r_circ * 0.8660254
+    r_hole = r_flat * max(0.32, min(0.62, d_v / max(1.0, s_v)))
+
     if bkey == "flange_nut":
-        g.FillRectangle(ctx["brush_fill_alt"], cx - rw * 1.35, cy + rh * 0.35, rw * 2.7, 10.0)
-        g.DrawRectangle(ctx["pen_main"], cx - rw * 1.35, cy + rh * 0.35, rw * 2.7, 10.0)
-        g.FillRectangle(ctx["brush_fill"], cx - rw, cy - rh, rw * 2.0, rh * 1.35)
-        g.DrawRectangle(ctx["pen_main"], cx - rw, cy - rh, rw * 2.0, rh * 1.35)
-    elif bkey == "cap_nut":
-        g.FillEllipse(ctx["brush_fill_alt"], cx - rw * 0.85, cy - rh * 1.55, rw * 1.7, rh * 1.7)
-        g.DrawEllipse(ctx["pen_main"], cx - rw * 0.85, cy - rh * 1.55, rw * 1.7, rh * 1.7)
-        g.FillRectangle(ctx["brush_fill"], cx - rw, cy - rh * 0.3, rw * 2.0, rh * 1.3)
-        g.DrawRectangle(ctx["pen_main"], cx - rw, cy - rh * 0.3, rw * 2.0, rh * 1.3)
+        r_fl = min(r_circ * 1.24, float(h) * 0.29)
+        g.FillEllipse(brush_fill_alt, cx1 - r_fl, cy1 - r_fl, 2.0 * r_fl, 2.0 * r_fl)
+        g.DrawEllipse(pen_main, cx1 - r_fl, cy1 - r_fl, 2.0 * r_fl, 2.0 * r_fl)
+
+    hex_pts = R._pts([
+        (cx1 + r_circ * math.cos(math.radians(30.0 + 60.0 * k)),
+         cy1 + r_circ * math.sin(math.radians(30.0 + 60.0 * k)))
+        for k in range(6)
+    ])
+    g.FillPolygon(brush_fill, hex_pts)
+    g.DrawPolygon(pen_main, hex_pts)
+
+    if is_full:
+        r_ch = r_flat * 0.94
+        g.DrawEllipse(pen_thin, cx1 - r_ch, cy1 - r_ch, 2.0 * r_ch, 2.0 * r_ch)
+
+    bg_brush = Drawing.SolidBrush(UITheme.PREVIEW_BG)
+    try:
+        g.FillEllipse(bg_brush, cx1 - r_hole, cy1 - r_hole, 2.0 * r_hole, 2.0 * r_hole)
+    finally:
+        bg_brush.Dispose()
+    g.DrawEllipse(pen_main, cx1 - r_hole, cy1 - r_hole, 2.0 * r_hole, 2.0 * r_hole)
+
+    if is_full:
+        r_thr = min(r_flat - 3.0, r_hole + max(2.5, r_hole * 0.16))
+        if r_thr > r_hole + 1.5:
+            g.DrawArc(pen_thin, cx1 - r_thr, cy1 - r_thr, 2.0 * r_thr, 2.0 * r_thr, -70.0, 270.0)
+
+    r_ax_x = (min(r_circ * 1.24, float(h) * 0.29) if bkey == "flange_nut" else r_flat) + 7.0
+    r_ax_y = (min(r_circ * 1.24, float(h) * 0.29) if bkey == "flange_nut" else r_circ) + 6.0
+    g.DrawLine(pen_axis, cx1 - r_ax_x, cy1, cx1 + r_ax_x, cy1)
+    g.DrawLine(pen_axis, cx1, cy1 - r_ax_y, cx1, cy1 + r_ax_y)
+
+    y_top_ref1 = cy1 - 0.5 * r_circ
+    R._draw_dim_h(g, pen_dim, brush_dim, font_dim, sf,
+                  cx1 - r_flat, cx1 + r_flat, 24.0, y_top_ref1, y_top_ref1,
+                  u"S=" + R._fmt(s_v), text_above=True)
+    R._draw_dim_h(g, pen_dim, brush_dim, font_dim, sf,
+                  cx1 - r_hole, cx1 + r_hole, float(h) - 24.0, cy1, cy1,
+                  u"M" + R._fmt(d_v), text_above=False)
+
+    # 2) Правий вид: вертикальний вигляд збоку (3 грані, фаски, штриховий отвір, H/h)
+    cx2 = float(w) * 0.69
+    r_hex_s = min(float(w) * 0.125, 34.0)
+    max_h_px = max(56.0, float(h) - 66.0)
+    tot_h = max(48.0, min(max_h_px, (r_hex_s * 2.0) * (h_v / max(1.0, s_v * 1.15)) * 1.08))
+    y_bot = 0.5 * (32.0 + float(h) - 26.0) + 0.5 * tot_h
+    y_top = y_bot - tot_h
+    r_hole_s = r_hex_s * 0.8660254 * max(0.32, min(0.62, d_v / max(1.0, s_v)))
+
+    if bkey == "cap_nut":
+        m_ratio = max(0.35, min(0.70, m_v / max(1.0, h_v)))
+        h_hex = tot_h * m_ratio
+        y_hex_top = y_bot - h_hex
+        ch = min(4.5, h_hex * 0.22, r_hex_s * 0.14) if is_full else 0.0
+
+        hex_side = R._pts([
+            (cx2 - r_hex_s + ch, y_hex_top), (cx2 + r_hex_s - ch, y_hex_top),
+            (cx2 + r_hex_s, y_hex_top + ch), (cx2 + r_hex_s, y_bot - ch),
+            (cx2 + r_hex_s - ch, y_bot), (cx2 - r_hex_s + ch, y_bot),
+            (cx2 - r_hex_s, y_bot - ch), (cx2 - r_hex_s, y_hex_top + ch),
+        ])
+        g.FillPolygon(brush_fill_alt, hex_side)
+        g.DrawPolygon(pen_main, hex_side)
+        g.DrawLine(pen_main, cx2 - 0.5 * r_hex_s, y_hex_top, cx2 - 0.5 * r_hex_s, y_bot)
+        g.DrawLine(pen_main, cx2 + 0.5 * r_hex_s, y_hex_top, cx2 + 0.5 * r_hex_s, y_bot)
+
+        # Плавний напівсферичний купол без звуження донизу
+        r_dome = r_hex_s * 0.80
+        h_dome = tot_h - h_hex
+        r_arc_h = min(h_dome * 0.88, r_dome)
+        y_dome_c = y_top + r_arc_h
+        dome_pts = [(cx2 - r_dome, y_hex_top)]
+        n_arc = 24
+        for k in range(n_arc + 1):
+            ang = math.pi * (1.0 - float(k) / float(n_arc))
+            dome_pts.append((cx2 + r_dome * math.cos(ang), y_dome_c - r_arc_h * math.sin(ang)))
+        dome_pts.append((cx2 + r_dome, y_hex_top))
+        dome_poly = R._pts(dome_pts)
+        g.FillPolygon(brush_fill, dome_poly)
+        g.DrawPolygon(pen_main, dome_poly)
+
+        # Глухий отвір штриховою лінією
+        bore_frac = max(0.35, min(0.82, t_bore / max(1.0, h_v)))
+        y_bore_top = y_bot - tot_h * bore_frac
+        g.DrawLine(pen_hidden, cx2 - r_hole_s, y_bot, cx2 - r_hole_s, y_bore_top)
+        g.DrawLine(pen_hidden, cx2 + r_hole_s, y_bot, cx2 + r_hole_s, y_bore_top)
+        g.DrawLine(pen_hidden, cx2 - r_hole_s, y_bore_top, cx2 + r_hole_s, y_bore_top)
+        dim_lbl = u"H=" + R._fmt(h_v)
+
+    elif bkey == "lock_nut":
+        m_ratio = max(0.45, min(0.78, m_v / max(1.0, h_v)))
+        h_hex = tot_h * m_ratio
+        y_hex_top = y_bot - h_hex
+        ch = min(4.5, h_hex * 0.22, r_hex_s * 0.14) if is_full else 0.0
+
+        hex_side = R._pts([
+            (cx2 - r_hex_s + ch, y_hex_top), (cx2 + r_hex_s - ch, y_hex_top),
+            (cx2 + r_hex_s, y_hex_top + ch), (cx2 + r_hex_s, y_bot - ch),
+            (cx2 + r_hex_s - ch, y_bot), (cx2 - r_hex_s + ch, y_bot),
+            (cx2 - r_hex_s, y_bot - ch), (cx2 - r_hex_s, y_hex_top + ch),
+        ])
+        g.FillPolygon(brush_fill_alt, hex_side)
+        g.DrawPolygon(pen_main, hex_side)
+        g.DrawLine(pen_main, cx2 - 0.5 * r_hex_s, y_hex_top, cx2 - 0.5 * r_hex_s, y_bot)
+        g.DrawLine(pen_main, cx2 + 0.5 * r_hex_s, y_hex_top, cx2 + 0.5 * r_hex_s, y_bot)
+
+        # Конус буртика + нейлонова вставка
+        r_col = r_hex_s * 0.78
+        r_col_top = r_col * 0.84
+        y_cham = y_top + 0.35 * (y_hex_top - y_top)
+        col_poly = R._pts([
+            (cx2 - r_col, y_hex_top), (cx2 - r_col, y_cham),
+            (cx2 - r_col_top, y_top), (cx2 + r_col_top, y_top),
+            (cx2 + r_col, y_cham), (cx2 + r_col, y_hex_top),
+        ])
+        g.FillPolygon(brush_fill, col_poly)
+        g.DrawPolygon(pen_main, col_poly)
+        g.DrawLine(pen_thin, cx2 - r_col, y_cham, cx2 + r_col, y_cham)
+
+        g.DrawLine(pen_hidden, cx2 - r_hole_s, y_bot, cx2 - r_hole_s, y_top)
+        g.DrawLine(pen_hidden, cx2 + r_hole_s, y_bot, cx2 + r_hole_s, y_top)
+        dim_lbl = u"H=" + R._fmt(h_v)
+
     else:
-        g.FillRectangle(ctx["brush_fill_alt"], cx - rw * 0.85, cy - rh * 1.3, rw * 1.7, rh * 0.6)
-        g.DrawRectangle(ctx["pen_main"], cx - rw * 0.85, cy - rh * 1.3, rw * 1.7, rh * 0.6)
-        g.FillRectangle(ctx["brush_fill"], cx - rw, cy - rh * 0.7, rw * 2.0, rh * 1.6)
-        g.DrawRectangle(ctx["pen_main"], cx - rw, cy - rh * 0.7, rw * 2.0, rh * 1.6)
-    g.DrawLine(ctx["pen_axis"], cx, cy - rh * 1.8, cx, cy + rh * 1.5)
-    R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
-                  cx - rw, cx + rw, 24.0, cy - rh, cy - rh, u"S=" + R._fmt(s_v), text_above=True)
-    g.DrawString(u"h=" + R._fmt(h_v) + u" мм", ctx["font_sub"], ctx["brush_muted"],
-                 Drawing.PointF(cx, float(h) - 22.0), ctx["sf_center"])
+        # flange_nut
+        h_fl = max(7.0, min(14.0, tot_h * 0.24))
+        y_fl_top = y_bot - h_fl
+        r_fl_s = r_hex_s * 1.24
+        ch = min(4.5, (tot_h - h_fl) * 0.22, r_hex_s * 0.14) if is_full else 0.0
+
+        fl_poly = R._pts([
+            (cx2 - r_fl_s, y_bot), (cx2 + r_fl_s, y_bot),
+            (cx2 + r_fl_s, y_fl_top + 2.5), (cx2 + r_hex_s * 0.96, y_fl_top),
+            (cx2 - r_hex_s * 0.96, y_fl_top), (cx2 - r_fl_s, y_fl_top + 2.5),
+        ])
+        g.FillPolygon(brush_fill_alt, fl_poly)
+        g.DrawPolygon(pen_main, fl_poly)
+
+        hex_side = R._pts([
+            (cx2 - r_hex_s + ch, y_top), (cx2 + r_hex_s - ch, y_top),
+            (cx2 + r_hex_s, y_top + ch), (cx2 + r_hex_s, y_fl_top),
+            (cx2 - r_hex_s, y_fl_top), (cx2 - r_hex_s, y_top + ch),
+        ])
+        g.FillPolygon(brush_fill, hex_side)
+        g.DrawPolygon(pen_main, hex_side)
+        g.DrawLine(pen_main, cx2 - 0.5 * r_hex_s, y_top, cx2 - 0.5 * r_hex_s, y_fl_top)
+        g.DrawLine(pen_main, cx2 + 0.5 * r_hex_s, y_top, cx2 + 0.5 * r_hex_s, y_fl_top)
+
+        g.DrawLine(pen_hidden, cx2 - r_hole_s, y_bot, cx2 - r_hole_s, y_top)
+        g.DrawLine(pen_hidden, cx2 + r_hole_s, y_bot, cx2 + r_hole_s, y_top)
+        dim_lbl = u"h=" + R._fmt(h_v)
+
+    g.DrawLine(pen_axis, cx2, y_top - 8.0, cx2, y_bot + 8.0)
+
+    x_ref_max = cx2 + (r_hex_s * 1.24 if bkey == "flange_nut" else r_hex_s)
+    sf_left = Drawing.StringFormat()
+    sf_left.Alignment = Drawing.StringAlignment.Near
+    sf_left.LineAlignment = Drawing.StringAlignment.Near
+    try:
+        R._draw_dim_v(g, pen_dim, brush_dim, font_dim, sf_left,
+                      y_top, y_bot, min(float(w) - 42.0, x_ref_max + 10.0),
+                      x_ref_max, x_ref_max, dim_lbl, text_left=False)
+    finally:
+        sf_left.Dispose()
 
 
 def _draw_shaft_part(R, g, w, h, bkey, row, lod, length_val, extra, ctx):
@@ -393,13 +693,33 @@ def _draw_shaft_part(R, g, w, h, bkey, row, lod, length_val, extra, ctx):
                      ctx["font_sub"], ctx["brush_muted"], Drawing.PointF(cx, float(h) - 22.0), ctx["sf_center"])
     else:
         d_v = R._safe_num(row, u"d", 10.0)
-        x_l, x_r = 46.0, float(w) - 46.0
+        is_full = (to_unicode(lod).strip().upper() == u"FULL")
+        x_l, x_r = 46.0, float(w) - 56.0
         ry = 15.0
-        g.FillRectangle(ctx["brush_fill"], x_l, cy - ry, x_r - x_l, 2.0 * ry)
-        g.DrawRectangle(ctx["pen_main"], x_l, cy - ry, x_r - x_l, 2.0 * ry)
+        ch = 3.5 if is_full else 0.0
+        pin_poly = R._pts([
+            (x_l + ch, cy - ry), (x_r - ch, cy - ry),
+            (x_r, cy - ry + ch), (x_r, cy + ry - ch),
+            (x_r - ch, cy + ry), (x_l + ch, cy + ry),
+            (x_l, cy + ry - ch), (x_l, cy - ry + ch),
+        ])
+        g.FillPolygon(ctx["brush_fill"], pin_poly)
+        g.DrawPolygon(ctx["pen_main"], pin_poly)
+        if is_full:
+            g.DrawLine(ctx["pen_thin_geo"], x_l + ch, cy - ry, x_l + ch, cy + ry)
+            g.DrawLine(ctx["pen_thin_geo"], x_r - ch, cy - ry, x_r - ch, cy + ry)
         g.DrawLine(ctx["pen_axis"], x_l - 8.0, cy, x_r + 8.0, cy)
+        y_top_dim = max(24.0, cy - ry - 22.0)
         R._draw_dim_h(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], ctx["sf_center"],
-                      x_l, x_r, 28.0, cy - ry, cy - ry, u"L=" + R._fmt(length_val), text_above=True)
+                      x_l, x_r, y_top_dim, cy - ry, cy - ry, u"L=" + R._fmt(length_val), text_above=True)
+        sf_left = Drawing.StringFormat()
+        sf_left.Alignment = Drawing.StringAlignment.Near
+        sf_left.LineAlignment = Drawing.StringAlignment.Near
+        try:
+            R._draw_dim_v(g, ctx["pen_dim"], ctx["brush_dim"], ctx["font_dim"], sf_left,
+                          cy - ry, cy + ry, x_r + 10.0, x_r, x_r, u"Ø" + R._fmt(d_v), text_left=False)
+        finally:
+            sf_left.Dispose()
         g.DrawString(u"Ø" + R._fmt(d_v) + u" мм", ctx["font_sub"], ctx["brush_muted"],
                      Drawing.PointF(cx, float(h) - 22.0), ctx["sf_center"])
 

@@ -640,22 +640,19 @@ def build_vessel_manway(lf, row, options):
     if variant == u"flat":
         cov_b = _b.GeoPrimitives.cylinder(lf, 0.5 * d_fl, z_cov0, z_cov0 + s_cov)
     else:
-        # Фланець кришки + еліптична опукла кришка без самоперетину
+        # Фланець кришки + аналітична еліптична опукла кришка без фасетів
         z_dome0 = z_cov0 + b_fl
         h_in = max(10.0, h_ellip - s_cov)
-        n_seg = 12
-        pts_cov = [(0.0, z_dome0 + h_in)]
-        for i in range(1, n_seg + 1):
-            ang = 0.5 * math.pi * (float(i) / float(n_seg))
-            pts_cov.append((r_in * math.sin(ang), z_dome0 + h_in * math.cos(ang)))
-        pts_cov.append((r_in, z_cov0))
-        pts_cov.append((0.5 * d_fl, z_cov0))
-        pts_cov.append((0.5 * d_fl, z_dome0))
-        pts_cov.append((r_out, z_dome0))
-        for i in range(n_seg - 1, -1, -1):
-            ang = 0.5 * math.pi * (float(i) / float(n_seg))
-            pts_cov.append((r_out * math.sin(ang), z_dome0 + h_ellip * math.cos(ang)))
-        cov_b = _b.GeoPrimitives.revolve_rz_profile(lf, pts_cov)
+        cov_segs = [
+            ("ellipse", (0.0, z_dome0), r_in, h_in, 0.5 * math.pi, 0.0),
+            ("line", (r_in, z_dome0), (r_in, z_cov0)),
+            ("line", (r_in, z_cov0), (0.5 * d_fl, z_cov0)),
+            ("line", (0.5 * d_fl, z_cov0), (0.5 * d_fl, z_dome0)),
+            ("line", (0.5 * d_fl, z_dome0), (r_out, z_dome0)),
+            ("ellipse", (0.0, z_dome0), r_out, h_ellip, 0.0, 0.5 * math.pi),
+            ("line", (0.0, z_dome0 + h_ellip), (0.0, z_dome0 + h_in)),
+        ]
+        cov_b = _b.GeoPrimitives.revolve_rz_segments(lf, cov_segs)
 
     cov_cuts = []
     for k in range(n_bolts):

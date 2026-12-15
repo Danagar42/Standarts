@@ -322,7 +322,7 @@ def build_flange_nut(lf, row, options):
     hex_b = Geo.hex_prism(lf, s_flats, 0.5 * c_fl, m_h)
     body.Unite(Geo._body_list([hex_b]))
 
-    hole_d = max(0.5 * d_nom, d_nom - 1.0825 * pitch) if (lod == u"FULL" and pitch > 0) else d_nom
+    hole_d = d_nom
     cutters = [Geo.cylinder(lf, 0.5 * hole_d, -1.0, m_h + 1.0)]
     if lod == u"FULL":
         cutters.extend(_b._build_hex_chamfer_cutters(lf, s_flats, 0.0, m_h, cut_bottom=False, cut_top=True))
@@ -345,20 +345,23 @@ def build_cap_nut(lf, row, options):
 
     r_dome = 0.5 * dk
     z_dome_c = max(m_h, h_tot - r_dome)
-    n_arc = 10 if lod == u"FULL" else 6
-    dome_pts = [(0.0, 0.5 * m_h), (r_dome, 0.5 * m_h), (r_dome, z_dome_c)]
-    for k in range(1, n_arc + 1):
-        ang = (0.5 * math.pi) * (float(k) / float(n_arc))
-        r_p = 0.0 if k == n_arc else r_dome * math.cos(ang)
-        z_p = z_dome_c + (h_tot - z_dome_c) * math.sin(ang)
-        dome_pts.append((r_p, z_p))
-    dome = Geo.revolve_rz_profile(lf, dome_pts)
+    b_dome = h_tot - z_dome_c
+    if b_dome > 0.05:
+        dome_segs = [
+            ("line", (0.0, 0.5 * m_h), (r_dome, 0.5 * m_h)),
+            ("line", (r_dome, 0.5 * m_h), (r_dome, z_dome_c)),
+            ("ellipse", (0.0, z_dome_c), r_dome, b_dome, 0.0, 0.5 * math.pi),
+            ("line", (0.0, h_tot), (0.0, 0.5 * m_h)),
+        ]
+        dome = Geo.revolve_rz_segments(lf, dome_segs)
+    else:
+        dome = Geo.cylinder(lf, r_dome, 0.5 * m_h, h_tot)
     hex_b = Geo.hex_prism(lf, s_flats, 0.0, m_h)
     if lod == u"FULL":
         hex_b.Subtract(Geo._body_list(_b._build_hex_chamfer_cutters(lf, s_flats, 0.0, m_h, cut_bottom=True, cut_top=True)))
     hex_b.Unite(Geo._body_list([dome]))
 
-    hole_d = max(0.5 * d_nom, d_nom - 1.0825 * pitch) if (lod == u"FULL" and pitch > 0) else d_nom
+    hole_d = d_nom
     bore = Geo.cylinder(lf, 0.5 * hole_d, -1.0, min(t_bore, h_tot - 1.5))
     hex_b.Subtract(Geo._body_list([bore]))
     return [(u"Гайка_ковп_" + to_unicode(row[u"size"]), hex_b)]
@@ -387,7 +390,7 @@ def build_lock_nut(lf, row, options):
         hex_b.Subtract(Geo._body_list(_b._build_hex_chamfer_cutters(lf, s_flats, 0.0, m_h, cut_bottom=True, cut_top=True)))
     hex_b.Unite(Geo._body_list([collar]))
 
-    hole_d = max(0.5 * d_nom, d_nom - 1.0825 * pitch) if (lod == u"FULL" and pitch > 0) else d_nom
+    hole_d = d_nom
     hex_b.Subtract(Geo._body_list([Geo.cylinder(lf, 0.5 * hole_d, -1.0, h_tot + 1.0)]))
     return [(u"Гайка_самоконтр_" + to_unicode(row[u"size"]), hex_b)]
 

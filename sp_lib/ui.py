@@ -3534,7 +3534,9 @@ class StandardPartsForm(object):
                     t_build = sw.ElapsedMilliseconds
                     sw.Restart()
                     grp_name = make_part_group_name("flange", std_meta, row, opts)
-                    CAEHelper.commit_bodies(grp_name, built, create_component=True, create_ns=False, white_color=False)
+                    is_multi = (len(built) > 1)
+                    commit_items = built if is_multi else ([(grp_name, built[0][1])] if built else [])
+                    CAEHelper.commit_bodies(grp_name, commit_items, create_component=is_multi, create_ns=False, white_color=False)
                     print("[BUILD] Total: build={0} ms, commit+color={1} ms".format(t_build, sw.ElapsedMilliseconds))
                     build_out["grp_name"] = grp_name
                     return
@@ -3548,11 +3550,13 @@ class StandardPartsForm(object):
 
                 grp_name = make_part_group_name(builder_key, std_meta, row, options)
                 is_fastener = (builder_key in FASTENER_BUILDERS)
-                pt_spec = build_standalone_pretension_spec(builder_key, lf_world, row, options, built)
+                is_multi = (len(built) > 1)
+                commit_items = built if is_multi else ([(grp_name, built[0][1])] if built else [])
+                pt_spec = build_standalone_pretension_spec(builder_key, lf_world, row, options, commit_items)
                 dbs = CAEHelper.commit_bodies(
                     grp_name,
-                    built,
-                    create_component=True,
+                    commit_items,
+                    create_component=is_multi,
                     create_ns=False,
                     white_color=is_fastener,
                     pretension_spec=pt_spec,

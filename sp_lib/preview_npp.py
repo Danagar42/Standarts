@@ -5,6 +5,7 @@ power_stud, seismic_anchor, branch_nozzle, ribbed_flat_cap, anchor_plate,
 tubular_leg_support, skirt_support, vessel_nozzle_assembly, vessel_manway.
 """
 
+import math
 import clr
 
 clr.AddReference("System.Drawing")
@@ -129,9 +130,9 @@ def _draw_seismic_anchor(R, g, w, h, row, length_val, extra, ctx):
     eff_l = resolve_effective_length("seismic_anchor", row, length_val if length_val > 0 else R._safe_num(row, u"def_len", 140.0))
 
     cx = 0.50 * float(w)
-    y_conc = 0.42 * float(h)
+    y_conc = 0.44 * float(h)
     y_bot = float(h) - 24.0
-    y_top = 28.0
+    y_top = 34.0
     hr_rod = min(14.0, max(5.0, 0.45 * d_nom))
     hr_dr = max(hr_rod + 2.0, hr_rod * (d_drill / max(1.0, d_nom)))
 
@@ -181,7 +182,7 @@ def _draw_branch_nozzle(R, g, w, h, row, length_val, extra, ctx):
 
     cx = 0.44 * float(w)
     y_bot = float(h) - 28.0
-    y_top = 28.0
+    y_top = 34.0
     sc = min(max(10.0, float(h) - 56.0) / max(10.0, eff_l), max(10.0, float(w) * 0.40) / max(10.0, d_base))
     rb = 0.5 * d_base * sc
     ro = 0.5 * d_br * sc
@@ -307,7 +308,7 @@ def _draw_tubular_leg_support(R, g, w, h, row, length_val, extra, ctx):
 
     cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
-    y_top = 28.0
+    y_top = 34.0
     sc_x = min(0.45, (float(w) * 0.38) / max(50.0, b_base))
     hb = 0.5 * b_base * sc_x
     hp = 0.5 * d_pipe * sc_x
@@ -341,7 +342,7 @@ def _draw_skirt_support(R, g, w, h, row, length_val, extra, ctx):
 
     cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
-    y_top = 28.0
+    y_top = 34.0
     sc_x = (float(w) * 0.50) / max(100.0, d_ring)
     rv = 0.5 * d_ves * sc_x
     rr = 0.5 * d_ring * sc_x
@@ -409,7 +410,7 @@ def _draw_vessel_manway(R, g, w, h, row, length_val, extra, ctx):
 
     cx = 0.44 * float(w)
     y_bot = float(h) - 26.0
-    y_fl = 70.0
+    y_fl = 76.0
     sc_x = (float(w) * 0.48) / max(100.0, d_fl * 1.15)
     rn = 0.5 * d_neck * sc_x
     rfl = 0.5 * d_fl * sc_x
@@ -429,8 +430,16 @@ def _draw_vessel_manway(R, g, w, h, row, length_val, extra, ctx):
     else:
         g.FillRectangle(ctx["brush_fill_alt"], cx - rfl, y_cov - 10.0, 2.0 * rfl, 10.0)
         g.DrawRectangle(ctx["pen_main"], cx - rfl, y_cov - 10.0, 2.0 * rfl, 10.0)
-        g.DrawArc(ctx["pen_main"], cx - rn, y_cov - 34.0, 2.0 * rn, 48.0, 180.0, 180.0)
+        dome_pts = [(cx - rn, y_cov - 10.0)]
+        n_arc = 24
+        for k in range(n_arc + 1):
+            ang = math.pi * (1.0 - float(k) / float(n_arc))
+            dome_pts.append((cx + rn * math.cos(ang), (y_cov - 10.0) - 24.0 * math.sin(ang)))
+        dome_pts.append((cx + rn, y_cov - 10.0))
+        dome_poly = R._pts(dome_pts)
+        g.FillPolygon(ctx["brush_fill"], dome_poly)
+        g.DrawPolygon(ctx["pen_main"], dome_poly)
 
-    g.DrawLine(ctx["pen_axis"], cx, 20.0, cx, y_bot + 8.0)
+    g.DrawLine(ctx["pen_axis"], cx, 26.0, cx, y_bot + 8.0)
     _dim_v(R, g, ctx, float(w) - 62.0, y_fl, y_bot, cx + rfl, u"H={0}".format(fmt_num_ua(eff_l)))
     _draw_badge(g, ctx, u"Плоска кришка" if variant == u"flat" else u"Еліптична кришка", 0.5 * float(w), 10.0)
